@@ -1,0 +1,228 @@
+Export Sales,مبيعات التصدير
+Local Sales,المبيعات المحلية
+Total Revenue,إجمالي الإيرادات
+Discounts,الخصومات
+Net Revenue,صافي الإيرادات
+Raw & Packing Material Cost,تكلفة الخامات ومواد التعبئة
+Manufacturing Overheads,مصروفات التصنيع غير المباشرة
+Gross Profit,مجمل الربح
+Operating Other Income,إيرادات تشغيل أخرى
+Selling & Marketing,مصروفات البيع والتسويق
+General & Administration,المصروفات العمومية والإدارية
+EBITDA,الربح قبل الفوائد والضرائب والإهلاك
+Depreciation,الإهلاك
+Interest,الفوائد
+Currency Difference,فروق العملة
+Unclassified Income,إيرادات غير مصنفة
+Unclassified Expense,مصروفات غير مصنفة
+Profit Before Tax,الربح قبل الضريبة
+Income Tax,ضريبة الدخل
+Net Profit,صافي الربح
+% of Total Revenue,% من إجمالي الإيرادات
+% of Net Revenue,% من صافي الإيرادات
+Gross Margin %,هامش مجمل الربح %
+EBITDA Margin %,هامش الربح قبل الفوائد والضرائب والإهلاك %
+Net Margin %,هامش صافي الربح %
+Fixed Assets (Net),الأصول الثابتة (بالصافي)
+Other Non-current Assets,أصول غير متداولة أخرى
+Total Long-term Assets,إجمالي الأصول طويلة الأجل
+Inventory,المخزون
+Accounts and Notes Receivable (Net),العملاء وأوراق القبض (بالصافي)
+Debtors and Other Debit Balances,المدينون والأرصدة المدينة الأخرى
+Cash on Hand and at Banks,النقدية بالصندوق ولدى البنوك
+Unclassified Assets,أصول غير مصنفة
+Total Current Assets,إجمالي الأصول المتداولة
+Total Assets,إجمالي الأصول
+Provisions,المخصصات
+Accounts and Notes Payable,الموردون وأوراق الدفع
+Creditors and Other Credit Balances,الدائنون والأرصدة الدائنة الأخرى
+Related Parties / Current Accounts,الأطراف ذات العلاقة / الحسابات الجارية
+Bank Overdraft,بنوك سحب على المكشوف
+Unclassified Liabilities,التزامات غير مصنفة
+Total Current Liabilities,إجمالي الالتزامات المتداولة
+Paid-in Capital,رأس المال المدفوع
+Retained Earnings,الأرباح المحتجزة
+Unclosed Prior Years Profit / Loss,أرباح / خسائر سنوات سابقة غير مقفلة
+Net Profit / Loss for the Year,صافي ربح / خسارة العام
+Unclassified Equity,حقوق ملكية غير مصنفة
+Total Shareholders' Equity,إجمالي حقوق المساهمين
+Long-term Loans,القروض طويلة الأجل
+Leasing / Tamweel,التأجير التمويلي / التمويل
+Deferred Tax,الضريبة المؤجلة
+Total Long-term Liabilities,إجمالي الالتزامات طويلة الأجل
+Total Equity and Liabilities,إجمالي حقوق الملكية والالتزامات
+Difference (Assets - Equity and Liabilities),الفرق (الأصول - حقوق الملكية والالتزامات)
+Provisional Profit / Loss (Credit),الربح / الخسارة المؤقتة (دائن)
+Unclosed Fiscal Years Profit / Loss (Credit),أرباح / خسائر سنوات مالية غير مقفلة (دائن)
+The Advanced Balance Sheet is company-level; your access is limited by {0}. Ask for full company access.,الميزانية المتقدمة على مستوى الشركة بالكامل؛ صلاحيتك مقيدة بـ {0}. اطلب صلاحية كاملة على الشركة.
+Last Year (same date {0}) is not available: no fiscal year for that date.,العام السابق (نفس التاريخ {0}) غير متاح: لا توجد سنة مالية لهذا التاريخ.
+No submitted Budgeted Balance Sheet (scenario Base) has a balance at {0}; an annual plan is never interpolated.,لا توجد ميزانية تقديرية معتمدة (سيناريو Base) لها رصيد في {0}؛ الخطة السنوية لا تُوزَّع تقديريًا على الفترات.
+{0} account(s) with a balance are not in the plan: {1},{0} حساب له رصيد غير موجود في الخطة: {1}
+no mapping,بدون ربط
+Not part of the plan,ليس جزءًا من الخطة
+Fiscal year {0} has {1} months,السنة المالية {0} بها {1} شهر
+The Advanced P&L can only be limited by Company and Cost Center; your access is also limited by {0}.,قائمة الدخل المتقدمة لا تقبل التقييد إلا بالشركة ومركز التكلفة؛ صلاحيتك مقيدة أيضًا بـ {0}.
+Advanced P&L is in company currency only (v1).,قائمة الدخل المتقدمة بعملة الشركة فقط (الإصدار 1).
+Last Year: no previous fiscal year for {0}.,العام السابق: لا توجد سنة مالية سابقة لـ {0}.
+Last Year: the previous fiscal year has only {0} months; not comparable.,العام السابق: السنة المالية السابقة بها {0} شهر فقط؛ غير قابلة للمقارنة.
+Last Year: fiscal years have different lengths ({0} vs {1} months); compared by fiscal month.,العام السابق: السنوات المالية مختلفة الطول ({0} مقابل {1} شهر)؛ المقارنة حسب الشهر المالي.
+Favourable,ملائم
+Unfavourable,غير ملائم
+Not verified: unclassified amounts,غير متحقق: توجد مبالغ غير مصنفة
+of which Unallocated Plan (parent cost center budget),منها خطة غير موزعة (موازنة مركز التكلفة الأب)
+Included above,مشمول أعلاه
+Conflict: rows {0},تعارض: الصفوف {0}
+Row {0},الصف {0}
+No rule,لا توجد قاعدة
+Row {0}: Account {1} does not belong to company {2},الصف {0}: الحساب {1} لا يتبع الشركة {2}
+Row {0}: {1} is not a mappable line (totals and formulas cannot be mapped),الصف {0}: {1} ليس بندًا قابلًا للربط (الإجماليات والمعادلات لا تُربط)
+Row {0}: a {1} account cannot be shown in {2} (allowed: {3}),الصف {0}: لا يمكن عرض حساب من نوع {1} في {2} (المسموح: {3})
+Row {0}: Cost Center rules are only for P&L lines; the balance sheet is company-level,الصف {0}: قواعد مركز التكلفة لبنود قائمة الدخل فقط؛ الميزانية على مستوى الشركة
+Row {0}: Cost Center {1} does not belong to company {2},الصف {0}: مركز التكلفة {1} لا يتبع الشركة {2}
+Row {0}: Plan Sign Policy only applies to P&L accounts,الصف {0}: سياسة إشارة الخطة تنطبق على حسابات قائمة الدخل فقط
+Row {0}: {1} {2} is already mapped to {3} in row {4},الصف {0}: {1} {2} مربوط بالفعل بـ {3} في الصف {4}
+Account {0} has contradictory Plan Sign Policies; the sign is account-level,الحساب {0} له سياسات إشارة متعارضة؛ الإشارة على مستوى الحساب
+Profit for the year,ربح العام
+"{0} duplicate budget line(s) for the same dimension, account and fiscal year were ignored.",تم تجاهل {0} سطر موازنة مكرر لنفس البُعد والحساب والسنة المالية.
+{0} budget line(s) on child {1}s were not added because a parent {1} has a budget for the same account (no double counting).,لم يُضف {0} سطر موازنة على {1} فرعي لأن {1} الأب له موازنة لنفس الحساب (منعًا للعد المزدوج).
+Some accounts in this {0} scope are covered by a budget on a parent {0}; their allocation to this scope is not confirmed and no plan is shown for them.,بعض الحسابات في نطاق {0} هذا مغطاة بموازنة على {0} أب؛ توزيعها على هذا النطاق غير مؤكد ولا تُعرض لها خطة.
+Fiscal Year {0} is not assigned to company {1},السنة المالية {0} غير مخصصة للشركة {1}
+Row {0}: plan leaf accounts only; group totals are rolled up,الصف {0}: الخطة على الحسابات الفرعية فقط؛ إجماليات المجموعات تُجمع تلقائيًا
+"Row {0}: {1} is not an Asset, Liability or Equity account",الصف {0}: {1} ليس حساب أصول أو التزامات أو حقوق ملكية
+Row {0}: Period End Date {1} must be a {2} period end of fiscal year {3},الصف {0}: تاريخ نهاية الفترة {1} يجب أن يكون نهاية فترة {2} في السنة المالية {3}
+Row {0}: {1} is planned twice for {2},الصف {0}: {1} مخطط مرتين لـ {2}
+Plan is not balanced (Assets = Liabilities + Equity + Planned Profit/Loss) for: {0},الخطة غير متوازنة (الأصول = الالتزامات + حقوق الملكية + الربح/الخسارة المخططة) في: {0}
+Unbalanced Plan,خطة غير متوازنة
+"{0} is already submitted for {1}, {2}, scenario {3}. Cancel it or use another scenario.",{0} معتمد بالفعل لـ {1}، {2}، السيناريو {3}. ألغه أو استخدم سيناريو آخر.
+No submitted Cost Center Budget found for {0} in {1}. Create one or set the source to Manual.,لا توجد موازنة مركز تكلفة معتمدة لـ {0} في {1}. أنشئ واحدة أو اجعل المصدر يدويًا.
+Company,الشركة
+Template,القالب
+Configuration Hash,بصمة الإعداد
+Stored with report evidence; changes whenever a rule or policy changes.,تُحفظ مع دليل التقرير؛ تتغير عند تغيير أي قاعدة أو سياسة.
+Plan Policy Activation,تفعيل سياسة الخطة
+Legacy keeps the existing budget behaviour of this company. Switch only after reviewing the Financial Statement Policy Impact report; switching back restores it without changing any approved record.,Legacy تبقي سلوك الموازنة الحالي لهذه الشركة. لا تغيّر إلا بعد مراجعة تقرير أثر سياسة القوائم المالية؛ الرجوع يعيده دون تعديل أي مستند معتمد.
+Budget Sign Policy,سياسة إشارة الموازنة
+Legacy: a P&L account without Balance Must Be is a deduction when its actual is negative. Deterministic: explicit Plan Sign Policy > Balance Must Be > root type; actual never decides.,Legacy: حساب قائمة الدخل بدون «طبيعة الرصيد» يُعامل كخصم إذا كان الفعلي سالبًا. Deterministic: سياسة الإشارة الصريحة ثم «طبيعة الرصيد» ثم النوع الجذري؛ الفعلي لا يحدد الإشارة أبدًا.
+Legacy,Legacy (السلوك الحالي)
+Deterministic,Deterministic (محدد)
+Parent/Child Budget Overlap Policy,سياسة تداخل موازنات الأب والفرع
+Legacy: a Cost Center filter is applied before parent/child overlaps are removed. Normalized: overlaps are resolved on the whole company first; a child covered by a parent budget shows Parent Budget / Allocation Not Confirmed.,Legacy: يُطبق فلتر مركز التكلفة قبل إزالة تداخل الأب والفرع. Normalized: يُحل التداخل على مستوى الشركة أولًا؛ الفرع المغطى بموازنة الأب يظهر «موازنة الأب / التوزيع غير مؤكد».
+Normalized,Normalized (موحد)
+Review Note,ملاحظة المراجعة
+Required when a policy is activated: reference to the reviewed impact report and accountant decision.,مطلوبة عند تفعيل سياسة: مرجع تقرير الأثر الذي تمت مراجعته وقرار المحاسب.
+Policy Changed By,غيّر السياسة
+Policy Changed On,تاريخ تغيير السياسة
+Rules,القواعد
+"Account (or account group) to a report line; optional Cost Center for P&L lines that differ by cost center. Most specific account wins, then most specific cost center; equal rules with different lines are a conflict and stay unclassified.",ربط الحساب (أو مجموعة الحسابات) ببند في القائمة؛ مركز التكلفة اختياري لبنود قائمة الدخل التي تختلف حسب مركز التكلفة. الحساب الأكثر تحديدًا يفوز ثم مركز التكلفة الأكثر تحديدًا؛ القواعد المتساوية ببنود مختلفة تعارض وتبقى غير مصنفة.
+Financial Statement Mapping,ربط القوائم المالية
+"Enter a Review Note (impact report reviewed, accountant decision) before activating a plan policy.",أدخل ملاحظة مراجعة (تمت مراجعة تقرير الأثر وقرار المحاسب) قبل تفعيل سياسة الخطة.
+Account (leaf or group),الحساب (فرعي أو مجموعة)
+"Cost Center (P&L only, includes children)",مركز التكلفة (قائمة الدخل فقط، يشمل الفروع)
+Report Line,بند القائمة
+Line,البند
+Plan Sign Policy,سياسة إشارة الخطة
+"Only for P&L accounts. Contra = a deduction inside its root (scholarships, discounts, recoveries): its positive budget reduces the root.",لحسابات قائمة الدخل فقط. Contra = خصم داخل نوعه الجذري (منح، خصومات، استردادات): موازنته الموجبة تُنقص الإجمالي.
+Natural,طبيعي
+Contra,عكسي (خصم)
+Financial Statement Mapping Rule,قاعدة ربط القوائم المالية
+Budget comparison is only available in Report View.,مقارنة الموازنة متاحة في عرض التقرير فقط.
+Budget is not shown: {0} budgets cannot be filtered by {1}. Change Budget Source or remove the filter.,الموازنة غير معروضة: موازنات {0} لا تُفلتر بـ {1}. غيّر مصدر الموازنة أو احذف الفلتر.
+Budget is not shown: no exchange rate to the presentation currency.,الموازنة غير معروضة: لا يوجد سعر صرف لعملة العرض.
+Legacy sign policy: {0} account(s) are treated as deductions only because their actual is negative ({1}). Review the Financial Statement Policy Impact report.,سياسة الإشارة Legacy: {0} حساب يُعامل كخصم لمجرد أن الفعلي سالب ({1}). راجع تقرير أثر سياسة القوائم المالية.
+Plan Incomplete: {0} budget missing,الخطة غير مكتملة: موازنة {0} ناقصة
+Last Year is not available (no fiscal year or data for the previous year).,العام السابق غير متاح (لا توجد سنة مالية أو بيانات للعام السابق).
+Budget Net Profit/Loss,صافي الربح/الخسارة حسب الموازنة
+No Budget,لا توجد موازنة
+Partial Budget,موازنة جزئية
+Total {0} ({1}),إجمالي {0} ({1})
+Budget Only (no actual),موازنة فقط (بدون فعلي)
+Budget Net Profit,صافي الربح حسب الموازنة
+Budget Gross Profit,مجمل الربح حسب الموازنة
+Balance Date,تاريخ الرصيد
+Finance Book,الدفتر المالي
+Include Default FB Entries,تضمين قيود الدفتر المالي الافتراضي
+Show Plan,عرض الخطة
+Show Last Year (same date),عرض العام السابق (نفس التاريخ)
+Show Accounts,عرض الحسابات
+Advanced Balance Sheet,الميزانية المتقدمة
+Plan,الخطة
+Actual,الفعلي
+Variance (Actual - Plan),الانحراف (الفعلي - الخطة)
+Last Year (same date),العام السابق (نفس التاريخ)
+Plan Status,حالة الخطة
+Control,الرقابة
+Account,الحساب
+Mapping Rule,قاعدة الربط
+Shadowed Rules,قواعد محجوبة
+Line Code,رمز البند
+Assets - Equity and Liabilities,الأصول - حقوق الملكية والالتزامات
+Balancing Profit vs GL Profit,ربح التوازن مقابل ربح دفتر الأستاذ
+Classification,التصنيف
+Plan Coverage,تغطية الخطة
+Cash Line vs Cash Scope,بند النقدية مقابل نطاق النقدية
+Balance at {0}; mapping {1}; plan: Budgeted Balance Sheet scenario Base.,الرصيد في {0}؛ الربط {1}؛ الخطة: الميزانية التقديرية سيناريو Base.
+ERPNext's balancing profit {0} differs from this year's P&L {1} plus earlier unclosed profit {2} by {3}: an opening imbalance or entries outside the P&L.,ربح التوازن في ERPNext {0} يختلف عن ربح هذا العام {1} مضافًا إليه أرباح سابقة غير مقفلة {2} بمقدار {3}: عدم توازن افتتاحي أو قيود خارج قائمة الدخل.
+Unclassified balances {0} are shown in the Unclassified lines.,الأرصدة غير المصنفة {0} معروضة في البنود غير المصنفة.
+Cash line {0} vs cash scope {1}. Only in the Cash line: {2}. Only in the cash scope: {3}.,بند النقدية {0} مقابل نطاق النقدية {1}. في بند النقدية فقط: {2}. في نطاق النقدية فقط: {3}.
+Fiscal Year,السنة المالية
+Up to Fiscal Month,حتى الشهر المالي
+1 = first month of the fiscal year,1 = أول شهر في السنة المالية
+View,العرض
+Cost Center,مركز التكلفة
+Show Last Year,عرض العام السابق
+Show Accounts / Cost Centers,عرض الحسابات / مراكز التكلفة
+Check against ERPNext P&L,المطابقة مع قائمة الدخل في ERPNext
+Advanced Profit and Loss,قائمة الدخل المتقدمة
+Variance %,الانحراف %
+Favourable?,ملائم؟
+Last Year Actual,فعلي العام السابق
+Ratio Base,أساس النسبة
+Plan %,الخطة %
+Actual %,الفعلي %
+Last Year %,العام السابق %
+Actual vs ERPNext P&L,الفعلي مقابل قائمة الدخل في ERPNext
+Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy.,الفترة من {0} إلى {1} ({2})؛ الربط {3}؛ سياسة إشارة الشركة للتقارير الحالية: {4}. هذا التقرير يستخدم دائمًا سياسة الإشارة المحددة وسياسة تداخل الموازنات الموحدة.
+"Actual does not match the standard P&L (native net {0}, detail net {1}); accounts: {2}",الفعلي لا يطابق قائمة الدخل القياسية (الصافي القياسي {0}، صافي التفاصيل {1})؛ الحسابات: {2}
+Unclassified actual {0} / plan {1} (of which conflicting rules {2}): margins above Profit Before Tax are not verified.,فعلي غير مصنف {0} / خطة {1} (منها قواعد متعارضة {2}): الهوامش فوق الربح قبل الضريبة غير متحقق منها.
+Plan coverage: {0},تغطية الخطة: {0}
+Plan sign needs review (set Plan Sign Policy in Financial Statement Mapping): {0},إشارة الخطة تحتاج مراجعة (حدد سياسة إشارة الخطة في ربط القوائم المالية): {0}
+Financial Statement Policy Impact,أثر سياسة القوائم المالية
+The impact preview covers the whole company; your access is limited by {0}.,معاينة الأثر تغطي الشركة بالكامل؛ صلاحيتك مقيدة بـ {0}.
+Section,القسم
+Account / Document,الحساب / المستند
+Type,النوع
+Detail,التفاصيل
+FY Actual (report sign),فعلي السنة (بإشارة التقرير)
+Deterministic Source,مصدر الإشارة المحددة
+Budget (as entered),الموازنة (كما أُدخلت)
+Plan Profit Effect - Legacy,أثر الخطة على الربح - Legacy
+Plan Profit Effect - Deterministic,أثر الخطة على الربح - Deterministic
+Delta,الفرق
+Review,مراجعة
+Legacy decided by actual sign; set an explicit Plan Sign Policy,Legacy حددها بإشارة الفعلي؛ حدد سياسة إشارة صريحة
+Negative budget entered: confirm it is not reversed twice,موازنة سالبة مُدخلة: تأكد أنها لا تُعكس مرتين
+Account Sign,إشارة الحساب
+Total,الإجمالي
+"Budgeted net profit, full year",صافي الربح المخطط، السنة كاملة
+Current company policy: {0},سياسة الشركة الحالية: {0}
+Submitted Plan,خطة معتمدة
+Stored approved profit differs: review and amend/reapprove through the normal workflow; nothing is changed automatically,الربح المعتمد المخزن مختلف: راجع وعدّل/أعد الاعتماد بالدورة المعتادة؛ لا يتغير شيء تلقائيًا
+Overlap,تداخل
+"{0}: child budget covered by a parent budget for {1}; under Normalized, a filter on this cost center shows no amount",{0}: موازنة فرعية مغطاة بموازنة الأب لـ {1}؛ في Normalized فلتر مركز التكلفة هذا لا يعرض مبلغًا
+Financial Budgets,الموازنات المالية
+Budget,الموازنة
+Monthly Distribution,التوزيع الشهري
+Balance Sheet Planning,تخطيط الميزانية
+Budgeted Balance Sheet,الميزانية التقديرية
+Cash Flow Planning,تخطيط التدفقات النقدية
+Cash Flow Planning Adjustment,تسوية تخطيط التدفقات النقدية
+Financial Reports,التقارير المالية
+Profit and Loss Statement,قائمة الدخل
+Balance Sheet,الميزانية العمومية
+Cash Flow,التدفقات النقدية
+Settings,الإعدادات
+Financial Budget Settings,إعدادات الموازنة المالية
+Advanced Statements,القوائم المالية المتقدمة
+Cash Flow Statement (Cash Management),قائمة التدفقات النقدية (إدارة النقدية)
+YTD,من بداية السنة حتى تاريخه
+Month,شهر

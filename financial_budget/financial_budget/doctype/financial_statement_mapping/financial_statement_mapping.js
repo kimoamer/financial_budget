@@ -1,0 +1,10 @@
+// Copyright (c) 2026, kimoamer and contributors
+// For license information, please see license.txt
+
+frappe.ui.form.on("Financial Statement Mapping", {
+	setup(frm) {
+		// offer only the mapping company's accounts and cost centers in the rules
+		frm.set_query("account", "rules", () => ({ filters: { company: frm.doc.company } }));
+		frm.set_query("cost_center", "rules", () => ({ filters: { company: frm.doc.company } }));
+	},
+});
