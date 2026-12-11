@@ -294,6 +294,31 @@ def measure(label="current"):
 		"Advanced P&L YTD, cost center Business Unit A": lambda: apl.execute(
 			dict(pl, view="YTD", cost_center=[a("Business Unit A")])
 		),
+		# flexible scope: one read per company, every column from the same rows
+		"Advanced P&L by Business Unit (4 columns)": lambda: apl.execute(
+			dict(pl, view="YTD", group_by="Business Unit")
+		),
+		"Advanced P&L by Cost Center (as posted)": lambda: apl.execute(
+			dict(pl, view="YTD", group_by="Cost Center")
+		),
+		"Advanced P&L by Period, monthly": lambda: apl.execute(dict(pl, view="YTD", group_by="Period")),
+		"Advanced P&L Combined: ASC BU A + BU B and AMC": lambda: apl.execute(
+			dict(
+				pl,
+				view="YTD",
+				group_by="Company",
+				scope=frappe.as_json(
+					[
+						{"company": COMPANY, "cost_centers": [a("Business Unit A"), a("Business Unit B")]},
+						{"company": "AFS Manufacturing Co"},
+					]
+				),
+			)
+		),
+		"For comparison: the report run once per business unit (4 runs)": lambda: [
+			apl.execute(dict(pl, view="YTD", cost_center=[a(bu)]))
+			for bu in ("Business Unit A", "Business Unit B", "Business Unit C", "Shared Services")
+		],
 		"ERPNext Balance Sheet": lambda: native_bs.execute(frappe._dict(native, periodicity="Yearly")),
 		"Advanced Balance Sheet (LY)": lambda: abs_.execute(
 			dict(company=COMPANY, date="2026-11-30", show_last_year=1)
@@ -347,10 +372,22 @@ def check_totals():
 		)
 		if members is not None:
 			f["cost_center"] = [a(unit)]
-		_rows, summary, _n, _c = income_statement.build(f)
+		_rows, summary, _n, _c, _g = income_statement.build(f)
 		got = summary.detail_net
 		ok &= abs(flt(got) - expected) < 0.01
 		print(
 			f"{unit}: log {expected} report {got} {'OK' if abs(flt(got) - expected) < 0.01 else 'MISMATCH'}"
+		)
+	# the same figures as columns of one By Business Unit run
+	f = dict(company=COMPANY, fiscal_year="AMC 2026-2027", month=5, view="YTD", show_plan=0, show_last_year=0)
+	rows, _s, _n, _c, groups = income_statement.build(dict(f, group_by="Business Unit"))
+	net = next(r for r in rows if r.line_code == "NET_PROFIT")
+	for i, (_key, label) in enumerate(groups):
+		unit = label.rsplit(" - ", 1)[0]
+		expected = sum(v for acc, c, m, v in posted if m in months and c in units[unit])
+		got = flt(net.get(f"g{i}_actual"))
+		ok &= abs(got - expected) < 0.01
+		print(
+			f"column {unit}: log {expected} report {got} {'OK' if abs(got - expected) < 0.01 else 'MISMATCH'}"
 		)
 	return ok

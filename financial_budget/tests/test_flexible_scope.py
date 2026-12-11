@@ -1,0 +1,459 @@
+"""Advanced P&L flexible reporting scope: several companies, business units and cost centers.
+
+Data (all posted by submitted Journal Entries, rolled back), fiscal year 2026-07-01..2027-06-30:
+
+FS Foods (FSF): BU A {BU A Sales, BU A Production, BU A Operations}, BU B {BU B Sales, BU B Production},
+                Shared Services
+  2026-08-10  Sales 1,000 @ BU A Sales; Sales 500 @ BU B Sales; COGS 300 @ BU A Production;
+              COGS 200 @ BU B Production; Salary 100 @ BU A Operations; Marketing 80 @ Shared Services
+  2026-09-05  Sales 200 @ BU A Sales
+  2025-08-10  Sales 800 @ BU A Sales (last year)
+  Budgets 2026-2027: Sales 1,200 @ BU A Sales (Jul-Aug 200); COGS 1,200 @ BU A, a parent (Jul-Aug 200)
+FS Tex (FST): Tex Sales, Tex Production
+  2026-08-10  Sales 700 @ Tex Sales; COGS 250 @ Tex Production; Salary 60 @ Tex Sales (not mapped)
+  Budget: Sales 2,400 @ Tex Sales (Jul-Aug 400)
+FS Health (FSH): Health Sales, Health Production; its Sales is mapped to Export Sales; no budget
+  2026-08-10  Sales 300 @ Health Sales; COGS 120 @ Health Production
+
+Hand-computed for Jul-Aug 2026 (YTD, month 2), scope FSF BU A + BU B, FST whole, FSH Production:
+  Local Sales 1,000 + 500 + 700 = 2,200   Manufacturing Overheads 300 + 200 + 250 + 120 = 870
+  G&A 100   Unclassified expense 60   Net Profit 2,200 - 870 - 100 - 60 = 1,170
+  Gross Profit 1,330, gross margin 1,330 / 2,200 = 60.4545 %
+"""
+
+from unittest.mock import patch
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+from frappe.utils import flt
+
+from financial_budget.financial_budget.advanced_statements import income_statement, scope
+from financial_budget.financial_budget.advanced_statements import mapping as mapping_module
+from financial_budget.financial_budget.budget_reader import COVERED_BY_PARENT
+from financial_budget.financial_budget.report.advanced_profit_and_loss import (
+	advanced_profit_and_loss as report,
+)
+from financial_budget.tests import fixtures as fx
+from financial_budget.tests.test_advanced_statements import mapping
+
+FOODS, TEX, HEALTH, DOLLAR, CAL = "FS Foods", "FS Tex", "FS Health", "FS Dollar", "FS Calendar"
+ABBR = {FOODS: "FSF", TEX: "FST", HEALTH: "FSH", DOLLAR: "FSD", CAL: "FSC"}
+TREE = {
+	FOODS: [
+		("BU A", None, 1),
+		("BU A Sales", "BU A", 0),
+		("BU A Production", "BU A", 0),
+		("BU A Operations", "BU A", 0),
+		("BU B", None, 1),
+		("BU B Sales", "BU B", 0),
+		("BU B Production", "BU B", 0),
+		("Shared Services", None, 0),
+	],
+	TEX: [("Tex Sales", None, 0), ("Tex Production", None, 0)],
+	HEALTH: [("Health Sales", None, 0), ("Health Production", None, 0)],
+	DOLLAR: [("Dollar Sales", None, 0)],
+	CAL: [("Cal Sales", None, 0)],
+}
+USER = "fs-scope-restricted@example.com"
+
+
+def n(name, company):
+	"""Account or cost center name in a company."""
+	return f"{name} - {ABBR[company]}"
+
+
+def setup_company(company, currency="EGP"):
+	if not frappe.db.exists("Company", company):
+		frappe.get_doc(
+			doctype="Company",
+			company_name=company,
+			abbr=ABBR[company],
+			default_currency=currency,
+			country="Egypt",  # a new country runs ERPNext regional setup, whose DDL would commit the test
+			create_chart_of_accounts_based_on="Standard Template",
+			chart_of_accounts="Standard",
+		).insert()
+	root = fx.main_cc(company)
+	root = frappe.db.get_value("Cost Center", root, "parent_cost_center") or root
+	for name, parent, is_group in TREE[company]:
+		if not frappe.db.exists("Cost Center", n(name, company)):
+			frappe.get_doc(
+				doctype="Cost Center",
+				cost_center_name=name,
+				parent_cost_center=n(parent, company) if parent else root,
+				company=company,
+				is_group=is_group,
+			).insert()
+
+
+def post(company, date, rows):
+	"""rows: [(account, cost center, profit contribution)]; the bank side balances the entry."""
+	lines = []
+	for account, cc, amount in rows:
+		debit, credit = (0, amount) if amount > 0 else (-amount, 0)
+		lines.append((n(account, company), debit, credit, {"cost_center": n(cc, company)}))
+	net = sum(r[2] for r in rows)
+	lines.append((n("Cash", company), net if net > 0 else 0, -net if net < 0 else 0))
+	return fx.journal(date, lines, company)
+
+
+def rules(company, sales_line="REV_LOCAL", salary=True):
+	out = [
+		(n("Sales", company), None, sales_line, None),
+		(n("Cost of Goods Sold", company), None, "COGS_MFG", None),
+		(n("Marketing Expenses", company), None, "OPEX_SELL", None),
+	]
+	if salary:
+		out.append((n("Salary", company), None, "OPEX_ADMIN", None))
+	return out
+
+
+def entry(company, cost_centers=None, unassigned=0):
+	e = {"company": company}
+	if cost_centers is not None:
+		e.update(cost_centers=[n(c, company) for c in cost_centers], unassigned=unassigned)
+	return e
+
+
+class TestFlexibleScope(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		fx.set_settings(enabled=1, enable_profit_and_loss=1)
+		for company in (FOODS, TEX, HEALTH):
+			setup_company(company)
+			fx._fiscal_years(company)
+		post(
+			FOODS,
+			"2026-08-10",
+			[
+				("Sales", "BU A Sales", 1000),
+				("Sales", "BU B Sales", 500),
+				("Cost of Goods Sold", "BU A Production", -300),
+				("Cost of Goods Sold", "BU B Production", -200),
+				("Salary", "BU A Operations", -100),
+				("Marketing Expenses", "Shared Services", -80),
+			],
+		)
+		post(FOODS, "2026-09-05", [("Sales", "BU A Sales", 200)])
+		post(FOODS, "2025-08-10", [("Sales", "BU A Sales", 800)])
+		post(
+			TEX,
+			"2026-08-10",
+			[
+				("Sales", "Tex Sales", 700),
+				("Cost of Goods Sold", "Tex Production", -250),
+				("Salary", "Tex Sales", -60),
+			],
+		)
+		post(
+			HEALTH,
+			"2026-08-10",
+			[("Sales", "Health Sales", 300), ("Cost of Goods Sold", "Health Production", -120)],
+		)
+		fx.budget([(n("Sales", FOODS), 1200)], cost_center=n("BU A Sales", FOODS), company=FOODS)
+		fx.budget([(n("Cost of Goods Sold", FOODS), 1200)], cost_center=n("BU A", FOODS), company=FOODS)
+		fx.budget([(n("Sales", TEX), 2400)], cost_center=n("Tex Sales", TEX), company=TEX)
+		mapping("Deterministic", "Normalized", rules(FOODS), company=FOODS)
+		mapping("Deterministic", "Normalized", rules(TEX, salary=False), company=TEX)
+		mapping("Deterministic", "Normalized", rules(HEALTH, sales_line="REV_EXPORT"), company=HEALTH)
+
+	def setUp(self):
+		frappe.db.savepoint("fs_scope")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback(save_point="fs_scope")  # tests post their own extra data
+
+	def run_pl(self, entries, **kw):
+		f = dict(fiscal_year=fx.FY, month=2, view="YTD", show_plan=1, show_last_year=1, show_detail=1)
+		f.update(kw, scope=frappe.as_json(entries))
+		rows, summary, notes, _ctx, groups = income_statement.build(f)
+		return frappe._dict(
+			rows=rows,
+			lines={r.line_code: r for r in rows if r.row_kind != "detail" and r.row_kind != "disclosure"},
+			details=[r for r in rows if r.row_kind == "detail"],
+			summary=summary,
+			notes=notes,
+			groups=[label for _k, label in groups],
+		)
+
+	def col(self, result, label, code, measure="actual"):
+		return result.lines[code].get(f"g{result.groups.index(label)}_{measure}")
+
+	def gl_net(self, company, cost_centers=None, from_date="2026-07-01", to_date="2026-08-31"):
+		"""Independent expectation: credit - debit of P&L accounts straight from the GL."""
+		cond, values = "", [company, from_date, to_date]
+		if cost_centers is not None:
+			cond = " and g.cost_center in %s"
+			values.append(tuple(n(c, company) for c in cost_centers))
+		return flt(
+			frappe.db.sql(
+				f"""select sum(g.credit - g.debit) from `tabGL Entry` g join `tabAccount` a on a.name = g.account
+				where g.company = %s and g.posting_date between %s and %s and g.is_cancelled = 0
+				and a.root_type in ('Income', 'Expense'){cond}""",
+				values,
+			)[0][0]
+		)
+
+	# 4, 5, 6, 7, 10, 14: several companies, whole + parts, exclusions, mappings, totals and ratios
+	def test_combined_scope_matches_hand_figures_gl_and_single_reports(self):
+		entries = [entry(FOODS, ["BU A", "BU B"]), entry(TEX), entry(HEALTH, ["Health Production"])]
+		r = self.run_pl(entries)
+		self.assertEqual(r.lines["REV_LOCAL"].actual, 2200)
+		self.assertEqual(r.lines["REV_EXPORT"].actual, 0)  # Health Sales is outside the scope
+		self.assertEqual(r.lines["COGS_MFG"].actual, 870)
+		self.assertEqual(r.lines["OPEX_ADMIN"].actual, 100)
+		self.assertEqual(r.lines["OPEX_SELL"].actual, 0)  # Shared Services excluded
+		self.assertEqual(r.lines["UNCL_EXPENSE"].actual, 60)  # Tex Salary is not mapped: shown, not dropped
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 1170)
+		self.assertAlmostEqual(r.lines["GP"].actual_pct, 1330 / 2200 * 100, places=6)
+		self.assertEqual(r.summary.classification, "Incomplete")
+		self.assertEqual(r.summary.actual_match, "Matched")
+		gl = (
+			self.gl_net(
+				FOODS, ["BU A Sales", "BU A Production", "BU A Operations", "BU B Sales", "BU B Production"]
+			)
+			+ self.gl_net(TEX)
+			+ self.gl_net(HEALTH, ["Health Production"])
+		)
+		self.assertAlmostEqual(r.lines["NET_PROFIT"].actual, gl)
+		single = sum(
+			self.run_pl([e]).lines["NET_PROFIT"].actual
+			for e in (entry(FOODS, ["BU A", "BU B"]), entry(TEX), entry(HEALTH, ["Health Production"]))
+		)
+		self.assertAlmostEqual(r.lines["NET_PROFIT"].actual, single)
+		self.assertIn("Combined, not consolidated", report._message(r.summary, r.notes, "EGP"))
+		self.assertNotIn("Consolidated", r.summary.scope)
+
+	# 1, 2, 3, 8: business units with Sales/Production/Operations, a shared account, shared services
+	def test_by_business_unit(self):
+		r = self.run_pl([entry(FOODS)], group_by="Business Unit")
+		bu_a, bu_b, shared = n("BU A", FOODS), n("BU B", FOODS), n("Shared Services", FOODS)
+		self.assertEqual(r.groups, [bu_a, bu_b, shared])
+		self.assertEqual(self.col(r, bu_a, "REV_LOCAL"), 1000)  # one Sales account split by cost center
+		self.assertEqual(self.col(r, bu_b, "REV_LOCAL"), 500)
+		self.assertEqual(self.col(r, bu_a, "NET_PROFIT"), 600)
+		self.assertEqual(self.col(r, bu_b, "NET_PROFIT"), 300)
+		self.assertEqual(self.col(r, shared, "OPEX_SELL"), 80)  # shown on its own, never spread over BUs
+		self.assertEqual(self.col(r, shared, "NET_PROFIT"), -80)
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 820)
+		self.assertAlmostEqual(r.lines["NET_PROFIT"].actual, self.gl_net(FOODS))
+		# ratios from each group's own totals
+		self.assertAlmostEqual(self.col(r, bu_a, "GP", "actual_pct"), 700 / 1000 * 100)
+		self.assertAlmostEqual(self.col(r, bu_b, "GP", "actual_pct"), 300 / 500 * 100)
+		# growth: BU A sales 1,000 against 800 last year
+		self.assertEqual(self.col(r, bu_a, "REV_LOCAL", "last_year"), 800)
+		self.assertAlmostEqual(self.col(r, bu_a, "REV_LOCAL", "growth_pct"), 25.0)
+		cols = [c["fieldname"] for c in report.get_columns([(None, bu_a)], {"show_plan": 1})]
+		self.assertIn("g0_growth_pct", cols)
+		self.assertNotIn(
+			"g0_plan", [c["fieldname"] for c in report.get_columns([(None, bu_a)], {"show_plan": 0})]
+		)
+
+	def test_by_cost_center_and_display_level(self):
+		r = self.run_pl([entry(FOODS, ["BU A"])], group_by="Cost Center")
+		self.assertEqual(
+			r.groups,
+			[
+				n("BU A", FOODS) + " (direct)",
+				n("BU A Sales", FOODS),
+				n("BU A Production", FOODS),
+				n("BU A Operations", FOODS),
+			],
+		)
+		self.assertEqual(self.col(r, n("BU A Sales", FOODS), "REV_LOCAL"), 1000)
+		# the parent's own budget stays on the parent: never spread to its children
+		self.assertEqual(self.col(r, n("BU A", FOODS) + " (direct)", "COGS_MFG", "plan"), 200)
+		self.assertIsNone(self.col(r, n("BU A Production", FOODS), "COGS_MFG", "plan"))
+		lvl = self.run_pl([entry(FOODS)], group_by="Cost Center", cc_level=1)
+		self.assertEqual(lvl.groups, [n("BU A", FOODS), n("BU B", FOODS), n("Shared Services", FOODS)])
+
+	def test_by_company_and_by_period(self):
+		entries = [entry(FOODS), entry(TEX), entry(HEALTH)]
+		r = self.run_pl(entries, group_by="Company")
+		self.assertEqual(r.groups, [FOODS, TEX, HEALTH])
+		self.assertEqual(self.col(r, FOODS, "NET_PROFIT"), 820)
+		self.assertEqual(self.col(r, TEX, "NET_PROFIT"), 390)
+		self.assertEqual(self.col(r, HEALTH, "NET_PROFIT"), 180)
+		self.assertEqual(self.col(r, HEALTH, "REV_EXPORT"), 300)  # its own mapping, before aggregation
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 1390)
+		months = self.run_pl([entry(FOODS)], group_by="Period", periodicity="Monthly", month=3)
+		self.assertEqual(months.groups, ["Jul 2026", "Aug 2026", "Sep 2026"])
+		self.assertEqual(self.col(months, "Aug 2026", "REV_LOCAL"), 1500)
+		self.assertEqual(self.col(months, "Sep 2026", "REV_LOCAL"), 200)
+		self.assertEqual(self.col(months, "Aug 2026", "REV_LOCAL", "last_year"), 800)
+		self.assertAlmostEqual(self.col(months, "Aug 2026", "REV_LOCAL", "plan"), 100)  # 1,200 / 12
+		self.assertEqual(months.lines["REV_LOCAL"].actual, 1700)
+		quarter = self.run_pl([entry(FOODS)], group_by="Period", periodicity="Quarterly", month=3)
+		self.assertEqual(quarter.groups, ["Jul 2026 - Sep 2026"])
+		self.assertEqual(self.col(quarter, "Jul 2026 - Sep 2026", "REV_LOCAL"), 1700)
+
+	# parent and child selected together: counted once
+	def test_parent_and_child_selected_together(self):
+		both = self.run_pl([entry(FOODS, ["BU A", "BU A Sales"])], group_by="Business Unit")
+		alone = self.run_pl([entry(FOODS, ["BU A"])])
+		self.assertEqual(both.lines["NET_PROFIT"].actual, 600)
+		self.assertEqual(both.lines["NET_PROFIT"].actual, alone.lines["NET_PROFIT"].actual)
+		self.assertEqual(both.lines["COGS_MFG"].plan, alone.lines["COGS_MFG"].plan)
+		self.assertTrue(any("already included" in m for m in both.notes))
+		twice = self.run_pl([entry(FOODS), entry(FOODS, ["BU A Sales"])])
+		self.assertEqual(twice.lines["NET_PROFIT"].actual, 820)
+
+	# 9, 11: parent budget, Unallocated Plan, no invented allocation, company without plan
+	def test_parent_budget_and_partial_plans(self):
+		r = self.run_pl([entry(FOODS, ["BU A"])])
+		self.assertAlmostEqual(r.lines["COGS_MFG"].plan, 200)
+		disclosure = [x for x in r.rows if x.row_kind == "disclosure" and x.line_code == "COGS_MFG"]
+		self.assertAlmostEqual(disclosure[0].plan, 200)
+		self.assertAlmostEqual(r.lines["REV_LOCAL"].plan, 200)
+		self.assertAlmostEqual(r.lines["REV_LOCAL"].variance, 800)
+		child = self.run_pl([entry(FOODS, ["BU A Production"])])
+		self.assertIsNone(child.lines["COGS_MFG"].plan)  # the parent's budget is not spread down
+		self.assertIn(COVERED_BY_PARENT, child.summary.plan_flags)
+		mixed = self.run_pl([entry(FOODS, ["BU A"]), entry(HEALTH)])
+		self.assertEqual(mixed.summary.plan_coverage, "Incomplete")
+		self.assertTrue(any(HEALTH in m and "no budget" in m for m in mixed.notes))
+		self.assertEqual(mixed.lines["REV_TOTAL"].plan_status, "Partial Plan")
+
+	# 12: currencies and fiscal years
+	def test_currency_and_fiscal_year_blocks(self):
+		setup_company(DOLLAR, "USD")
+		fx._fiscal_years(DOLLAR)
+		with self.assertRaisesRegex(frappe.ValidationError, "different currencies"):
+			self.run_pl([entry(FOODS), entry(DOLLAR)])
+		setup_company(CAL)
+		frappe.get_doc(
+			doctype="Fiscal Year",
+			year="FS Calendar 2026",
+			year_start_date="2026-01-01",
+			year_end_date="2026-12-31",
+			companies=[{"company": CAL}],
+		).insert()
+		post(CAL, "2026-08-10", [("Sales", "Cal Sales", 50)])
+		mapping("Deterministic", "Normalized", rules(CAL), company=CAL)
+		with self.assertRaisesRegex(frappe.ValidationError, "Year to date is not comparable"):
+			self.run_pl([entry(FOODS), entry(CAL)])
+		month = self.run_pl([entry(FOODS), entry(CAL)], view="Month")
+		self.assertEqual(month.lines["REV_LOCAL"].actual, 1550)
+		self.assertEqual(month.lines["REV_LOCAL"].last_year, 800)
+		self.assertTrue(any("Different fiscal years" in m for m in month.notes))
+
+	# template compatibility: blocked with the reason, never a silent drop
+	def test_incompatible_templates_are_refused(self):
+		real = mapping_module.get_mapping_doc
+		with patch.object(
+			income_statement,
+			"get_mapping_doc",
+			lambda c: frappe._dict(template="Services v1") if c == TEX else real(c),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, "different statement templates"):
+				self.run_pl([entry(FOODS), entry(TEX)])
+		# a company without any mapping is shown as unclassified, never dropped
+		frappe.delete_doc(
+			"Financial Statement Mapping",
+			frappe.db.get_value("Financial Statement Mapping", {"company": HEALTH}),
+		)
+		r = self.run_pl([entry(FOODS), entry(HEALTH)])
+		self.assertEqual(r.lines["UNCL_INCOME"].actual, 300)
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 1000)
+
+	# 13: restricted user, server-side
+	def test_restricted_user_scope(self):
+		if not frappe.db.exists("User", USER):
+			frappe.get_doc(
+				doctype="User",
+				email=USER,
+				first_name="FS Restricted",
+				send_welcome_email=0,
+				roles=[{"role": "Accounts User"}],
+			).insert()
+		for doctype, value in (("Company", FOODS), ("Cost Center", n("BU A Sales", FOODS))):
+			frappe.get_doc(doctype="User Permission", user=USER, allow=doctype, for_value=value).insert()
+		frappe.set_user(USER)
+		r = self.run_pl([entry(FOODS)], group_by="Business Unit")
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 1000)  # BU A Sales only: no parent or company total
+		self.assertEqual(r.groups, [n("BU A", FOODS)])
+		self.assertNotIn(HEALTH, r.summary.scope)
+		self.assertIsNone(r.lines["COGS_MFG"].plan)  # the parent BU A budget is not shown to this user
+		for denied in ([entry(FOODS, ["BU B"])], [entry(TEX)], [entry(FOODS, ["BU A Sales"], unassigned=1)]):
+			with self.assertRaises(frappe.PermissionError):
+				self.run_pl(denied)
+		tree = scope.get_scope_tree()
+		self.assertEqual({c.name for c in tree["companies"]}, {FOODS})
+		self.assertNotIn(n("BU B Sales", FOODS), {c.name for c in tree["cost_centers"]})
+
+	# 15: drill-down rows stay inside the scope and add up to the totals; export columns follow the view
+	def test_detail_rows_and_report_output_match_the_scope(self):
+		entries = [entry(FOODS, ["BU A"]), entry(HEALTH, ["Health Production"])]
+		r = self.run_pl(entries)
+		self.assertTrue(r.details)
+		allowed = {n(c, FOODS) for c in ("BU A", "BU A Sales", "BU A Production", "BU A Operations")} | {
+			n("Health Production", HEALTH)
+		}
+		self.assertTrue({d.cost_center for d in r.details} <= allowed)
+		self.assertEqual({d.company for d in r.details}, {FOODS, HEALTH})
+		self.assertAlmostEqual(
+			sum(d.actual * (1 if d.line_code.startswith("REV") else -1) for d in r.details),
+			r.lines["NET_PROFIT"].actual,
+		)
+		cols, _rows, message, _chart, summary = report.execute(
+			frappe._dict(
+				company=FOODS,
+				fiscal_year=fx.FY,
+				month=2,
+				view="YTD",
+				group_by="Company",
+				scope=frappe.as_json(entries),
+			)
+		)
+		self.assertEqual([c["fieldname"] for c in cols][:2], ["line", "g0_actual"])
+		self.assertIn(f"{FOODS}: Actual", [c["label"] for c in cols])
+		self.assertIn("Scope: ", message)
+		self.assertEqual(summary[0]["value"], "Matched")
+
+	def test_unassigned_and_direct_rules(self):
+		"""ERPNext refuses P&L entries without a cost center and postings on group cost centers, so
+		these rows only come from imported history: the rules are checked without planting GL rows."""
+		s = scope.resolve(frappe._dict(scope=frappe.as_json([entry(FOODS)])))[0]
+		self.assertTrue(s.includes(None))
+		part = scope.resolve(frappe._dict(scope=frappe.as_json([entry(FOODS, ["BU A"])])))[0]
+		self.assertFalse(part.includes(None))
+		self.assertFalse(part.includes(n("BU B Sales", FOODS)))
+		labels = {}
+		group = income_statement._grouper("Business Unit", s, 0, False, 0, labels, [])
+		self.assertEqual(group(None, 0), (FOODS, scope.UNASSIGNED))
+		self.assertEqual(labels[(FOODS, scope.UNASSIGNED)][1], "Unassigned Cost Center")
+		root = s.tree.root
+		self.assertEqual(group(root, 0), (FOODS, root, "direct"))
+		self.assertEqual(group(n("BU A Sales", FOODS), 0), (FOODS, n("BU A", FOODS)))
+		with_unassigned = scope.resolve(
+			frappe._dict(scope=frappe.as_json([entry(FOODS, ["BU A"], unassigned=1)]))
+		)[0]
+		self.assertTrue(with_unassigned.includes(None))
+
+	# Cost Center Allocation is applied by ERPNext when posting: the report reads it once
+	def test_cost_center_allocation_is_counted_once(self):
+		frappe.get_doc(
+			doctype="Cost Center",
+			cost_center_name="Tex Shared",
+			parent_cost_center=frappe.db.get_value("Cost Center", n("Tex Sales", TEX), "parent_cost_center"),
+			company=TEX,
+		).insert()
+		frappe.get_doc(
+			doctype="Cost Center Allocation",
+			main_cost_center=n("Tex Shared", TEX),
+			company=TEX,
+			valid_from="2026-07-01",
+			allocation_percentages=[
+				{"cost_center": n("Tex Sales", TEX), "percentage": 60},
+				{"cost_center": n("Tex Production", TEX), "percentage": 40},
+			],
+		).submit()
+		post(TEX, "2026-08-20", [("Marketing Expenses", "Tex Shared", -100)])
+		r = self.run_pl([entry(TEX)], group_by="Cost Center")
+		self.assertEqual(r.lines["OPEX_SELL"].actual, 100)
+		self.assertEqual(self.col(r, n("Tex Sales", TEX), "OPEX_SELL"), 60)
+		self.assertEqual(self.col(r, n("Tex Production", TEX), "OPEX_SELL"), 40)
+		self.assertNotIn(n("Tex Shared", TEX), r.groups)
+		self.assertAlmostEqual(r.lines["NET_PROFIT"].actual, self.gl_net(TEX))

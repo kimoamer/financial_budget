@@ -264,7 +264,7 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 			show_detail=1,
 		)
 		f.update(kw)
-		return income_statement.build(f)
+		return income_statement.build(f)[:4]
 
 	def test_advanced_pl_matches_erpnext_and_discloses_unclassified(self):
 		mapping()

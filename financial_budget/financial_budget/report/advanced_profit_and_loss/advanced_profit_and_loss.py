@@ -9,29 +9,62 @@ from financial_budget.financial_budget.advanced_statements import income_stateme
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	if not filters.get("company") or not filters.get("fiscal_year"):
+	if not filters.get("fiscal_year") or not (filters.get("company") or filters.get("scope")):
 		return get_columns(), []
-	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
-	rows, summary, notes, _ctx = income_statement.build(filters)
-	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
+	if filters.get("company") and not filters.get("scope"):
+		frappe.has_permission("Company", "read", doc=filters.company, throw=True)
+	rows, summary, notes, _ctx, groups = income_statement.build(filters)
 	for row in rows:
-		row["currency"] = currency
+		row["currency"] = summary.currency
 		if row.get("row_kind") == "detail":  # drill-down to the General Ledger for the report period
 			row["from_date"], row["to_date"] = summary.from_date, summary.to_date
-	return get_columns(), rows, _message(summary, notes, currency), None, _report_summary(summary)
+	return (
+		get_columns(groups, filters),
+		rows,
+		_message(summary, notes, summary.currency),
+		None,
+		_report_summary(summary),
+	)
 
 
-def get_columns():
+GROUP_COLUMNS = (
+	("actual", "Actual", "Currency", None),
+	("plan", "Plan", "Currency", "show_plan"),
+	("variance", "Variance", "Currency", "show_plan"),
+	("variance_pct", "Variance %", "Percent", "show_plan"),
+	("last_year", "Last Year", "Currency", "show_last_year"),
+	("growth_pct", "Growth %", "Percent", "show_last_year"),
+	("actual_pct", "Actual %", "Percent", "show_ratios"),
+)
+
+
+def get_columns(groups=(), filters=None):
+	"""Line, then for each group of the breakdown its selected measures, then the scope total."""
+	f = frappe._dict(filters or {})
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
 	pct = {"fieldtype": "Percent", "width": 90}
+	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
+	for i, (_key, label) in enumerate(groups):
+		for field, text, fieldtype, switch in GROUP_COLUMNS:
+			if switch and not f.get(switch, 1):
+				continue
+			out.append(
+				{
+					"fieldname": f"g{i}_{field}",
+					"label": f"{label}: {_(text)}",
+					**(cur if fieldtype == "Currency" else pct),
+				}
+			)
+	total = _("Total") + ": " if groups else ""
 	return [
-		{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320},
-		{"fieldname": "plan", "label": _("Plan"), **cur},
-		{"fieldname": "actual", "label": _("Actual"), **cur},
-		{"fieldname": "variance", "label": _("Variance (Actual - Plan)"), **cur},
-		{"fieldname": "variance_pct", "label": _("Variance %"), **pct},
+		*out,
+		{"fieldname": "plan", "label": total + _("Plan"), **cur},
+		{"fieldname": "actual", "label": total + _("Actual"), **cur},
+		{"fieldname": "variance", "label": total + _("Variance (Actual - Plan)"), **cur},
+		{"fieldname": "variance_pct", "label": total + _("Variance %"), **pct},
 		{"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110},
-		{"fieldname": "last_year", "label": _("Last Year Actual"), **cur},
+		{"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur},
+		{"fieldname": "growth_pct", "label": total + _("Growth %"), **pct},
 		{"fieldname": "ratio_base", "label": _("Ratio Base"), "fieldtype": "Data", "width": 140},
 		{"fieldname": "plan_pct", "label": _("Plan %"), **pct},
 		{"fieldname": "actual_pct", "label": _("Actual %"), **pct},
@@ -51,6 +84,13 @@ def get_columns():
 			"fieldtype": "Link",
 			"options": "Cost Center",
 			"width": 160,
+		},
+		{
+			"fieldname": "company",
+			"label": _("Company"),
+			"fieldtype": "Link",
+			"options": "Company",
+			"width": 140,
 		},
 		{"fieldname": "mapping_rule", "label": _("Mapping Rule"), "fieldtype": "Data", "width": 130},
 		{"fieldname": "shadowed_rules", "label": _("Shadowed Rules"), "fieldtype": "Data", "width": 120},
@@ -85,10 +125,17 @@ def _report_summary(s):
 
 def _message(s, notes, currency=None):
 	parts = [
+		_("Scope: {0}").format(s.scope),
 		_(
 			"Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
-		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode))
+		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode)),
 	]
+	if s.get("combined"):
+		parts.append(
+			_(
+				"Combined, not consolidated: amounts of {0} are added together as recorded; intercompany balances are not eliminated and nothing is translated."
+			).format(", ".join(s.companies))
+		)
 	if s.get("actual_match") == "Mismatch":
 		parts.append(
 			_(

@@ -14,8 +14,9 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import add_days, flt, getdate
 
 
-def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries=True):
-	"""{(account, cost_center): profit contribution (credit - debit)} for Income/Expense leaves.
+def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries=True, by_date=False):
+	"""{(account, cost_center): profit contribution (credit - debit)} for Income/Expense leaves;
+	with by_date, keyed (account, cost_center, posting_date).
 
 	Same rows as the standard Profit and Loss Statement: not cancelled, Period Closing Vouchers
 	excluded, posting date in [from_date, to_date], opening entries dated in the range included."""
@@ -33,7 +34,11 @@ def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries
 	)
 	query = (
 		frappe.qb.from_(gle)
-		.select(gle.account, gle.cost_center, Sum(gle.debit).as_("debit"), Sum(gle.credit).as_("credit"))
+		.select(
+			*([gle.account, gle.cost_center] + ([gle.posting_date] if by_date else [])),
+			Sum(gle.debit).as_("debit"),
+			Sum(gle.credit).as_("credit"),
+		)
 		.where(gle.company == company)
 		.where(gle.is_cancelled == 0)
 		.where(gle.posting_date <= getdate(to_date))
@@ -47,9 +52,12 @@ def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries
 	if match:
 		sql += " and " + match
 	sql += " GROUP BY `tabGL Entry`.`account`, `tabGL Entry`.`cost_center`"
+	if by_date:
+		sql += ", `tabGL Entry`.`posting_date`"
 	out = {}
 	for r in frappe.db.sql(sql, params, as_dict=True):
-		out[(r.account, r.cost_center or None)] = flt(r.credit) - flt(r.debit)
+		key = (r.account, r.cost_center or None) + ((r.posting_date,) if by_date else ())
+		out[key] = flt(out.get(key)) + flt(r.credit) - flt(r.debit)
 	return out
 
 

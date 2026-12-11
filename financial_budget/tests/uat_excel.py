@@ -19,6 +19,8 @@ import sys
 
 COMPANY = "AFS Manufacturing Co"
 TREASURY = "uat.amc.treasury@example.com"
+GROUP = "uat.group.finance@example.com"  # Accounts User on AFS Manufacturing Co and AFS Scale Co
+SCALE = "AFS Scale Co"
 
 
 def setup_users():
@@ -41,6 +43,15 @@ def setup_users():
 		frappe.get_doc(doctype="User Permission", user=TREASURY, allow="Company", for_value=COMPANY).insert(
 			ignore_permissions=True
 		)
+	if not frappe.db.exists("User", GROUP):
+		frappe.get_doc(
+			doctype="User", email=GROUP, first_name="UAT Group Finance", send_welcome_email=0, roles=[{"role": "Accounts User"}]
+		).insert(ignore_permissions=True)
+	for company in (COMPANY, SCALE):
+		if not frappe.db.exists("User Permission", {"user": GROUP, "allow": "Company", "for_value": company}):
+			frappe.get_doc(doctype="User Permission", user=GROUP, allow="Company", for_value=company).insert(
+				ignore_permissions=True
+			)
 	frappe.db.commit()
 
 
@@ -50,6 +61,15 @@ BS = dict(company=COMPANY, date="2026-11-30", show_plan=1, show_last_year=1)
 CASH = dict(
 	company=COMPANY, from_date="2026-07-01", to_date="2026-11-30", view="Financial Statement", show_last_year=1
 )
+
+SCOPE = json.dumps(
+	[
+		{"company": COMPANY},
+		{"company": SCALE, "cost_centers": ["Business Unit A - ASC", "Business Unit B - ASC"], "unassigned": 0},
+	]
+)
+COMBINED = dict(PL, group_by="Company", scope=SCOPE)
+BY_BU = dict(PL, company=SCALE, group_by="Business Unit", show_plan=0)
 
 # (user, report, filters, expectation) -- expectation: dict of label -> {column header: value}, or "denied"
 CASES = [
@@ -78,6 +98,23 @@ CASES = [
 	("uat.alt.only@example.com", "Advanced Profit and Loss", PL, "denied"),
 	("uat.amc.norole@example.com", "Advanced Profit and Loss", PL, "denied"),
 	("uat.amc.full@example.com", "Cash Flow Statement", CASH, "denied"),  # Cash Viewer: no export right
+	# flexible scope: AMC whole + ASC BU A and BU B; independent figures from uat_performance's posting log
+	(GROUP, "Advanced Profit and Loss", COMBINED, {
+		"Net Profit": {f"{COMPANY}: Actual": 30150, f"{SCALE}: Actual": 1932300, "Total: Actual": 1962450},
+	}),
+	(GROUP, "Advanced Profit and Loss", BY_BU, {
+		"Net Profit": {
+			"Business Unit A - ASC: Actual": 763500,
+			"Business Unit B - ASC: Actual": 1168800,
+			"Business Unit C - ASC: Actual": 3016700,
+			"Shared Services - ASC: Actual": -7582400,
+			"Total: Actual": -2633400,
+		},
+	}),
+	("uat.amc.full@example.com", "Advanced Profit and Loss", COMBINED, "denied"),  # no access to AFS Scale Co
+	("uat.amc.sales@example.com", "Advanced Profit and Loss", dict(PL, group_by="Business Unit"), {
+		"Net Profit": {"Total: Actual": -18000},
+	}),
 ]
 
 
@@ -120,7 +157,7 @@ def main(out_dir):
 			case.update(ok=False, error=r.text[:300])
 			results.append(case)
 			continue
-		name = f"{user.split('@')[0]}_{report.replace(' ', '_')}_{filters.get('view', '')}.xlsx"
+		name = f"{user.split('@')[0]}_{report.replace(' ', '_')}_{filters.get('view', '')}{filters.get('group_by', '')}.xlsx".replace(" ", "_")
 		with open(os.path.join(out_dir, name), "wb") as fh:
 			fh.write(r.content)
 		case["file"] = name
