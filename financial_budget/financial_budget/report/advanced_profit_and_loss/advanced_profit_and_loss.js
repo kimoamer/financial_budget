@@ -29,7 +29,7 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		if (column.fieldname === "actual" && data.row_kind === "detail" && data.account) {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: f.company, account: [data.account], from_date: data.from_date, to_date: data.to_date,
-				cost_center: data.cost_center ? [data.cost_center] : undefined, group_by: "Group by Voucher (Consolidated)" };
+				cost_center: data.cost_center ? [data.cost_center] : undefined, categorize_by: "Categorize by Voucher (Consolidated)" };
 			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
 		}
 		return out;

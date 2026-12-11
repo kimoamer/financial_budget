@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
+from financial_budget.financial_budget.advanced_statements import readers
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 from financial_budget.financial_budget.advanced_statements.sign_policy import (
 	Resolver,
@@ -30,11 +31,23 @@ def execute(filters=None):
 		return get_columns(), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	frappe.has_permission("Budget", "read", throw=True)
-	return get_columns(), build(filters.company, filters.fiscal_year)
+	limited = readers.restricted_scope(allowed=("Company",))
+	if limited:
+		frappe.throw(
+			_("The impact preview covers the whole company; your access is limited by {0}.").format(
+				", ".join(_(d) for d in limited)
+			),
+			frappe.PermissionError,
+		)
+	rows = build(filters.company, filters.fiscal_year)
+	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
+	for row in rows:
+		row["currency"] = currency
+	return get_columns(), rows
 
 
 def get_columns():
-	cur = {"fieldtype": "Currency", "width": 130}
+	cur = {"fieldtype": "Currency", "options": "currency", "width": 130}
 	return [
 		{"fieldname": "section", "label": _("Section"), "fieldtype": "Data", "width": 120},
 		{

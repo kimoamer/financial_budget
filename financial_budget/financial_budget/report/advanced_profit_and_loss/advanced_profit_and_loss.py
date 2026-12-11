@@ -2,6 +2,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import fmt_money
 
 from financial_budget.financial_budget.advanced_statements import income_statement
 
@@ -12,11 +13,16 @@ def execute(filters=None):
 		return get_columns(), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes, _ctx = income_statement.build(filters)
-	return get_columns(), rows, _message(summary, notes), None, _report_summary(summary)
+	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
+	for row in rows:
+		row["currency"] = currency
+		if row.get("row_kind") == "detail":  # drill-down to the General Ledger for the report period
+			row["from_date"], row["to_date"] = summary.from_date, summary.to_date
+	return get_columns(), rows, _message(summary, notes, currency), None, _report_summary(summary)
 
 
 def get_columns():
-	cur = {"fieldtype": "Currency", "width": 140}
+	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
 	pct = {"fieldtype": "Percent", "width": 90}
 	return [
 		{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320},
@@ -46,6 +52,8 @@ def get_columns():
 			"options": "Cost Center",
 			"width": 160,
 		},
+		{"fieldname": "mapping_rule", "label": _("Mapping Rule"), "fieldtype": "Data", "width": 130},
+		{"fieldname": "shadowed_rules", "label": _("Shadowed Rules"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "line_code", "label": _("Line Code"), "fieldtype": "Data", "width": 110},
 	]
 
@@ -75,7 +83,7 @@ def _report_summary(s):
 	return out
 
 
-def _message(s, notes):
+def _message(s, notes, currency=None):
 	parts = [
 		_(
 			"Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
@@ -92,9 +100,9 @@ def _message(s, notes):
 			_(
 				"Unclassified actual {0} / plan {1} (of which conflicting rules {2}): margins above Profit Before Tax are not verified."
 			).format(
-				frappe.format_value(s.unclassified_actual, "Currency"),
-				frappe.format_value(s.unclassified_plan, "Currency"),
-				frappe.format_value(s.conflict_amount, "Currency"),
+				fmt_money(s.unclassified_actual, currency=currency),
+				fmt_money(s.unclassified_plan, currency=currency),
+				fmt_money(s.conflict_amount, currency=currency),
 			)
 		)
 	if s.get("plan_flags"):

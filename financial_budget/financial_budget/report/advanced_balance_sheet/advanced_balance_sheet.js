@@ -18,7 +18,7 @@ frappe.query_reports["Advanced Balance Sheet"] = {
 		if (data && column.fieldname === "actual" && data.row_kind === "detail" && data.account) {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: f.company, account: [data.account], to_date: f.date, from_date: f.date,
-				group_by: "Group by Voucher (Consolidated)" };
+				categorize_by: "Categorize by Voucher (Consolidated)" };
 			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
 		}
 		return out;

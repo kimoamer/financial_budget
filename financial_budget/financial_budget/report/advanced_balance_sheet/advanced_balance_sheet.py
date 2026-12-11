@@ -2,6 +2,7 @@
 
 import frappe
 from frappe import _
+from frappe.utils import fmt_money
 
 from financial_budget.financial_budget.advanced_statements import balance_sheet
 
@@ -12,11 +13,14 @@ def execute(filters=None):
 		return get_columns(), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes = balance_sheet.build(filters)
-	return get_columns(), rows, _message(summary, notes), None, _report_summary(summary)
+	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
+	for row in rows:
+		row["currency"] = currency
+	return get_columns(), rows, _message(summary, notes, currency), None, _report_summary(summary, currency)
 
 
 def get_columns():
-	cur = {"fieldtype": "Currency", "width": 150}
+	cur = {"fieldtype": "Currency", "options": "currency", "width": 150}
 	return [
 		{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320},
 		{"fieldname": "plan", "label": _("Plan"), **cur},
@@ -32,11 +36,13 @@ def get_columns():
 			"options": "Account",
 			"width": 200,
 		},
+		{"fieldname": "mapping_rule", "label": _("Mapping Rule"), "fieldtype": "Data", "width": 130},
+		{"fieldname": "shadowed_rules", "label": _("Shadowed Rules"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "line_code", "label": _("Line Code"), "fieldtype": "Data", "width": 130},
 	]
 
 
-def _report_summary(s):
+def _report_summary(s, currency=None):
 	ind = lambda ok: "Green" if ok else "Red"  # noqa: E731
 	tol = 0.005
 	return [
@@ -44,12 +50,14 @@ def _report_summary(s):
 			"value": s.balance_difference,
 			"label": _("Assets - Equity and Liabilities"),
 			"datatype": "Currency",
+			"currency": currency,
 			"indicator": ind(abs(s.balance_difference) <= tol),
 		},
 		{
 			"value": s.profit_check.difference,
 			"label": _("Balancing Profit vs GL Profit"),
 			"datatype": "Currency",
+			"currency": currency,
 			"indicator": ind(abs(s.profit_check.difference) <= tol),
 		},
 		{
@@ -73,7 +81,7 @@ def _report_summary(s):
 	]
 
 
-def _message(s, notes):
+def _message(s, notes, currency=None):
 	parts = [
 		_("Balance at {0}; mapping {1}; plan: Budgeted Balance Sheet scenario Base.").format(
 			s.date, s.mapping_hash
@@ -84,16 +92,16 @@ def _message(s, notes):
 			_(
 				"ERPNext's balancing profit {0} differs from this year's P&L {1} plus earlier unclosed profit {2} by {3}: an opening imbalance or entries outside the P&L."
 			).format(
-				s.profit_check.provisional + s.profit_check.unclosed,
-				s.profit_check.pl_net,
-				s.profit_check.prior,
-				s.profit_check.difference,
+				fmt_money(s.profit_check.provisional + s.profit_check.unclosed, currency=currency),
+				fmt_money(s.profit_check.pl_net, currency=currency),
+				fmt_money(s.profit_check.prior, currency=currency),
+				fmt_money(s.profit_check.difference, currency=currency),
 			)
 		)
 	if s.classification != "Complete":
 		parts.append(
 			_("Unclassified balances {0} are shown in the Unclassified lines.").format(
-				frappe.format_value(s.unclassified_actual, "Currency")
+				fmt_money(s.unclassified_actual, currency=currency)
 			)
 		)
 	cash = s.cash_scope
@@ -102,8 +110,8 @@ def _message(s, notes):
 			_(
 				"Cash line {0} vs cash scope {1}. Only in the Cash line: {2}. Only in the cash scope: {3}."
 			).format(
-				cash.cash_line_balance,
-				cash.cash_scope_balance,
+				fmt_money(cash.cash_line_balance, currency=currency),
+				fmt_money(cash.cash_scope_balance, currency=currency),
 				", ".join(cash.accounts_only_in_bs_cash) or "-",
 				", ".join(cash.accounts_only_in_cash_scope) or "-",
 			)
