@@ -66,7 +66,7 @@ def native_balances(company, date, filters=None):
 def build(filters):
 	f = frappe._dict(filters)
 	company, date = f.company, getdate(f.date)
-	partial = readers.has_partial_scope()
+	partial = readers.restricted_scope(allowed=("Company",))
 	if partial:
 		frappe.throw(
 			_(
@@ -89,7 +89,8 @@ def build(filters):
 		value = -amount if flip else amount
 		lines[res.code][field] = flt(lines[res.code][field]) + value
 		d = details.setdefault(
-			(res.code, account), frappe._dict(actual=0.0, plan=None, ly=0.0, status=res.status)
+			(res.code, account),
+			frappe._dict(actual=0.0, plan=None, ly=0.0, status=res.status, **mapping.describe(res)),
 		)
 		d[field] = flt(d[field]) + value
 		if res.status != MAPPED and abs(amount) > TOLERANCE:
@@ -179,7 +180,11 @@ def build(filters):
 
 
 def _profit_split(company, fy_start, date, src):
-	year = sum(readers.pl_actuals(company, fy_start, date, src).values())
+	"""(this fiscal year's profit, earlier profit) still in the P&L accounts at `date`.
+
+	Period Closing Voucher entries are included: a closed year's profit sits in Retained Earnings,
+	so it must not be shown again as year or unclosed profit."""
+	year = sum(readers.pl_actuals(company, fy_start, date, src, ignore_closing_entries=False).values())
 	prior = sum(
 		readers.pl_actuals(company, None, add_days(fy_start, -1), src, ignore_closing_entries=False).values()
 	)
@@ -244,6 +249,8 @@ def _rows(lines, details, f, plan_status, has_ly):
 							variance=None if d.plan is None else d.actual - d.plan,
 							last_year=d.ly if has_ly else None,
 							status=d.status if d.status != MAPPED else None,
+							mapping_rule=d.mapping_rule,
+							shadowed_rules=d.shadowed_rules,
 						)
 					)
 	return out

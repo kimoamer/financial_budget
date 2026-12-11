@@ -31,6 +31,14 @@ def period_range(fiscal_year, month_index, view):
 def build(filters):
 	f = frappe._dict(filters)
 	company = f.company
+	limited = readers.restricted_scope(allowed=("Company", "Cost Center"))
+	if limited:
+		frappe.throw(
+			_(
+				"The Advanced P&L can only be limited by Company and Cost Center; your access is also limited by {0}."
+			).format(", ".join(_(d) for d in limited)),
+			frappe.PermissionError,
+		)
 	if f.get("presentation_currency") and f.presentation_currency != frappe.get_cached_value(
 		"Company", company, "default_currency"
 	):
@@ -104,7 +112,8 @@ def build(filters):
 		line = lines[res.code]
 		line[field] = flt(line[field]) + amount
 		d = details.setdefault(
-			(res.code, key_account, cc), _blank(account=key_account, cost_center=cc, status=res.status)
+			(res.code, key_account, cc),
+			_blank(account=key_account, cost_center=cc, status=res.status, **mapping.describe(res)),
 		)
 		d[field] = flt(d[field]) + amount
 		if res.status != MAPPED and abs(amount) > TOLERANCE:
@@ -342,6 +351,8 @@ def _rows(lines, details, f, margins_open, has_plan, has_ly):
 						last_year=display * flt(d.ly) if has_ly else None,
 						plan_status=d.get("plan_status"),
 						status=d.status if d.status != MAPPED else None,
+						mapping_rule=d.mapping_rule,
+						shadowed_rules=d.shadowed_rules,
 					)
 				)
 	return out

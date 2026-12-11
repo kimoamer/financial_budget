@@ -133,6 +133,16 @@ class Mapping:
 		self._cache[key] = res
 		return res
 
+	def describe(self, res):
+		"""Preview fields for a resolution: the winning rule and the rules it shadows."""
+		if res.status == CONFLICT:
+			rule = _("Conflict: rows {0}").format(", ".join(str(i) for i in res.conflict))
+		elif res.rule:
+			rule = _("Row {0}").format(res.rule)
+		else:
+			rule = _("No rule")
+		return {"mapping_rule": rule, "shadowed_rules": ", ".join(str(i) for i in res.shadowed) or None}
+
 	def explicit_sign(self, account):
 		"""(policy | None, conflict) from the most specific account rule that sets a sign, ignoring CC."""
 		ranked = [

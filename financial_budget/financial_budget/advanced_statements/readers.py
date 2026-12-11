@@ -108,13 +108,39 @@ def previous_fiscal_year(company, fiscal_year):
 
 def restricted_cost_centers(company):
 	"""Cost centers the user may see, or None when the user is not restricted on Cost Center."""
-	perms = frappe.permissions.get_user_permissions(frappe.session.user)
-	if not perms.get("Cost Center"):
+	entries = [
+		e
+		for e in frappe.permissions.get_user_permissions(frappe.session.user).get("Cost Center", [])
+		if not e.get("applicable_for") or e.get("applicable_for") in ("GL Entry", "Budget")
+	]
+	if not entries:
 		return None
-	return set(frappe.get_list("Cost Center", filters={"company": company}, pluck="name"))
+	# descendants are already expanded unless the permission hides them
+	allowed = {e.doc for e in entries}
+	return set(
+		frappe.get_all(
+			"Cost Center", filters={"company": company, "name": ("in", list(allowed))}, pluck="name"
+		)
+	)
 
 
-def has_partial_scope():
-	"""True when user permissions limit what part of a company the user sees."""
+def restricted_scope(allowed=("Company",), doctypes=("GL Entry", "Budget", "Budget Account")):
+	"""Link doctypes of `doctypes` on which user permissions restrict this user, except `allowed`.
+
+	A restriction narrows what part of a company the user may see. A report that cannot apply it
+	to every number it shows must refuse instead of showing company totals."""
 	perms = frappe.permissions.get_user_permissions(frappe.session.user)
-	return [d for d in ("Account", "Cost Center", "Project", "Finance Book") if perms.get(d)]
+	if not perms:
+		return []
+	linked = set()
+	for doctype in doctypes:
+		meta = frappe.get_meta(doctype)
+		linked.update(f.options for f in meta.get_link_fields() if f.options)
+		linked.update(f.options for f in meta.get_dynamic_link_fields() if f.options in perms)
+	out = []
+	for doctype, entries in perms.items():
+		if doctype in allowed or doctype not in linked:
+			continue
+		if any(not e.get("applicable_for") or e.get("applicable_for") in doctypes for e in entries):
+			out.append(doctype)
+	return sorted(out)
