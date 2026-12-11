@@ -3,7 +3,7 @@
 Two steps, both on the disposable site only:
 
 	bench --site afs-test.local execute financial_budget.tests.uat_excel.setup_users
-	AFS_UAT_PASSWORD=... AFS_UAT_URL=http://127.0.0.1:8011 AFS_UAT_HOST=afs-test.local \\
+	AFS_UAT_PASSWORD=... AFS_ADMIN_PASSWORD=... AFS_UAT_URL=http://127.0.0.1:8011 AFS_UAT_HOST=afs-test.local \\
 		env/bin/python apps/financial_budget/financial_budget/tests/uat_excel.py <output dir>
 
 The second step logs in as each UAT user (test passwords set by the tester, never stored here),
@@ -70,6 +70,9 @@ SCOPE = json.dumps(
 )
 COMBINED = dict(PL, group_by="Company", scope=SCOPE)
 BY_BU = dict(PL, company=SCALE, group_by="Business Unit", show_plan=0)
+PARTIAL = "uat.group.partial@example.com"  # see uat_group
+GROUP_PL = dict(PL, company=None, show_plan=0, group_by="Company", scope=json.dumps([{"company": c} for c in ("AFS Holding", "AFS North", "AFS South")]))
+PARTIAL_PL = dict(GROUP_PL, scope=json.dumps([{"company": "AFS North"}, {"company": "AFS South"}]))
 
 # (user, report, filters, expectation) -- expectation: dict of label -> {column header: value}, or "denied"
 CASES = [
@@ -115,7 +118,21 @@ CASES = [
 	("uat.amc.sales@example.com", "Advanced Profit and Loss", dict(PL, group_by="Business Unit"), {
 		"Net Profit": {"Total: Actual": -18000},
 	}),
+	# parent company group (uat_group.build): AFS Holding > AFS North, AFS South
+	("Administrator", "Advanced Profit and Loss", GROUP_PL, {
+		"Net Profit": {"AFS Holding: Actual": -5000, "AFS North: Actual": 83000, "AFS South: Actual": 41000, "Total: Actual": 119000},
+		"Local Sales": {"Total: Actual": 270000},
+	}),
+	# North and South only, cost centers Plant 1 - AFN and Admin - AFSO
+	(PARTIAL, "Advanced Profit and Loss", PARTIAL_PL, {
+		"Net Profit": {"AFS North: Actual": 60000, "AFS South: Actual": -9000, "Total: Actual": 51000},
+	}),
+	(PARTIAL, "Advanced Profit and Loss", GROUP_PL, "denied"),  # AFS Holding not allowed
 ]
+LEAKS = {  # user -> figures that must never be in the file
+	"uat.amc.sales@example.com": {30150},
+	PARTIAL: {83000, 41000, 35000, 20000, 119000, 270000, 125000},
+}
 
 
 def main(out_dir):
@@ -131,7 +148,7 @@ def main(out_dir):
 		if s is None:
 			s = sessions[user] = requests.Session()
 			s.headers["Host"] = host
-			r = s.post(f"{url}/api/method/login", data={"usr": user, "pwd": password}, timeout=60)
+			r = s.post(f"{url}/api/method/login", data={"usr": user, "pwd": os.environ["AFS_ADMIN_PASSWORD"] if user == "Administrator" else password}, timeout=60)
 			r.raise_for_status()
 		r = s.post(
 			f"{url}/api/method/frappe.desk.query_report.export_query",
@@ -174,8 +191,8 @@ def main(out_dir):
 				case["checks"].append(dict(line=label, column=column, expected=value, cell=cell, numeric=isinstance(cell, (int, float)), ok=ok))
 		amounts = [c for r in rows[header_at + 1 :] for c in r[1:] if c not in (None, "")]
 		case["text_that_looks_like_numbers"] = [c for c in amounts if isinstance(c, str) and c.replace(",", "").replace(".", "").replace("-", "").isdigit()]
-		case["company_total_leaked"] = user == "uat.amc.sales@example.com" and any(
-			isinstance(c, (int, float)) and abs(c - 30150) < 0.01 for r in rows for c in r
+		case["company_total_leaked"] = any(
+			isinstance(c, (int, float)) and round(c, 2) in LEAKS.get(user, ()) for r in rows for c in r
 		)
 		case["ok"] = all(c["ok"] for c in case["checks"]) and not case["text_that_looks_like_numbers"] and not case["company_total_leaked"]
 		results.append(case)
