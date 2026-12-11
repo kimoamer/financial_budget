@@ -286,6 +286,49 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 		self.assertTrue(lines["GP"].status)  # margins flagged while anything is unclassified
 		self.assertEqual(lines["COGS_MFG"].plan_status, "No Plan")  # actual without budget: not zero
 
+	def test_system_exchange_gain_is_kept_with_a_presentation_currency(self):
+		"""ERPNext's own Exchange Gain Or Loss journal keeps its amount only in company currency
+		(0 in account currency). ERPNext's P&L with a Presentation Currency equal to the company
+		currency reads that 0 (convert_to_presentation_currency); the Advanced P&L must not."""
+		from erpnext.accounts.utils import create_gain_loss_journal
+
+		if not frappe.db.exists("Party Type", "Customer"):  # sites without the setup wizard
+			frappe.get_doc(doctype="Party Type", party_type="Customer", account_type="Receivable").insert()
+		usd = frappe.get_doc(
+			doctype="Account", account_name="FB Debtors USD", parent_account=acc("FB Current Assets"),
+			company=fx.COMPANY, account_type="Receivable", account_currency="USD",
+		).insert().name
+		customer = frappe.get_doc(
+			doctype="Customer", customer_name="FB FX Customer",
+			customer_group=frappe.db.get_value("Customer Group", {"is_group": 0}),
+			territory=frappe.db.get_value("Territory", {"is_group": 0}), default_currency="USD",
+		).insert().name
+		gain = frappe.get_cached_value("Company", fx.COMPANY, "exchange_gain_loss_account")
+		je = create_gain_loss_journal(
+			fx.COMPANY, "2026-08-15", "Customer", customer, usd, gain, 400, "debit", "credit",
+			None, None, None, None, None, None, fx.main_cc(), None,
+		)
+		self.assertEqual(
+			frappe.db.get_value("GL Entry", {"voucher_no": je, "account": gain, "is_cancelled": 0},
+				["credit", "credit_in_account_currency"]),
+			(400, 0),
+		)
+		doc = mapping()
+		doc.append("rules", {"account": gain, "report_line": "FX"})
+		doc.save()
+
+		rows, summary, _n, _c = self.pl(presentation_currency="EGP")
+		lines = {r.line_code: r for r in rows if r.row_kind != "detail"}
+		self.assertAlmostEqual(lines["FX"].actual, -400)  # a gain reduces the Currency Difference cost
+		self.assertEqual(summary.actual_match, "Matched")
+		gl = frappe.db.sql(
+			"""SELECT SUM(g.credit - g.debit) FROM `tabGL Entry` g JOIN `tabAccount` a ON a.name = g.account
+			WHERE g.company=%s AND g.is_cancelled=0 AND a.root_type IN ('Income', 'Expense')
+			  AND g.voucher_type != 'Period Closing Voucher' AND g.posting_date BETWEEN %s AND %s""",
+			(fx.COMPANY, "2026-07-01", "2027-06-30"),
+		)[0][0]
+		self.assertAlmostEqual(summary.detail_net, gl)
+
 	def test_advanced_pl_month_view_and_cost_center_filter(self):
 		mapping()
 		rows, summary, _n, ctx = self.pl(month=1, view="Month", cost_center=[OPS_A])

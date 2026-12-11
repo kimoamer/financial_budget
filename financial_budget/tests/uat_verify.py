@@ -121,6 +121,12 @@ CASH_JUL_NOV = dict(
 	actual_capex=-120_000,
 )
 
+# Last Year of the same window, Jul 1 - Nov 30 2025 (later closed by the partial PCV; cash unaffected):
+# receipt of the 300,000 invoice on 2025-09-15, rent 60,000 paid 2025-11-01
+CASH_LY = dict(
+	collections=300_000, operating_costs=-60_000, net=240_000, opening=1_150_000, closing=1_390_000
+)
+
 LEGACY_PL = dict(REV_LOCAL=50_000, REV_DISCOUNT=5_000, NET_PROFIT=45_000)
 
 
@@ -445,6 +451,7 @@ def cash_cases():
 			"from_date": "2026-07-01",
 			"to_date": "2026-11-30",
 			"view": "Financial Statement",
+			"show_last_year": 1,
 		},
 	)
 	rows = res[1]
@@ -483,6 +490,20 @@ def cash_cases():
 	check(case, "Net change = General Ledger on cash accounts", cash_gl, amount("Net Change in Cash"))
 	RESULTS.append(dict(case=case, check="message", expected="complete", actual=str(res[2])[:400], ok=None))
 
+	case = "Direct cash flow Last Year Jul-Nov 2025"
+	ly = "last_year_amount"
+	check(case, "Collections last year", CASH_LY["collections"], amount("AMC Customer Collections", ly))
+	check(case, "Operating costs last year", CASH_LY["operating_costs"], amount("AMC Operating Costs", ly))
+	check(case, "Net change last year", CASH_LY["net"], amount("Net Change in Cash", ly))
+	check(case, "Opening cash last year", CASH_LY["opening"], amount("Opening Cash", ly))
+	check(case, "Closing cash last year", CASH_LY["closing"], amount("Closing Cash", ly))
+	check(
+		case,
+		"Last year coverage complete",
+		True,
+		"Last Year 2025-07-01 to 2025-11-30: complete" in str(res[2]),
+	)
+
 	res = r.execute(
 		{
 			"company": COMPANY,
@@ -498,6 +519,13 @@ def cash_cases():
 		True,
 		"Journal Entry" in msg and ("net" in msg.lower() or "zero" in msg.lower()),
 	)
+	check(
+		"Direct cash flow Dec 1-10 2026",
+		"the exception names its voucher (Classification Without Cash Effect, 5,000)",
+		True,
+		"Classification Without Cash Effect: Journal Entry" in msg and "(5000.0)" in msg,
+	)
+	check("Direct cash flow Dec 1-10 2026", "coverage Incomplete", "Incomplete", res[4][2]["value"])
 	RESULTS.append(
 		dict(
 			case="Direct cash flow Dec 1-10 2026",
