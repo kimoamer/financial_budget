@@ -96,20 +96,20 @@ def _fiscal_years(company, with_prev_fy=True):
 	if with_prev_fy:
 		years.append((PREV_FY, "2025-07-01", "2026-06-30"))
 	for name, start, end in years:
-		existing = frappe.db.get_value("Fiscal Year", {"year_start_date": start, "year_end_date": end})
-		if not existing:
+		# by name: another company may own a fiscal year with the same dates under another name
+		if not frappe.db.exists("Fiscal Year", name):
 			frappe.get_doc(
 				doctype="Fiscal Year", year=name, year_start_date=start, year_end_date=end, companies=[{"company": company}]
 			).insert()
 			continue
-		doc = frappe.get_doc("Fiscal Year", existing)
+		doc = frappe.get_doc("Fiscal Year", name)
 		if doc.companies and company not in {c.company for c in doc.companies}:
 			doc.append("companies", {"company": company})
 			doc.save()
 
 
 def prev_fy():
-	return frappe.db.get_value("Fiscal Year", {"year_start_date": "2025-07-01"})
+	return PREV_FY
 
 
 def journal(date, lines, company=None):
