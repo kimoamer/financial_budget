@@ -1,7 +1,11 @@
 # Advanced Financial Statements: implementation results (Code Acceptance)
 
-Status: **G1-CODE passed, G2-CODE passed on test fixtures. DATA ACCEPTANCE PENDING** (no production
-copy was used, per D01). Nothing is committed or pushed yet; the work is on local branches.
+Status: **G1-CODE and G2-CODE passed** on unit fixtures and on an end-to-end manufacturing UAT built from
+real documents (see `TEST_RESULTS.md`). **DATA ACCEPTANCE PENDING**: no production copy was used (D01).
+Work is committed on local feature branches only; nothing is pushed or merged.
+
+Final-phase documents: `FINAL_ACCEPTANCE.md`, `REQUIREMENTS_TRACEABILITY.md` (item-by-item gap analysis),
+`TEST_RESULTS.md`, `MIGRATION_AND_ROLLBACK.md`, `ACCOUNTANT_USER_GUIDE_AR.md`.
 
 ## 1. Baseline (T00)
 
@@ -11,7 +15,7 @@ copy was used, per D01). Nothing is committed or pushed yet; the work is on loca
 | financial_budget | `2765346810be0341c782b3b4f55877d6947ae0ac`, branch `feature/advanced-statements` |
 | erpnext_cash_management | `b2ffd99e652fc89e76e0d68103ee9e7821289690`, branch `feature/cash-flow-financial-mode` |
 | ERPNext / Frappe | 15.121.6 (`4cea6a7f83`) / 15.121.3 (`0b282e81ef`); the plan names 15.124.1 |
-| Baseline tests before any change | Financial Budget 48/48; Cash Management 117/117 (7 modules) |
+| Baseline tests before any change | Financial Budget 48/48; Cash Management 117/117 (7 modules); whole Cash Management app 1029 with 8 pre-existing failures |
 
 No other site was installed into, migrated or written to.
 
@@ -69,7 +73,9 @@ unchanged) and **Financial Statement** (`cash_flow_financial.py`). No second cas
 | Financial Budget, old modules | 48/48 | `test_budget_reader` 6, `test_profit_and_loss` 15, `test_balance_sheet` 10, `test_cash_flow` 7, `test_monkey_patch` 10 |
 | Financial Budget, new `test_advanced_statements` | 17/17 | |
 | Cash Management, baseline modules | 117/117 | cash_flow_statement 2, reconciliation 14, account_scope 25, canonical_actual 3, related_party 28, category_budget_effect 39, controls_v2 6 |
-| Cash Management, new `test_cash_flow_financial_view` | 6/6 | |
+| Cash Management, new `test_cash_flow_financial_view` | 7/7 | includes the FX revaluation regression test |
+| End-to-end UAT (`tests/uat_verify.py`) | 130/130 | real documents, hand-worked expectations |
+| Permissions UAT (`uat_verify.run_permissions`) | 30/30 | screen, export, Prepared Report |
 
 What the new tests prove (actuals always from submitted Journal Entries):
 
@@ -136,19 +142,25 @@ What the new tests prove (actuals always from submitted Journal Entries):
 4. **The existing Cash Budget defaults its currency to a non-company currency on this site.**
    - The Financial view correctly used the base amounts (120 × rate). The test now sets the currency explicitly.
 
-## 5. Not done / known limits (honest list)
+## 5. Not done / known limits
 
-- **Manufacturing fixture through full document flows is not built.**
-  - Not yet built through real documents: stock and COGS, invoices and returns, Period Closing Voucher, FX, loans, cancel/amend, Related Party Settlement.
-  - The tests use Journal Entries only.
-  - Not tested yet:
-    - a prior year closed by a PCV (only the *unclosed* case is tested);
-    - the Last Year column of the Advanced BS beyond a smoke run.
-- Cash view:
-  - Cash Budget lines split by bank or dimension are summed at company level. A budget holding both a total line and split lines would double count. Cash Budget validation should prevent that, but it is not verified.
-  - Liquidity Category has no company, so a confirmed statement section applies to every company.
-- No Financial Budget workspace link to the cash report (the optional link was not added), and no Arabic translations.
-- ERPNext 15.121.6 is installed, not 15.124.1. Native-report behaviour (items 1–2 above) must be rechecked on the target version.
+The end-to-end manufacturing UAT is now built and passed. It includes:
+- stock, COGS and manufacture;
+- invoices, returns and advances;
+- a closed year (PCV), a partial PCV and an unclosed year;
+- FX revaluation, a loan and cheques;
+- cancel and amend, back-dated entries;
+- a non-cash settlement and two companies.
+
+The remaining gaps are listed in `REQUIREMENTS_TRACEABILITY.md` §6. The main ones:
+- the cash Financial view has no Last Year column;
+- some cash plan and scope cases are not tested (foreign budget, revised 0, overlap, stale scope, transit);
+- ERPNext 15.124.1 was not run;
+- real data has not been tested.
+
+Also recorded there:
+- Cash Budget lines split by bank or dimension are summed at company level.
+- Liquidity Category has no company, so a confirmed statement section applies to every company.
 
 ## 6. Data gates (DATA ACCEPTANCE PENDING)
 
