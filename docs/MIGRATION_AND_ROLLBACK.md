@@ -33,7 +33,9 @@ Behaviour after migrate, before anyone configures anything:
    - run Policy Impact and review the flagged plans through the normal workflow;
    - then switch the sign and overlap modes with a review note.
 
-Before release, recheck on the target ERPNext version (15.124.1 or later):
+Verified on ERPNext 15.124.1 (Frappe 15.124.0) on a separate bench: install, migrate, both suites, UAT, permissions and the group UAT all pass (TEST_RESULTS §10.4). The test environment needed Frappe assets built (`bench build`) for the print-view tests; a production bench has them.
+
+For any later ERPNext version, recheck:
 - the native P&L and BS helpers;
 - the "Provisional Profit / Loss" row;
 - the GL drill-down filter keys (`categorize_by`).

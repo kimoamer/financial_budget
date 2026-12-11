@@ -182,12 +182,23 @@ One `@frappe.whitelist` method was added: `scope.get_scope_tree`, which feeds th
 | Read once; not per cost center; query count measured | Done | TEST_RESULTS §9.4 |
 | 17 acceptance cases with independent expectations | Done | TEST_RESULTS §9.1 |
 
-## 8. Remaining gaps (all recorded; none hidden)
+## 8. Final acceptance gates (2026-12-12, TEST_RESULTS §10)
 
-1. Opening settings `ignore_is_opening_check_for_reporting` and `ignore_account_closing_balance` not switched in a test.
-2. Late opening entry: proven only in code (ERPNext v15 blocks it once a PCV exists).
+| Requirement | Evidence | Status |
+|---|---|---|
+| Parent company with subsidiaries: whole group, part of it, a company or a sub cost center excluded, no double count | `uat_group.verify` 16 group checks against independent GL sums (TEST_RESULTS §10.1) | Done |
+| User with some companies and some cost centers: report, detail, export, Prepared Report | `uat_group.verify` 14 checks; `uat_excel.py` 2 new cases over HTTP (§10.2) | Done |
+| ERPNext opening and closing settings: no double profit or balance | `test_opening_and_closing_settings.py`, 4 combinations, PCV, late opening (§10.3) | Done |
+| ERPNext 15.124.1 in a separate environment | `/home/frappe/bench-v15124`, site `afs-v15124.local`: FB 80/80, CM 1045 with 0 failures (§10.4) | Done |
+| The 8 CM fixture failures: deterministic, untaxed Item Group, separate commit, assertions unchanged | CM `e4d0966`; 127/127 in the three modules (§10.5) | Done |
+| Code review of the 10 areas | FINAL_ACCEPTANCE §7 | Done; no defect found that needed a code change |
+
+## 9. Remaining gaps (all recorded; none hidden)
+
+1. ~~Opening settings not switched in a test~~: done (TEST_RESULTS §10.3).
+2. Late opening entry: now tested where ERPNext allows it (no PCV yet, §10.3); after a PCV, ERPNext v15 refuses it (UAT records the refusal).
 3. Depreciation capitalised into inventory cannot be detected from the GL; EBITDA needs the accountant's confirmation (D06).
-4. ERPNext 15.124.1 not run (static diff only).
+4. ~~ERPNext 15.124.1 not run~~: run on a separate bench (TEST_RESULTS §10.4).
 5. Production data: mapping, sign and overlap impact, accountant review, real volume and timing.
 6. Cash: currencies with a precision other than 2 not tested.
 7. Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot be produced by normal ERPNext posting; only the rule is tested. Real imported history should be checked.

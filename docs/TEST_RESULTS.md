@@ -9,7 +9,7 @@ No other site was installed into, migrated or written to.
 | Component | Revision |
 |---|---|
 | Frappe | 15.121.3 (`0b282e81ef`) |
-| ERPNext | 15.121.6 (`4cea6a7f83`). The target 15.124.1 was **not** run (see §7) |
+| ERPNext | 15.121.6 (`4cea6a7f83`) on the main bench; **15.124.1** (`4e0dce9`) on a separate bench (§10.4) |
 | financial_budget | base `2765346`, branch `feature/advanced-statements` |
 | erpnext_cash_management | base `b2ffd99`, branch `feature/cash-flow-financial-mode` |
 
@@ -19,13 +19,15 @@ Final run on the final code of both branches (after all code, translation, works
 
 | Suite | Site | Original code (base SHA) | Final code |
 |---|---|---|---|
-| Financial Budget, full app | afs-test.local | 48 tests, OK | **78 tests, OK** (48 old + 18 advanced statements + 12 flexible scope) |
-| Financial Budget, full app | afs-fbonly.local (no Cash Management) | n/a | **78 tests, OK** |
-| Cash Management, full app | afs-test.local | 1029 tests: 8 failures, 91 skipped | **1045 tests: the same 8 failures**, 91 skipped (1029 old + 16 new) |
+| Financial Budget, full app | afs-test.local | 48 tests, OK | **80 tests, OK** (48 old + 18 advanced statements + 12 flexible scope + 2 opening and closing settings) |
+| Financial Budget, full app | afs-fbonly.local (no Cash Management) | n/a | **80 tests, OK** |
+| Cash Management, full app | afs-test.local | 1029 tests: 8 failures, 91 skipped | **1045 tests, OK**, 91 skipped (1029 old + 16 new); the 8 fixture failures fixed in CM `e4d0966` (§10.5) |
 | Cash Management, `test_cash_flow_financial_view` | afs-test.local | n/a | **16, OK** |
 | UAT (`uat_verify.run`) | afs-test.local | n/a | **138 / 138** |
 | Permissions (`uat_verify.run_permissions`) | afs-test.local | n/a | **30 / 30** |
-| Excel over HTTP (`uat_excel.py`) | afs-test.local | n/a | **13 / 13** |
+| Excel over HTTP (`uat_excel.py`) | afs-test.local | n/a | **16 / 16** |
+| Parent company group and restricted group user (`uat_group.verify`) | afs-test.local | n/a | **30 / 30** |
+| ERPNext 15.124.1: FB / CM / UAT / permissions / group | afs-v15124.local | n/a | **80 OK / 1045 with 0 failures / 138 / 30 / 30** (§10.4) |
 
 Incident on the FB-only site, fixed: in the first final run, the new currency test created a "United States" company. ERPNext's regional setup for a new country adds custom fields; that DDL commits the open transaction, so the flexible-scope fixtures (4 test companies, 18 GL rows, 3 budgets, 3 mappings, 2 fixture fiscal years) were committed on the disposable `afs-fbonly.local`, and 2 tests errored there. They were removed with ERPNext's Transaction Deletion Record and the companies, fiscal years and budgets deleted; nothing of them remains. The 5 regional custom fields stay (ERPNext adds them for any US company). The test now uses country Egypt for its USD company, and the FX test creates the Customer party type when a site has none. Both sites then passed 78/78 with nothing left behind. `afs-test.local` was not affected.
 
@@ -308,15 +310,12 @@ To build the UAT data on another disposable site:
 
 ## 7. Not verified (needs another environment or real data)
 
-- **ERPNext 15.124.1 at runtime.**
-  - Static check only: no diff in the financial statement helpers, the BS, P&L or Cash Flow reports, the Period Closing Voucher, Account Closing Balance or GL Entry between 15.121.6 and 15.124.1.
-  - There are diffs in `budget.py` (purchase order budget check), General Ledger round-off precision, `accounts/utils.py` (advance ledger repost) and Trial Balance JS, plus 127 changed files overall.
-  - Must be rerun on the target version.
+- ~~ERPNext 15.124.1 at runtime~~: now run on a separate bench (§10.4).
 - Real-data mapping coverage, sign and overlap impact on real budgets, and the accountant's review.
 - Volume and timing on a production-size GL.
 - The Budgeted Balance Sheet plan path in UAT: it is covered by unit tests; AMC has no Budgeted Balance Sheet, so its BS shows "No Plan".
 - Cash: currencies with a precision other than 2. (Last Year, scope change, foreign Cash Budgets: now tested, §8.1.)
-- Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot be produced by normal posting (ERPNext refuses them); only the rules are tested. A parent company with subsidiaries was not exercised in the UI.
+- Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot be produced by normal posting (ERPNext refuses them); only the rules are tested. A parent company with subsidiaries is now exercised (§10.1, §10.2).
 
 ## 8. Gap closure: final code acceptance (document A)
 
@@ -364,7 +363,7 @@ They are unchanged by this work: the same 8 fail on the untouched base `b2ffd99`
 | As written | _Test Item Group Tax Child Override | 8 run, 8 failures (the assertions above) |
 | Lookup answered with a leaf item group without item taxes | _Test Item Group | 8 run, 0 failures |
 
-Recommendation for the Cash Management owner: pick the item group by name, or one without Item Tax rows. Not changed here (out of scope; tests must not be weakened).
+Recommendation for the Cash Management owner: pick the item group by name, or one without Item Tax rows. **Done in the final gates** as a fixture-only commit with no assertion changed (§10.5).
 
 ### 8.3 FX gain: Advanced P&L vs ERPNext P&L with Presentation Currency
 
@@ -465,3 +464,110 @@ Also covered: incompatible templates refused (`test_incompatible_templates_are_r
 | For comparison: the report run once per BU (4 runs) | 1.245 s | 1,483 |
 
 The breakdown views use the same queries as the single-column report: one GL read per company (by account and cost center, and by posting date for the Period view), one budget read per company.
+
+## 10. Final acceptance gates (no new features)
+
+Run date: 2026-12-12. Only the disposable sites were used: `afs-test.local`, `afs-fbonly.local`, and the new `afs-v15124.local` on a separate bench (§10.4).
+
+### 10.1 Parent company with subsidiaries (`uat_group.py`, afs-test.local)
+
+Built only from submitted Journal Entries (`uat_group.build`, committed on the test site):
+- **AFS Holding** (group company, AHG), with its own salary of 5,000 on Main;
+- **AFS North** (AFN) and **AFS South** (AFSO), children of AFS Holding. Each has Operations (group) > Plant 1, Plant 2, plus Admin.
+
+Hand figures (FY AMC 2026-2027, YTD November):
+
+| Company | Plant 1 | Plant 2 | Operations | Admin | Net | Last year |
+|---|---|---|---|---|---|---|
+| AFS North | 60,000 | 35,000 | 95,000 | −12,000 | 83,000 | 50,000 |
+| AFS South | 30,000 | 20,000 | 50,000 | −9,000 | 41,000 | 20,000 |
+| AFS Holding | | | | (Main) −5,000 | −5,000 | 0 |
+| Group | | | | | **119,000** | 70,000 |
+
+Each expected value is also recomputed from the GL with an independent SQL query (P&L accounts, credit − debit, closing vouchers excluded). `uat_group.verify` gave **30 of 30 passed**:
+
+| Case | Expected | Result |
+|---|---|---|
+| Whole group: net, revenue, cost of sales, last year | 119,000; 270,000; 125,000; 70,000 | equal |
+| By company: columns, and total = sum of columns | −5,000 / 83,000 / 41,000; 119,000 | equal |
+| Whole group = sum of the three single-company runs | 119,000 | equal |
+| South excluded | 78,000 | equal |
+| North Plant 2 excluded (Plant 1 + Admin kept) | 84,000; the 35,000 figure absent | equal |
+| North Operations and its child Plant 1 both selected | 95,000, counted once, with the "counted once" note | equal |
+| By business unit: 5 columns, total = sum | −5,000, 95,000, −12,000, 50,000, −9,000; 119,000 | equal |
+
+**Browser UI with the group: not run in this round.** Logging in to the development server needs the local admin test password, and its use was not approved in this session. The scope dialog itself was tested in the browser in §9.3. The group figures go through the same `execute` path, covered over HTTP in §10.2 (Excel, 16/16).
+
+### 10.2 Restricted user inside the group
+
+`uat.group.partial@example.com` (Accounts User) has User Permissions on Company AFS North and AFS South, and on Cost Center Plant 1 - AFN and Admin - AFSO. Allowed part = 60,000 − 9,000 = **51,000**.
+
+| Path | Case | Result |
+|---|---|---|
+| Report | Whole group (AFS Holding not allowed) | denied |
+| Report | AFS Holding alone | denied |
+| Report | North + South whole | runs; net 51,000; last year 50,000 (Plant 1 - AFN only) |
+| Report | Any company total, Plant 2 or group figure in the result (83,000, 41,000, 35,000, 20,000, 119,000, 270,000, 125,000) | none |
+| Detail rows | Present, each with its cost center, all inside the allowed set; they sum to 51,000 | yes |
+| Report | North Plant 2 asked for explicitly | denied |
+| Report | By business unit | total still 51,000 |
+| Prepared Report | What the background job runs (`generate_report_result` as the owner): North + South | 51,000 |
+| Prepared Report | Whole group | denied |
+| Excel over HTTP | North + South by company | columns 60,000 / −9,000, total 51,000; no forbidden figure in the file |
+| Excel over HTTP | Whole group | 403 PermissionError |
+
+`uat_excel.py` now has 16 cases, all passed. The new ones are the group as Administrator (−5,000 / 83,000 / 41,000, total 119,000; revenue 270,000) and the two restricted-user cases above. The leak check now covers every restricted user.
+
+### 10.3 ERPNext opening and closing settings (`test_opening_and_closing_settings.py`)
+
+Accounts Settings `ignore_account_closing_balance` and `ignore_is_opening_check_for_reporting` were switched through all 4 combinations inside one test transaction, then rolled back (verified: both back to 0 on the site). Two fresh companies:
+- **FB Open Co** (no closing voucher). Opening entry of 1,000 on 2026-07-01, sales of 300, a **late opening entry** of 200 on 2026-08-05 (ERPNext allows it while no PCV exists), rent of 50.
+- **FB Close Co.** FY 2025-2026 is closed by a Period Closing Voucher (2,000 to Retained Earnings), using ERPNext's legacy PCV controller so it posts in the same transaction. Sales of 500 follow in 2026-08.
+
+The same hand figures held in every combination:
+
+| Figure | Hand | Result |
+|---|---|---|
+| FB Open Co cash / capital / year profit, 31 Jul | 1,300 / 1,000 / 300 | equal |
+| FB Open Co cash / capital / year profit / unclosed, 31 Aug (after the late opening) | 1,450 / 1,200 / 250 / 0 | equal |
+| FB Open Co P&L YTD Aug | 250, "Matched" with ERPNext | equal |
+| FB Close Co, 31 Aug 2026: cash / capital / retained / year profit / unclosed | 12,500 / 10,000 / 2,000 / 500 / 0 | equal |
+| FB Close Co, 30 Jun 2026: retained / year profit / unclosed (closed profit not shown twice) | 2,000 / 0 / 0 | equal |
+| FB Close Co P&L: YTD / last year (closing voucher excluded) | 500 / 2,000 | equal |
+| Balance difference and profit check, every case | 0 | 0 |
+
+A probe checked that the closing-balance read path is really used. With one Account Closing Balance row altered by 1 inside a rolled-back transaction, the Advanced BS showed 12,501 with flag 0 and 12,500 with flag 1. So the test covers both paths, and both agree with the GL on real data.
+
+### 10.4 ERPNext 15.124.1 (separate bench, existing sites untouched)
+
+- **Bench:** `/home/frappe/bench-v15124`, with its own Redis (13124, 11124) and ports (socketio 9124, web 8124).
+- **Versions:** Frappe 15.124.0 (the v15 tag current with ERPNext 15.124.1), ERPNext **v15.124.1** (`4e0dce9`), and both apps at their branch heads.
+- **Site:** `afs-v15124.local`. `bench init` stopped at its final supervisor reload (no supervisor here); the apps were then added by `git clone` and `pip install -e`.
+- **Dependency pins:** ERPNext's `holidays` pulled `python-dateutil` 4.0, which conflicts with Frappe's pin. Both were pinned to the main bench's versions (`holidays` 0.89, `python-dateutil` 2.9.0.post0); `pip check` was clean.
+- **Site preparation, as on afs-test.local:** `bench migrate`, ERPNext `before_tests`, and the same ERPNext test records. The calendar fiscal years were limited to the ERPNext test companies; `before_tests` had created them with no company, so they covered the fixture companies' July–June years. The calendar 2026 year was named "2026".
+
+| Suite on afs-v15124.local (ERPNext 15.124.1) | Result |
+|---|---|
+| Financial Budget, full app (FB `a8f8b31`) | **80 tests, OK** (78 + the 2 opening and closing tests) |
+| Cash Management, full app (CM `e4d0966`) | **1045 tests: 0 failures**, 2 errors, 91 skipped |
+| The 2 errors: `test_payment_instrument_cheque_print` (print view) | Cause: the bench was made with `--skip-assets`, so Frappe's `assets.json` was missing (`bundled_asset` got None). After `bench build --app frappe` on that bench, the module ran **12 tests, OK** |
+
+So on 15.124.1 nothing fails, and the 8 fixture failures are gone there too.
+
+UAT on 15.124.1: the AMC data was built on `afs-v15124.local` the documented way (§6: `uat_manufacturing.SITE` set to the other disposable site, here from a temporary wrapper outside the repository). Results:
+- `uat_verify.run`: **138 / 138**;
+- `run_permissions`: **30 / 30**;
+- `uat_group.verify`: **30 / 30**.
+
+One behaviour difference: the one-off `correct_usd_receipt` step was not needed. ERPNext 15.124.1 puts the invoice rate (48) on the USD receipt's reference row itself, where 15.121.6 left 1 and needed the cancel-and-correct case. The statements are the same.
+
+### 10.5 The 8 Cash Management fixture failures: fixed in the fixture only
+
+CM commit `e4d0966` (separate commit) changes only `_invoice` in `test_bank_statement_end_to_end.py`, which the other two modules reuse. The item is put in its own leaf group, "CM E2E Item Group", and the fixture asserts that neither that group nor any ancestor carries Item Tax rows. No assertion or expected amount changed.
+
+| | Item group | 3 modules (127 tests) |
+|---|---|---|
+| Before | first leaf group of the site = "_Test Item Group Tax Child Override" (15 % excise) | 8 failures (§8.2) |
+| After | "CM E2E Item Group", untaxed and checked | **127 OK, 0 failures** |
+
+The group is created inside the test transaction and rolled back; it is not left on the site.
