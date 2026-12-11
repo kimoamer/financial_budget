@@ -15,13 +15,19 @@ No other site was installed into, migrated or written to.
 
 ## 1. Regression suites
 
-| Suite | Site | Original code (base SHA) | With the changes |
+Final run on the final code of both branches (after all code, translation, workspace and test changes):
+
+| Suite | Site | Original code (base SHA) | Final code |
 |---|---|---|---|
-| Financial Budget, full app | afs-test.local | 48 tests, OK | **65 tests, OK** (48 old + 17 new) |
-| Financial Budget, full app | afs-fbonly.local (no Cash Management) | n/a | **65 tests, OK** |
-| Cash Management, full app | afs-test.local | 1029 tests: 8 failures, 91 skipped | **1036 tests: the same 8 failures**, 91 skipped (1029 old + 7 new) |
-| Cash Management, 7 baseline modules | afs-test.local | 117, OK | 117, OK |
-| Cash Management, `test_cash_flow_financial_view` | afs-test.local | n/a | **7, OK** |
+| Financial Budget, full app | afs-test.local | 48 tests, OK | **78 tests, OK** (48 old + 18 advanced statements + 12 flexible scope) |
+| Financial Budget, full app | afs-fbonly.local (no Cash Management) | n/a | **78 tests, OK** |
+| Cash Management, full app | afs-test.local | 1029 tests: 8 failures, 91 skipped | **1045 tests: the same 8 failures**, 91 skipped (1029 old + 16 new) |
+| Cash Management, `test_cash_flow_financial_view` | afs-test.local | n/a | **16, OK** |
+| UAT (`uat_verify.run`) | afs-test.local | n/a | **138 / 138** |
+| Permissions (`uat_verify.run_permissions`) | afs-test.local | n/a | **30 / 30** |
+| Excel over HTTP (`uat_excel.py`) | afs-test.local | n/a | **13 / 13** |
+
+Incident on the FB-only site, fixed: in the first final run, the new currency test created a "United States" company. ERPNext's regional setup for a new country adds custom fields; that DDL commits the open transaction, so the flexible-scope fixtures (4 test companies, 18 GL rows, 3 budgets, 3 mappings, 2 fixture fiscal years) were committed on the disposable `afs-fbonly.local`, and 2 tests errored there. They were removed with ERPNext's Transaction Deletion Record and the companies, fiscal years and budgets deleted; nothing of them remains. The 5 regional custom fields stay (ERPNext adds them for any US company). The test now uses country Egypt for its USD company, and the FX test creates the Customer party type when a site has none. Both sites then passed 78/78 with nothing left behind. `afs-test.local` was not affected.
 
 How the runs were made:
 - Original code was run from a `git archive` of the base SHA placed first on `PYTHONPATH`. The same site and data were used.
@@ -55,7 +61,7 @@ There was never a change from 111 to 117 tests. "111 of 111" in an earlier statu
 | controls_v2 | 6 |
 | **Total** | **117** |
 
-The whole Cash Management app has 1029 tests (1036 with the 7 new ones).
+The whole Cash Management app has 1029 tests (1045 with the 16 of the Financial view module).
 
 ## 2. End-to-end UAT with real documents (`financial_budget/tests/uat_manufacturing.py`, `uat_verify.py`)
 
@@ -276,7 +282,7 @@ Earlier in the implementation, before this phase:
 | Cash Flow Statement, Financial view | 0.008 |
 | Cash Flow Statement, Budget Control view | 0.009 |
 
-The reports use one aggregated query per source (GL by account and cost center; budgets once), with no per-account or per-month loops. **Performance at production volume is not measured** (§7).
+The reports use one aggregated query per source (GL by account and cost center; budgets once), with no per-account or per-month loops. **Performance at production volume is not measured** (§7). A larger synthetic run is in §8.6.
 
 ## 6. How to rerun
 
@@ -309,4 +315,153 @@ To build the UAT data on another disposable site:
 - Real-data mapping coverage, sign and overlap impact on real budgets, and the accountant's review.
 - Volume and timing on a production-size GL.
 - The Budgeted Balance Sheet plan path in UAT: it is covered by unit tests; AMC has no Budgeted Balance Sheet, so its BS shows "No Plan".
-- Cash: Last Year column (not implemented, see REQUIREMENTS_TRACEABILITY), a cash scope change (stale classifications), foreign-currency Cash Budgets, and currencies with other precision.
+- Cash: currencies with a precision other than 2. (Last Year, scope change, foreign Cash Budgets: now tested, §8.1.)
+- Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot be produced by normal posting (ERPNext refuses them); only the rules are tested. A parent company with subsidiaries was not exercised in the UI.
+
+## 8. Gap closure: final code acceptance (document A)
+
+### 8.1 New cash tests (`test_cash_flow_financial_view.py`, 9 new, 16 in the module)
+
+| Test | Proves |
+|---|---|
+| `test_foreign_currency_budget_counts_only_with_verified_base_amounts` | A USD Cash Budget line of 1.5 at rate 80 counts as 120 (base amount). A line whose base amount does not equal amount × rate gives No Plan and a "No Compatible Plan" note, never a guessed amount |
+| `test_explicit_revised_zero_is_kept_not_replaced_by_the_original` | Revised 0 stays 0; the original amount is not used instead |
+| `test_missing_plan_is_not_a_zero_plan` | A category without a plan line shows Plan blank and "No Plan"; a 0 plan line shows 0. Totals with some unplanned categories read "Partial Plan: n of m categories planned" |
+| `test_overlapping_cash_budgets_give_no_plan_whatever_the_order` | ERPNext's own controller refuses a second overlapping submitted budget; an overlap that exists anyway gives no plan for that category, with both budget names in the note |
+| `test_scope_change_leaves_stale_classifications_and_blocks_complete` | After a Cash Account Scope change, classifications made before it are stale and coverage cannot be Complete |
+| `test_cash_in_transit_moves_cash_without_a_flow` | Bank → transit account → bank is an internal transfer: no operating, investing or financing flow |
+| `test_internal_transfer_with_bank_charge_keeps_only_the_charge` | A transfer with a 5 bank charge shows only the −5 charge as a flow |
+| `test_offsetting_voucher_with_one_classified_leg_is_an_exception` | The December case (one leg classified, and the variant with both legs): "Classification Without Cash Effect", named with voucher and amount |
+| `test_last_year_same_scope_and_dates_with_its_own_coverage` | LY column on the same scope and dates a year earlier: LY closing = GL; LY coverage Incomplete for an unclassified LY write-off while the current period stays Complete; no LY column unless asked for |
+
+Each new test was run once against code with its behaviour removed, and failed.
+
+### 8.2 The 8 pre-existing Cash Management failures: root cause
+
+They are unchanged by this work: the same 8 fail on the untouched base `b2ffd99` and on the final code. The tests were **not changed**.
+
+| Module | Test | Assertion |
+|---|---|---|
+| test_bank_statement_end_to_end | test_four_line_statement_posts_reconciles_and_closes | 22500.0 != 0.0 |
+| test_bank_statement_end_to_end | test_journal_only_and_consolidated_is_one_entry_for_the_whole_day | 22500.0 != 0.0 |
+| test_bank_statement_end_to_end | test_journal_only_mode_posts_every_line_as_a_bank_entry | 22500.0 != 0.0 |
+| test_bank_statement_end_to_end | test_a_receipt_is_not_reused_for_a_different_invoice | 2250.0 != 0.0 |
+| test_incoming_cheques_from_statement | test_default_mode_clears_with_one_payment_entry_against_the_invoice | 6000.0 != 0.0 |
+| test_incoming_cheques_from_statement | test_credit_and_return_in_the_same_statement | 46000.0 != 40000.0 |
+| test_incoming_cheques_from_statement | test_payment_entry_mode_bounces_with_its_own_entry_and_keeps_the_payment | 46000.0 != 40000.0 |
+| test_bank_statement_real_scenarios | test_story_1_a_rupee_current_account_from_a_bad_file_to_a_closed_statement | 17700.0 != 0 |
+
+**Cause (test environment, not code):**
+- Every difference is exactly 15 % of the invoice amount.
+- The test helper `_invoice` creates its item with `item_group = frappe.db.get_value("Item Group", {"is_group": 0}, "name")`, the first leaf item group of the site.
+- On this site that is **"_Test Item Group Tax Child Override"**, an ERPNext test record that carries the Item Tax Template "_Test Account Excise Duty @ 15 - _TC".
+- The invoice therefore gets 15 % excise (150,000 + 22,500 = 172,500), and the bank receipt of 150,000 leaves 22,500 outstanding.
+
+**Before / after evidence:** the 8 tests were run in one process twice, with nothing changed but the answer to that one lookup:
+
+| Run | Item group used | Result |
+|---|---|---|
+| As written | _Test Item Group Tax Child Override | 8 run, 8 failures (the assertions above) |
+| Lookup answered with a leaf item group without item taxes | _Test Item Group | 8 run, 0 failures |
+
+Recommendation for the Cash Management owner: pick the item group by name, or one without Item Tax rows. Not changed here (out of scope; tests must not be weakened).
+
+### 8.3 FX gain: Advanced P&L vs ERPNext P&L with Presentation Currency
+
+- ERPNext's own "Exchange Gain Or Loss" journal (`create_gain_loss_journal`) stores 0 in the `*_in_account_currency` columns of both rows.
+- `erpnext/accounts/report/utils.py: convert_to_presentation_currency` uses those columns when every row of an account is already in the presentation currency. The gain is therefore dropped even when the presentation currency equals the company currency.
+- Measured: in the regression fixture, native P&L 1,950 without and 1,550 with Presentation Currency = EGP; GL 1,950. In UAT: 30,150 against 26,150.
+- The Advanced P&L reads company-currency columns and its native check removes the presentation currency, so no GL movement is lost. Regression test: `test_system_exchange_gain_is_kept_with_a_presentation_currency` (FX line −400, "Matched", detail net = GL).
+- ERPNext core was not changed. Report to the ERPNext owner.
+
+### 8.4 December "Classification Without Cash Effect" (UAT voucher ACC-JV-2026-00020, 2026-12-05)
+
+- **Data:** one Bank Entry with +5,000 Local Sales and −5,000 Marketing on the same bank account. It is a deliberate UAT case.
+- **Classification:** only the Marketing leg matches a Journal Entry Liquidity Mapping Rule ("AMC Operating Costs"). No rule covers the Local Sales leg.
+- **Code:** the reconciliation nets GL per voucher and cash account to 0, so a classified −5,000 has no cash effect. A test proves the status is the same with both legs classified. The code is correct and conservative.
+- **Result:** the exception stays visible and coverage stays Incomplete. The message now lists "Classification Without Cash Effect: Journal Entry ACC-JV-2026-00020 (5000.0)". Remedy: split the voucher into a receipt and a payment, or have the accountant review it.
+
+### 8.5 Excel download (`uat_excel.py`): 13 of 13 cases passed
+
+Real HTTP login per UAT user to the bench server of afs-test.local, the same endpoint as Export → Excel (`frappe.desk.query_report.export_query`), parsed with openpyxl.
+
+| User | Report | Result |
+|---|---|---|
+| AMC full | Advanced P&L YTD, Month; Advanced BS | Numeric cells; Net Profit 30,150 / −2,000; BS total assets 1,930,150; filters in the file header |
+| AMC treasury | Cash Flow Statement, Financial view with LY | Operating 87,150 (LY 240,000); closing 1,763,150 (LY 1,390,000) |
+| AMC sales (one cost center) | Advanced P&L; By Business Unit | −18,000 only; the company total 30,150 appears nowhere in the file |
+| Group finance (AMC + ASC) | Combined: AMC whole + ASC BU A, BU B; By Company | 30,150 + 1,932,300 = 1,962,450 |
+| Group finance | ASC By Business Unit | BU A 763,500; BU B 1,168,800; BU C 3,016,700; Shared −7,582,400; total −2,633,400 (all = the generator's posting log) |
+| Denied (403 PermissionError) | Sales user on BS; other-company user; no-role user; Cash Viewer on cash export; AMC-only user asking for ASC in a scope | No file |
+
+### 8.6 Performance on a synthetic volume (afs-test.local, company "AFS Scale Co")
+
+**Synthetic data, not representative of production.** 2,000 submitted Journal Entries (9,991 GL rows), 16 cost centers in 4 business units, 2 income and 5 expense accounts, 5 months; budgets on parents and children. Best of 3 runs, cache cleared each run; queries counted on `frappe.db.sql`.
+
+| Report | Before flexible scope | After |
+|---|---|---|
+| ERPNext Profit and Loss (5 months) | 0.276 s, 147 queries | 0.272 s, 147 |
+| Advanced P&L YTD (plan, LY, native check) | 0.333 s, 243 | 0.322 s, 246 |
+| Advanced P&L Month | 0.194 s, 243 | 0.190 s, 246 |
+| Advanced P&L YTD with detail rows | 0.332 s, 243 | 0.325 s, 246 |
+| Advanced P&L YTD, cost center Business Unit A | 0.377 s, 556 | 0.399 s, 559 |
+| ERPNext Balance Sheet | 0.888 s, 217 | 0.892 s, 217 |
+| Advanced Balance Sheet (LY) | 1.261 s, 386 | 1.240 s, 386 |
+| Cash Flow Statement, Financial view | 0.172 s, 161 | 0.178 s, 161 |
+| Cash Flow Statement, Financial view with LY | 0.255 s, 175 | 0.244 s, 175 |
+| Cash Flow Statement, Budget Control view | 0.141 s, 228 | 0.136 s, 228 |
+
+The extra queries of the cost-center run come from ERPNext's own P&L, run as the native check. Report totals per business unit and for the company equal the generator's log of what it posted (`check_totals`).
+
+## 9. Advanced P&L flexible organizational reporting scope (document B)
+
+### 9.1 Acceptance cases (`test_flexible_scope.py`, 12 tests, all passed)
+
+Data: three EGP companies with a July fiscal year, posted by submitted Journal Entries and rolled back afterwards. The figures in the module docstring are worked by hand; most tests also compare with a direct GL sum or with single-company runs.
+
+| # | Case | Test | Expected = result |
+|---|---|---|---|
+| 1 | Several BUs with Sales, Production and Operations | `test_by_business_unit` | BU A 600, BU B 300 |
+| 2 | One account across cost centers | `test_by_business_unit` | Sales 1,000 in BU A, 500 in BU B |
+| 3 | P&L per BU | `test_by_business_unit`, `test_by_cost_center_and_display_level` | Columns per BU and per cost center; level 1 = BUs |
+| 4 | Parent and child selected together | `test_parent_and_child_selected_together` | 600 either way; note "already included"; whole + part = 820 (not more) |
+| 5 | Several companies | `test_combined_scope_matches_hand_figures_gl_and_single_reports`, `test_by_company_and_by_period` | Net 1,170 = GL = sum of the three single-company runs; By Company 820 / 390 / 180 |
+| 6 | Whole company plus parts of another | same | FS Tex whole + FS Health Production only |
+| 7 | Exclusions | same | Shared Services and Health Sales left out: Selling 0, Export Sales 0 |
+| 8 | Shared expenses; rows without a cost center | `test_by_business_unit`, `test_unassigned_and_direct_rules` | Shared Services column −80, never spread; unassigned rule (ERPNext refuses such P&L rows on normal posting, so no GL row was planted) |
+| 9 | Parent budget and Unallocated Plan | `test_parent_budget_and_partial_plans`, `test_by_cost_center_and_display_level` | 200 on the parent's "(direct)" column with the Unallocated disclosure; child-only selection: no plan, "Parent Budget / Allocation Not Confirmed" |
+| 10 | Different mappings per company | `test_by_company_and_by_period` | FS Health Sales on Export Sales (300), others on Local Sales |
+| 11 | A company without a plan | `test_parent_budget_and_partial_plans` | Plan coverage Incomplete, note names FS Health, Total Revenue "Partial Plan" |
+| 12 | Different currencies and fiscal years | `test_currency_and_fiscal_year_blocks` | USD + EGP refused; calendar FY + July FY refused in YTD; Month allowed: 1,550, LY 800, note |
+| 13 | Restricted user | `test_restricted_user_scope` | Whole company → own cost center only (1,000); parent budget hidden; other BU, other company and unassigned refused; selector lists only permitted names |
+| 14 | Totals, ratios, variances, growth | several | Gross margin 60.4545 %; per-BU margins 70 % and 60 %; variance 800; growth 25 %; monthly plan 100 |
+| 15 | Drill-down and export match the scope | `test_detail_rows_and_report_output_match_the_scope`; Excel §8.5 | Detail rows only in scope, carry their company, add up to Net Profit; export columns follow the view |
+| 16 | Existing Advanced P&L functions | `test_advanced_statements.py` (18 tests; expectations unchanged, the helper only drops the new 5th return value) | All pass |
+| 17 | BS, CF and standard reports unaffected | full suites §1; UAT 138/138; Excel 13/13 | Unchanged figures |
+
+Also covered: incompatible templates refused (`test_incompatible_templates_are_refused`; a company without a mapping is shown in Unclassified, never dropped) and Cost Center Allocation counted once (`test_cost_center_allocation_is_counted_once`: 100 posted on the allocated cost center appears as 60 + 40, total = GL).
+
+### 9.2 Double-count mutation check
+
+`_put` was changed to add each amount once for the total **and** again when there is no breakdown (the bug a parent/child or combined total would show). 5 of the 12 tests failed; the code was restored.
+
+### 9.3 Real UI test (Chrome, `bench --site afs-test.local serve --port 8011`, Administrator)
+
+- The Reporting Scope dialog shows each company (with currency), its cost center tree and an "Unassigned Cost Center" node.
+- Unchecking Business Unit C and Shared Services under a checked AFS Scale Co set the company and its root cost center to the partial state; the summary listed exactly what was kept. Adding AFS Manufacturing Co and Apply stored the scope filter and refreshed the report.
+- By Company: columns "AFS Manufacturing Co: Actual / Plan / Variance / Variance % / Last Year / Growth % / Actual %", the same for AFS Scale Co, then the Total columns. Net Profit 30,150 + 1,932,300 = 1,962,450, equal to the independent log figures; "Actual vs ERPNext P&L: Matched".
+- With account detail on, a detail row of the second company opens the General Ledger for that company and the report period. Detail rows contained only BU A and BU B cost centers.
+- Not exercised in the UI: a parent company with subsidiaries (no `parent_company` on the test site) and a restricted user in the browser (covered by the unit test and the Excel run).
+
+### 9.4 Read once, not per cost center (synthetic volume, §8.6 data)
+
+| Run | Time | Queries |
+|---|---|---|
+| Advanced P&L YTD, Combined (one company) | 0.322 s | 246 |
+| By Business Unit (4 columns) | 0.360 s | 246 |
+| By Cost Center (as posted) | 0.344 s | 246 |
+| By Period, monthly (5 columns) | 0.479 s | 246 |
+| Combined: ASC BU A + BU B and AMC, by company | 0.553 s | 919 (two companies, each with ERPNext's own P&L as the native check) |
+| For comparison: the report run once per BU (4 runs) | 1.245 s | 1,483 |
+
+The breakdown views use the same queries as the single-column report: one GL read per company (by account and cost center, and by posting date for the Period view), one budget read per company.

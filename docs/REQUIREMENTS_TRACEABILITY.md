@@ -7,7 +7,8 @@ Sources:
 - **Legacy**: the 7 supplied Sekem Script Reports.
 
 Evidence:
-- **U** = unit or integration test, in `test_advanced_statements.py` (FB) or `test_cash_flow_financial_view.py` (cash).
+- **U** = unit or integration test, in `test_advanced_statements.py` or `test_flexible_scope.py` (FB), or `test_cash_flow_financial_view.py` (cash).
+- **X** = real Excel download over HTTP, parsed with openpyxl (`uat_excel.py`, TEST_RESULTS §8.5).
 - **UAT** = `uat_verify.py` on the AMC documents (TEST_RESULTS §2).
 - **UI** = browser test.
 - **P** = permission run (TEST_RESULTS §2.4).
@@ -32,8 +33,8 @@ A passed test is not counted as completion unless it tests the requirement itsel
 | D02 | Budget Control stays the default and unchanged | Done | U, plus the 117 baseline tests unchanged |
 | D02 | Financial view: company level, company currency, real direction × base amount, O/I/F, opening and closing from GL, FX only if evidenced, unclassified and difference, coverage | Done | U (7), UAT cash Jul–Nov (12 checks) |
 | D02 | Treasury needs an accountant-approved section; disabled categories with movement shown | Done | U `test_sections_follow_the_ledger...` |
-| D02 | Explicit exceptions: net-zero mixed voucher, late opening, stale or duplicate source | Partial | Net-zero: U and UAT. Late opening: code only (ERPNext refuses it after a PCV). Stale scope and duplicate sources: they come from `reconcile_cash`; there is no new test |
-| D02 | Optional comparable Last Year | **Not done** | No LY column in the Financial view. Workaround: run the same view for the prior period; each run has its own coverage status. Recorded as a v1 gap |
+| D02 | Explicit exceptions: net-zero mixed voucher, late opening, stale or duplicate source | Partial | Net-zero: U (both legs and one classified leg) and UAT, now named with voucher and amount. Stale scope: U `test_scope_change_leaves_stale_classifications_and_blocks_complete`. Late opening: code only (ERPNext refuses it after a PCV). Duplicate sources: from `reconcile_cash` (existing tests) |
+| D02 | Optional comparable Last Year | Done | "Show Last Year": same cash scope, same dates one year earlier, its own coverage status and exception list; fiscal-year length difference noted. U `test_last_year_same_scope_and_dates_with_its_own_coverage`; UAT 6 checks (LY closing 1,390,000 = BS) |
 | D02 | Block bank, category, dimension and finance-book filters; deny users with restricted scope | Done | U `test_company_level_only`; P (Cost-Center-limited user denied) |
 | D02 | No rebuild or sync on read | Done | Financial view only calls `reconcile_cash` and `summarize` (read-only) |
 | D02 | FB workspace links to the cash report only when the cash app is present; no hard dependency either way | Done | UI; FB-only site: link hidden, FB suite 65/65 |
@@ -50,12 +51,12 @@ A passed test is not counted as completion unless it tests the requirement itsel
 | D04 | Parent-only amount with split destinations becomes Unallocated Plan | Done | U `test_advanced_pl_parent_budget_with_split_destination_is_unallocated` |
 | D04 | Siblings are not parent coverage | Done | U `test_sibling_budget_is_not_parent_coverage` |
 | D05 | Cash plan only from submitted, Base, Approved or Frozen budgets; Closed listed | Done | U `test_plan_only_from_approved_base_budgets_inside_the_period`; UAT plan vs actual |
-| D05 | Foreign budgets only with consistent base amounts | Partial | Code checks base currency, rate and amounts. **No test with a foreign Cash Budget** |
-| D05 | Original and Revised are alternatives; an explicit revised 0 is kept; overlapping plans are rejected | Partial | Code reads `revised_amount` as stored (no fallback); overlaps are reported and not used. **No dedicated test** for revised 0 or overlap |
+| D05 | Foreign budgets only with consistent base amounts | Done | U `test_foreign_currency_budget_counts_only_with_verified_base_amounts` (USD 1.5 × 80 = 120; a corrupted base amount gives No Plan with a note) |
+| D05 | Original and Revised are alternatives; an explicit revised 0 is kept; overlapping plans are rejected | Done | U `test_explicit_revised_zero_is_kept_not_replaced_by_the_original`, `test_overlapping_cash_budgets_give_no_plan_whatever_the_order`, `test_missing_plan_is_not_a_zero_plan` |
 | D05 | No prorating; a cut line is not comparable | Done | U |
 | D06 | Production depreciation not deducted twice; EBITDA only when identifiable | Partial / Data | Template: DEP below EBITDA, mapped by explicit rules; margins are marked unverified while anything is unclassified. Depreciation capitalised into inventory is not detected automatically (no evidence in GL); needs the accountant |
 | D06 | Temporary Revenue (41500000): no hard-coded account or sign | Done (code) / Data | No account IDs in code; it stays Unclassified until mapped |
-| D06 | No consolidation in v1 | Done | Company-level only |
+| D06 | No consolidation in v1 | Done | Several companies can be **combined** (TEST_RESULTS §9), never consolidated; the needs are in CONSOLIDATION_ROADMAP.md |
 | D07 | Separate branches per app, no master edits, no push or merge | Done | See FINAL_ACCEPTANCE §5 |
 
 ## 2. Baseline gap register
@@ -100,26 +101,27 @@ A passed test is not counted as completion unless it tests the requirement itsel
 | A15 classification incomplete but net matches | Done | U `test_advanced_pl_matches_erpnext_and_discloses_unclassified` |
 | A16 existing reports after the sign fix | Done | 48 old tests unchanged; U shows the intended delta after activation |
 | C01 receipts, payments, returns | Done | UAT |
-| C02 transfer, transit, transfer with fee | Partial | Transfer and transfer with fee: UAT. **Cash-in-Transit not built** |
+| C02 transfer, transit, transfer with fee | Done | UAT; U `test_cash_in_transit_moves_cash_without_a_flow`, `test_internal_transfer_with_bank_charge_keeps_only_the_charge` |
 | C03 non-cash and related-party settlement | Done | UAT contra settlement not in cash; existing related_party tests (28) |
 | C04 Manual Actual in Matrix | Done (by construction) | Financial view never reads Matrix or Manual Forecast; no dedicated test |
 | C05 missing budget, unmapped, ambiguous | Done | U `test_unexplained_cash_is_shown_for_review...` |
 | C06 duplicate, inactive, preview, cancelled source | Partial | Cancelled: UAT. Others rely on `reconcile_cash` exceptions (existing tests); no new test |
 | C07 two offsetting errors, wrong bank | Partial | Relies on voucher-level exceptions from `reconcile_cash`; no new test |
 | C08 receipt and payment netting to zero | Done | U and UAT (Dec 5) |
-| C09 cash scope changed after classification | Partial | Code blocks "Complete" while a scope rebuild is pending; not tested |
+| C09 cash scope changed after classification | Done | U `test_scope_change_leaves_stale_classifications_and_blocks_complete` |
 | C10 FX, opening, late opening | Partial | FX: U and UAT (defect fixed). Opening: UAT. Late opening: code only |
-| C11 Original/Revised 0, overlapping cash plans | Partial | Code; no test (see D05) |
+| C11 Original/Revised 0, overlapping cash plans | Done | U (see D05) |
 | C12 cash app absent | Done | FB-only site: FB 65/65; link hidden; BS cash check says the app is absent |
 | C13 cash scope different, currency precision | Partial | Scope check: UAT "Matched". Other precision not tested |
 
 ## 4. Plan §13: permissions, SQL and API review
 
-No new `@frappe.whitelist` method was added in either app. The reports are reached only through `query_report` (role check on the report and its ref doctype). Every data read was reviewed for a guard placed before it:
+One `@frappe.whitelist` method was added: `scope.get_scope_tree`, which feeds the scope selector. It reads Company and Cost Center through `frappe.get_list` (user permissions applied) and returns names only, no amounts. The reports are reached only through `query_report` (role check on the report and its ref doctype). Every data read was reviewed for a guard placed before it:
 
 | Read | Guard |
 |---|---|
-| Company | `frappe.has_permission("Company", "read", company, throw=True)` |
+| Company | `frappe.has_permission("Company", "read", company, throw=True)`, for every company of a reporting scope (`scope.resolve`) |
+| Reporting scope (P&L) | `scope.resolve`: each cost center must belong to its company and to the user's permitted cost centers; "whole company" for a user limited by cost center becomes the permitted cost centers only, never the entries without one; same currency and template, compatible fiscal years |
 | GL actuals (FB) | ERPNext `get_match_cond`/`build_match_conditions` on GL Entry, plus `apply_additional_conditions` |
 | Budgets (plan) | `restricted_cost_centers(user)` trims plan to permitted CCs; overlap checked company-wide without returning amounts |
 | BS, Policy Impact | `restricted_scope()` denies any user restricted on any doctype linked from GL Entry, Budget or Budget Account other than Company (Account, CC, Project, Finance Book, dimensions, ...) |
@@ -142,13 +144,52 @@ No new `@frappe.whitelist` method was added in either app. The reports are reach
 | Legacy "P&L Totals" view (historical totals comparison) | **Not done**: LY and Plan columns cover the comparison; the legacy total-only layout was not reproduced |
 | Legacy CF reports | Context only (R2 GAP G14) |
 
-## 6. Remaining gaps (all recorded; none hidden)
+## 6. Gap closure (final code acceptance, document A)
 
-1. Cash Financial view has no Last Year column (D02 optional, PLAN G2).
-2. Cash tests missing for: foreign Cash Budget, revised 0, overlapping cash plans, cash scope change, Cash-in-Transit, other currency precision.
-3. Opening settings `ignore_is_opening_check_for_reporting` and `ignore_account_closing_balance` not switched in a test.
-4. Late opening entry: proven only in code (ERPNext v15 blocks it once a PCV exists).
-5. Depreciation capitalised into inventory cannot be detected from the GL; EBITDA needs the accountant's confirmation (D06).
-6. ERPNext 15.124.1 not run (static diff only).
-7. Production data: mapping, sign and overlap impact, accountant review, volume and timing.
-8. Browser Excel download not performed (CSV export tested through the API).
+| Item | Status | Evidence |
+|---|---|---|
+| A1 Cash tests: foreign Cash Budget (base amounts), explicit Revised 0, overlapping Cash Budgets, scope change and stale classifications, Cash-in-Transit, transfer with bank charge, Missing vs Zero Plan | Done | 9 new U tests in `test_cash_flow_financial_view.py` (16 in the module); each was checked to fail when its behaviour is removed |
+| A2 Last Year in the Financial view | Done | D02 row above |
+| A3 FX gain, Advanced P&L vs native P&L with Presentation Currency | Done (finding) | ERPNext core behaviour, not changed: TEST_RESULTS §8.3. Regression U `test_system_exchange_gain_is_kept_with_a_presentation_currency` proves no GL movement is lost in the Advanced P&L |
+| A4 December "Classification Without Cash Effect" | Done (finding) | Data: a deliberate offsetting voucher, only one leg classified; code correct and conservative; exception kept and now names the voucher and amount. TEST_RESULTS §8.4 |
+| A5 Excel download | Done | X: 13/13 cases (numeric cells, periods, filters in the header, permissions, scope) |
+| A6 Performance on a larger synthetic set | Done (synthetic) | 9,991 GL rows, 16 cost centers: TEST_RESULTS §8.6. Not representative of production |
+| A7 Rerun on final code | Done | TEST_RESULTS §1 |
+| A8 The 8 pre-existing cash failures | Done (documented, not changed) | Root cause proven: TEST_RESULTS §8.2 |
+| A10 Integration review | Done | FINAL_ACCEPTANCE §6 |
+
+## 7. Flexible organizational reporting scope (document B)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Reuse the detailed reader, mapper, sign policy, templates and budget reader; no new engine | Done | `income_statement.build` keeps them; new `scope.py` only resolves the selection |
+| Standard Company and Cost Center trees; no Profit Center DocType; trees unchanged | Done | No schema change |
+| Tree selector: one or several companies, BUs, detailed CCs, whole company plus parts, parent company with authorised subsidiaries, exclusions, Select All / Clear, summary, partial state | Done | UI (TEST_RESULTS §9.3). Subsidiaries: code path only, the test site has no `parent_company` set |
+| Views: Combined, By Company, By Business Unit, By Cost Center with display level, By Period (monthly, quarterly, yearly) | Done | U `test_by_business_unit`, `test_by_cost_center_and_display_level`, `test_by_company_and_by_period`; UI |
+| Every view: Actual, Plan, LY, Variance and %, Growth %, ratios, Period/YTD, drill-down, Excel; selectable columns | Done | U; X; UI (drill-down opens the row's company) |
+| Group includes children; parent + child counted once | Done | U `test_parent_and_child_selected_together`; mutation check (TEST_RESULTS §9.2) |
+| Direct postings on a parent shown explicitly | Done for budgets / rule only for actuals | ERPNext refuses actual postings on group cost centers; parent budgets appear in a "(direct)" column. U `test_by_cost_center_and_display_level`, `test_unassigned_and_direct_rules` |
+| Whole company includes entries without a cost center as "Unassigned Cost Center"; a CC selection does not | Done (rule) | ERPNext refuses P&L entries without a cost center (except PCV, excluded), so no GL row was planted: U `test_unassigned_and_direct_rules` checks the rule |
+| Shared expenses shown separately, never allocated | Done | U `test_by_business_unit` (Shared Services column) |
+| Cost Center Allocation not applied twice | Done | U `test_cost_center_allocation_is_counted_once` |
+| Ratios from totals | Done | U (gross margin per BU) |
+| Each company's mapping before aggregation; joined by line code; template check; unclassified shown; no company dropped | Done | U `test_by_company_and_by_period` (different mapping), `test_incompatible_templates_are_refused` |
+| Legacy/new sign policy per company; never activated automatically | Done | The report always uses the deterministic resolver for itself (as before) and shows each company's mode; nothing is written |
+| Budget: account + CC + company + period, overlap policy, Unallocated / Missing / Partial / explicit zero; no invented allocation; plan incomplete when some companies have none | Done | U `test_parent_budget_and_partial_plans` |
+| Combined, never "Consolidated"; consolidation needs reviewed | Done | Message on every combined run; CONSOLIDATION_ROADMAP.md |
+| Same currency only; fiscal years checked | Done | U `test_currency_and_fiscal_year_blocks` |
+| Permissions server-side (company, CC, mapping, GL, budget, drill-down, export, Prepared Report); no leak through parent totals, Unallocated Plan or messages | Done | U `test_restricted_user_scope`; X (denied and restricted cases). Prepared Report is off for this report; if switched on it runs the same `execute` as the user |
+| Read once; not per cost center; query count measured | Done | TEST_RESULTS §9.4 |
+| 17 acceptance cases with independent expectations | Done | TEST_RESULTS §9.1 |
+
+## 8. Remaining gaps (all recorded; none hidden)
+
+1. Opening settings `ignore_is_opening_check_for_reporting` and `ignore_account_closing_balance` not switched in a test.
+2. Late opening entry: proven only in code (ERPNext v15 blocks it once a PCV exists).
+3. Depreciation capitalised into inventory cannot be detected from the GL; EBITDA needs the accountant's confirmation (D06).
+4. ERPNext 15.124.1 not run (static diff only).
+5. Production data: mapping, sign and overlap impact, accountant review, real volume and timing.
+6. Cash: currencies with a precision other than 2 not tested.
+7. Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot be produced by normal ERPNext posting; only the rule is tested. Real imported history should be checked.
+8. Flexible scope: the Advanced Balance Sheet and the cash view stay single-company.
+9. Consolidation (eliminations, translation, NCI) not built: CONSOLIDATION_ROADMAP.md.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-11.
 
-**Verdict: Code acceptance PASSED** for G1-CODE (P&L, Balance Sheet) and G2-CODE (Direct cash, Financial view), with the gaps listed in §4.
+**Verdict: Code acceptance PASSED** for G1-CODE (P&L, Balance Sheet) and G2-CODE (Direct cash, Financial view), after the gap-closure round (document A) and with the flexible reporting scope of the Advanced P&L (document B). Remaining gaps are in §4.
 
 **Production acceptance: NOT GIVEN, DATA ACCEPTANCE PENDING.** No production or shared site, copy or data was used (R2 D01). Nothing was merged, pushed or deployed.
 
@@ -11,8 +11,9 @@ Date: 2026-12-11.
 | Gate | Condition | Result |
 |---|---|---|
 | G0-CODE | Disposable site, pinned versions, baseline tests, fixture through normal documents | PASSED. `afs-test.local`; baseline FB 48, cash 117 (7 modules) and 1029 (whole app, 8 pre-existing failures); AMC manufacturing UAT data |
-| G1-CODE | Actual = native on month, YTD and LY; profit split; plan source and status; precedence, signs, PCV, openings and permissions; documented deltas; drill and export | PASSED. FB 65/65; UAT 130/130 (P&L and BS: 103 checks); permissions 30/30; UI |
-| G2-CODE | Same cash scope from opening to closing and in the BS; all movements explained; difference within tolerance; net-zero coverage; separate status per column | PASSED for Actual and Plan, on fixtures and UAT. **No LY column** (§4) |
+| G1-CODE | Actual = native on month, YTD and LY; profit split; plan source and status; precedence, signs, PCV, openings and permissions; documented deltas; drill and export | PASSED. FB 78/78 (final code); UAT 138/138; permissions 30/30; Excel 13/13; UI |
+| G2-CODE | Same cash scope from opening to closing and in the BS; all movements explained; difference within tolerance; net-zero coverage; separate status per column | PASSED for Actual, Plan and Last Year, on fixtures and UAT. Cash module 16/16 |
+| Flexible scope (Advanced P&L) | Several companies, BUs and cost centers; each amount once; mapping per company; same currency; server-side permissions; read once | PASSED. 12 acceptance tests covering the 17 cases; UI; Excel; synthetic volume 9,991 GL rows (TEST_RESULTS §9) |
 
 The full lists are in REQUIREMENTS_TRACEABILITY.md, and the hand-worked expectations in TEST_RESULTS.md §2.2.
 
@@ -31,18 +32,17 @@ Reconciliation results on the AMC UAT data:
 
 ## 2. What changed in this final phase
 
-All eight defects are in TEST_RESULTS §3. The most important fix concerned the cash view: an exchange revaluation was wrongly treated as a hidden receipt and payment, so a correct period was reported as Incomplete. A regression test now proves the fix.
+**Gap closure (document A):**
+- Cash Financial view: Last Year column on the same scope and dates, with its own coverage; exceptions listed by voucher and amount; plan totals that are partial say so; overlapping or inconsistent foreign plans give no plan instead of a guess.
+- 9 new cash tests and 1 FX regression test (TEST_RESULTS §8.1, §8.3).
+- Findings, with no code hidden or changed in core: ERPNext's presentation currency drops system FX gains (§8.3); the December exception is a real data case (§8.4); the 8 pre-existing cash failures come from a 15 % item tax picked up by their test helper (§8.2).
+- Real Excel download over HTTP, synthetic volume measurement.
 
-The other seven were:
-- report currency;
-- the drill-down period;
-- the General Ledger filter key;
-- the company filter in the mapping grid;
-- the fixture fiscal-year lookup;
-- section rows showing 0.00;
-- links between the two workspaces.
+**Flexible reporting scope (document B):** a scope selector (company and cost center trees, exclusions, partial states), views by company, business unit, cost center (with level) and period, growth %, selectable columns, drill-down to the row's company. "Combined", never "Consolidated" (CONSOLIDATION_ROADMAP.md).
 
-Arabic translations were also added for both apps.
+Document A asked for no new features; document B is one. They were delivered as separate commits so each can be reviewed or reverted on its own.
+
+Earlier defects of this phase remain fixed (TEST_RESULTS §3).
 
 ## 3. Production acceptance: data gates (owner: accountant and site owner)
 
@@ -70,14 +70,13 @@ Each gate runs on an authorised, sanitised production copy:
 
 ## 4. Known gaps accepted for v1 (not blockers for code acceptance)
 
-These are taken from REQUIREMENTS_TRACEABILITY §6:
-- No LY column in the cash Financial view. Run the prior period separately.
-- Missing cash tests: foreign Cash Budget, revised 0, overlapping cash plans, scope change, Cash-in-Transit, other precision.
-- ERPNext opening settings were not switched in a test.
-- The late opening entry is proven in code only.
+The full list is REQUIREMENTS_TRACEABILITY §8. In short:
+- ERPNext opening settings were not switched in a test; the late opening entry is proven in code only.
 - Embedded depreciation needs the accountant.
 - ERPNext 15.124.1 was not run.
-- There was no browser Excel download.
+- Cash currencies with a precision other than 2 not tested.
+- Flexible scope: "Unassigned Cost Center" and direct actuals on a parent cannot come from normal ERPNext posting, so only the rule is tested; check imported history. Balance Sheet and cash view stay single-company. No consolidation.
+- Performance was measured on synthetic data only.
 
 ## 5. Branches and commits (local only)
 
@@ -86,10 +85,22 @@ These are taken from REQUIREMENTS_TRACEABILITY §6:
 | financial_budget | `feature/advanced-statements` | `2765346` | `e30dd66` (found on the branch at the start of this phase; contains the first implementation) and the final-phase commits |
 | erpnext_cash_management | `feature/cash-flow-financial-mode` | `b2ffd99` | Final-phase commits |
 
-Nothing was pushed or merged. No existing site was changed.
+Nothing was pushed or merged.
+
+One unintended write to an existing site: during the Excel test a development server started without `--site` served the bench default `site.local`, and two failed-login attempts for `uat.amc.full@example.com` were recorded in its Activity Log (2026-12-11 21:24:27 and 21:24:32). No other record was written there. They were left in place for the site owner to decide; the server was restarted bound to `afs-test.local`.
 
 The two disposable sites were made for this work and can be dropped by the owner:
 - `afs-test.local`;
 - `afs-fbonly.local`.
 
 The bench-wide `maintenance_mode: 1` in `common_site_config.json` predates this work and was left as it was.
+
+## 6. Final integration review
+
+| Check | Result |
+|---|---|
+| No duplicate cash engine or report | FB has no cash report or reconciliation code. The Financial view is a View of the existing Cash Flow Statement and calls the existing `reconcile_cash`/`summarize` |
+| Legacy kept for companies not activated | Mapping sign and overlap modes default to Legacy; the 48 original FB tests pass unchanged; UAT two-company check (Legacy company unchanged) |
+| Approved budgets and documents not modified | No save, submit, set_value or SQL write in the report code (grep of `advanced_statements/`, the P&L report and `cash_flow_financial.py`); tests assert stored BBS and accounts unchanged |
+| Cash Management not a mandatory dependency of FB | `required_apps` = frappe, erpnext; the one import is behind `"erpnext_cash_management" in frappe.get_installed_apps()`; FB-only site: full FB suite passes |
+| No ERPNext or Frappe core change | `git status` clean in `apps/frappe` (15.121.3, `0b282e81ef`) and `apps/erpnext` (15.121.6, `4cea6a7f83`) |

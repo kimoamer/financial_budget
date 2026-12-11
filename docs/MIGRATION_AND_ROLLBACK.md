@@ -6,13 +6,14 @@ This complements `installation.md` and `rollback.md`, which cover the original b
 
 | App | Schema / records | Data written by migrate |
 |---|---|---|
-| financial_budget | New DocTypes *Financial Statement Mapping* and *Financial Statement Mapping Rule* (child). New Script Reports *Advanced Profit and Loss*, *Advanced Balance Sheet*, *Financial Statement Policy Impact*. Workspace card "Advanced Statements". `translations/ar.csv` | None. No patch; no Budget, BBS, Account or GL change |
-| erpnext_cash_management | One new optional field `cash_flow_statement_section` (Select) on *Liquidity Category*. A new View filter on the existing *Cash Flow Statement*. Two links in the "Budgeting" card. 42 Arabic strings | None. The new field is empty, so Treasury categories stay "in review" until the accountant fills it |
+| financial_budget | New DocTypes *Financial Statement Mapping* and *Financial Statement Mapping Rule* (child). New Script Reports *Advanced Profit and Loss*, *Advanced Balance Sheet*, *Financial Statement Policy Impact*. Workspace card "Advanced Statements". `translations/ar.csv`. Final acceptance phase: new Advanced P&L filters (Reporting Scope, Columns By, Cost Center Level, Periodicity, Show Ratios) and one whitelisted read method `scope.get_scope_tree`; no DocType or field change | None. No patch; no Budget, BBS, Account or GL change |
+| erpnext_cash_management | One new optional field `cash_flow_statement_section` (Select) on *Liquidity Category*. A new View filter on the existing *Cash Flow Statement*. Two links in the "Budgeting" card. Final acceptance phase: a "Show Last Year" check on the Financial view (no schema change). 63 Arabic strings | None. The new field is empty, so Treasury categories stay "in review" until the accountant fills it |
 
 Behaviour after migrate, before anyone configures anything:
 - **Every existing report gives the same numbers as before.**
   - A company with no mapping, or with a mapping left on Legacy/Legacy, keeps the old sign and overlap behaviour. The 48 original tests pass unchanged.
   - The Cash Flow Statement opens in **Budget Control**, the previous behaviour.
+- The Advanced P&L with no Reporting Scope works exactly as before: one company, the optional Cost Center filter, Combined columns. The scope is chosen per run; nothing about it is stored.
 - The two apps stay independent. FB works without Cash Management: the cash link is hidden and the BS cash check says the app is absent. Cash Management works without FB.
 
 ## 2. Release steps (by the site owner, not done here)
@@ -45,6 +46,7 @@ Rollback options are ordered from lightest to heaviest. None of them changes app
 |---|---|---|
 | 1. Policy only | On the company's *Financial Statement Mapping*, set Sign Policy and Overlap Policy back to **Legacy** (keep a review note). The change log keeps who and when | The existing budget P&L, BBS planned profit and FB planned cash flow return to the old behaviour for that company at once |
 | 2. Hide the reports | Remove the report roles or disable the three reports (*Report* → Disabled). In Cash Management, users simply keep the default Budget Control view | Original reports are untouched. Hiding is **not** enough for a resolver defect: use level 1 or 3 |
+| 3a. Flexible scope only | Revert the FB commit "feat(advanced p&l): flexible organizational reporting scope" | Nothing stored depends on it; the report returns to one company and the Cost Center filter |
 | 3. Code | Check out the previous SHAs (FB `2765346`, cash `b2ffd99`), then `bench build`, `bench --site <site> migrate` and `clear-cache`. Rerun the old suites (FB 48, cash 117 baseline) | The DocTypes and the new field stay in the database (Frappe does not drop them). They are unused and harmless. Delete them only if wanted, after a backup |
 | 4. Full removal | Level 3, then delete the mapping DocTypes, the three reports and the `cash_flow_statement_section` field from a console, after a backup | Mapping records are lost; there is no other data to lose |
 
@@ -63,8 +65,8 @@ bench --site <site> run-tests --app erpnext_cash_management
 ```
 
 Expected results:
-- FB: 65 OK, or 48 OK after a level 3 rollback.
-- Cash: no failures beyond the 8 pre-existing bank-statement and cheque failures.
+- FB: 78 OK (65 OK at the earlier code acceptance; 48 OK after a level 3 rollback).
+- Cash: 1045 tests, no failures beyond the 8 pre-existing bank-statement and cheque failures (TEST_RESULTS §8.2 explains them).
 
 Open each report for one company and month, and compare:
 - Advanced P&L "Actual vs ERPNext P&L" must read Matched;
