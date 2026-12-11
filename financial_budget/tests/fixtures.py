@@ -29,7 +29,7 @@ def setup_company(company=None, abbr=None, with_prev_fy=True):
 			create_chart_of_accounts_based_on="Standard Template",
 			chart_of_accounts="Standard",
 		).insert()
-	_fiscal_years(with_prev_fy)
+	_fiscal_years(company, with_prev_fy)
 	if company != COMPANY:
 		return
 	roots = {
@@ -90,11 +90,22 @@ def main_cc(company=None):
 	return frappe.get_cached_value("Company", company, "cost_center")
 
 
-def _fiscal_years(with_prev_fy=True):
-	if not frappe.db.exists("Fiscal Year", FY):
-		frappe.get_doc(doctype="Fiscal Year", year=FY, year_start_date="2026-07-01", year_end_date="2027-06-30").insert()
-	if with_prev_fy and not frappe.db.exists("Fiscal Year", {"year_start_date": "2025-07-01"}):
-		frappe.get_doc(doctype="Fiscal Year", year=PREV_FY, year_start_date="2025-07-01", year_end_date="2026-06-30").insert()
+def _fiscal_years(company, with_prev_fy=True):
+	"""Company-scoped, so they do not clash with company-less calendar years on a shared test site."""
+	years = [(FY, "2026-07-01", "2027-06-30")]
+	if with_prev_fy:
+		years.append((PREV_FY, "2025-07-01", "2026-06-30"))
+	for name, start, end in years:
+		existing = frappe.db.get_value("Fiscal Year", {"year_start_date": start, "year_end_date": end})
+		if not existing:
+			frappe.get_doc(
+				doctype="Fiscal Year", year=name, year_start_date=start, year_end_date=end, companies=[{"company": company}]
+			).insert()
+			continue
+		doc = frappe.get_doc("Fiscal Year", existing)
+		if doc.companies and company not in {c.company for c in doc.companies}:
+			doc.append("companies", {"company": company})
+			doc.save()
 
 
 def prev_fy():

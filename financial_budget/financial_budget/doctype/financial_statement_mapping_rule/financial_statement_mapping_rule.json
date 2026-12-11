@@ -1,0 +1,65 @@
+{
+ "creation": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "module": "Financial Budget",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "name": "Financial Statement Mapping Rule",
+ "istable": 1,
+ "editable_grid": 1,
+ "fields": [
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "options": "Account",
+   "label": "Account (leaf or group)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "options": "Cost Center",
+   "label": "Cost Center (P&L only, includes children)",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "report_line",
+   "fieldtype": "Select",
+   "options": "\nREV_EXPORT\nREV_LOCAL\nREV_DISCOUNT\nCOGS_RAW\nCOGS_MFG\nOI\nOPEX_SELL\nOPEX_ADMIN\nDEP\nINT\nFX\nTAX\nBS_FIXED\nBS_NONCURRENT_OTHER\nBS_INVENTORY\nBS_RECEIVABLE\nBS_DEBTORS\nBS_CASH\nBS_PROVISIONS\nBS_PAYABLE\nBS_CREDITORS\nBS_RELATED\nBS_OVERDRAFT\nBS_CAPITAL\nBS_RETAINED\nBS_LOANS\nBS_LEASING\nBS_DEFERRED_TAX",
+   "label": "Report Line",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "line_label",
+   "fieldtype": "Data",
+   "label": "Line",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "sign_policy",
+   "fieldtype": "Select",
+   "options": "\nNatural\nContra",
+   "label": "Plan Sign Policy",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Only for P&L accounts. Contra = a deduction inside its root (scholarships, discounts, recoveries): its positive budget reduces the root."
+  }
+ ],
+ "field_order": [
+  "account",
+  "cost_center",
+  "report_line",
+  "line_label",
+  "sign_policy"
+ ],
+ "permissions": []
+}

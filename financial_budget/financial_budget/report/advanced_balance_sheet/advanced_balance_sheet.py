@@ -1,0 +1,111 @@
+"""Advanced Balance Sheet (manufacturing template) at one date: Plan, Actual, Variance, Last Year."""
+
+import frappe
+from frappe import _
+
+from financial_budget.financial_budget.advanced_statements import balance_sheet
+
+
+def execute(filters=None):
+	filters = frappe._dict(filters or {})
+	if not filters.get("company") or not filters.get("date"):
+		return get_columns(), []
+	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
+	rows, summary, notes = balance_sheet.build(filters)
+	return get_columns(), rows, _message(summary, notes), None, _report_summary(summary)
+
+
+def get_columns():
+	cur = {"fieldtype": "Currency", "width": 150}
+	return [
+		{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320},
+		{"fieldname": "plan", "label": _("Plan"), **cur},
+		{"fieldname": "actual", "label": _("Actual"), **cur},
+		{"fieldname": "variance", "label": _("Variance (Actual - Plan)"), **cur},
+		{"fieldname": "last_year", "label": _("Last Year (same date)"), **cur},
+		{"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 140},
+		{"fieldname": "status", "label": _("Control"), "fieldtype": "Data", "width": 180},
+		{
+			"fieldname": "account",
+			"label": _("Account"),
+			"fieldtype": "Link",
+			"options": "Account",
+			"width": 200,
+		},
+		{"fieldname": "line_code", "label": _("Line Code"), "fieldtype": "Data", "width": 130},
+	]
+
+
+def _report_summary(s):
+	ind = lambda ok: "Green" if ok else "Red"  # noqa: E731
+	tol = 0.005
+	return [
+		{
+			"value": s.balance_difference,
+			"label": _("Assets - Equity and Liabilities"),
+			"datatype": "Currency",
+			"indicator": ind(abs(s.balance_difference) <= tol),
+		},
+		{
+			"value": s.profit_check.difference,
+			"label": _("Balancing Profit vs GL Profit"),
+			"datatype": "Currency",
+			"indicator": ind(abs(s.profit_check.difference) <= tol),
+		},
+		{
+			"value": _(s.classification),
+			"label": _("Classification"),
+			"datatype": "Data",
+			"indicator": ind(s.classification == "Complete"),
+		},
+		{
+			"value": _(s.plan_coverage),
+			"label": _("Plan Coverage"),
+			"datatype": "Data",
+			"indicator": ind(s.plan_coverage in ("Planned", "Not requested")),
+		},
+		{
+			"value": _(s.cash_scope.status),
+			"label": _("Cash Line vs Cash Scope"),
+			"datatype": "Data",
+			"indicator": ind(s.cash_scope.status in ("Matched", "Cash Management not installed")),
+		},
+	]
+
+
+def _message(s, notes):
+	parts = [
+		_("Balance at {0}; mapping {1}; plan: Budgeted Balance Sheet scenario Base.").format(
+			s.date, s.mapping_hash
+		)
+	]
+	if abs(s.profit_check.difference) > 0.005:
+		parts.append(
+			_(
+				"ERPNext's balancing profit {0} differs from this year's P&L {1} plus earlier unclosed profit {2} by {3}: an opening imbalance or entries outside the P&L."
+			).format(
+				s.profit_check.provisional + s.profit_check.unclosed,
+				s.profit_check.pl_net,
+				s.profit_check.prior,
+				s.profit_check.difference,
+			)
+		)
+	if s.classification != "Complete":
+		parts.append(
+			_("Unclassified balances {0} are shown in the Unclassified lines.").format(
+				frappe.format_value(s.unclassified_actual, "Currency")
+			)
+		)
+	cash = s.cash_scope
+	if cash.status == "Scope Difference":
+		parts.append(
+			_(
+				"Cash line {0} vs cash scope {1}. Only in the Cash line: {2}. Only in the cash scope: {3}."
+			).format(
+				cash.cash_line_balance,
+				cash.cash_scope_balance,
+				", ".join(cash.accounts_only_in_bs_cash) or "-",
+				", ".join(cash.accounts_only_in_cash_scope) or "-",
+			)
+		)
+	return "<br>".join(frappe.utils.escape_html(p) for p in parts + list(notes))

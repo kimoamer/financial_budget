@@ -1,0 +1,120 @@
+"""Detailed actual readers that keep the account AND cost center, with ERPNext's own filter semantics.
+
+ERPNext's get_accounting_entries() does not return cost_center, so the P&L reader builds its own
+SELECT but applies ERPNext's apply_additional_conditions() (PCV exclusion, finance book, project,
+cost center with children, accounting dimensions) and the GL Entry match conditions (user
+permissions) of the installed revision. Filters are copied first: those helpers mutate them.
+"""
+
+import copy
+
+import frappe
+from frappe import _
+from frappe.query_builder.functions import Sum
+from frappe.utils import add_days, flt, getdate
+
+
+def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries=True):
+	"""{(account, cost_center): profit contribution (credit - debit)} for Income/Expense leaves.
+
+	Same rows as the standard Profit and Loss Statement: not cancelled, Period Closing Vouchers
+	excluded, posting date in [from_date, to_date], opening entries dated in the range included."""
+	from erpnext.accounts.report.financial_statements import apply_additional_conditions
+	from frappe.desk.reportview import build_match_conditions
+
+	flt_filters = frappe._dict(copy.deepcopy(dict(filters or {})))
+	flt_filters.company = company
+	gle = frappe.qb.DocType("GL Entry")
+	acc = frappe.qb.DocType("Account")
+	pl_accounts = (
+		frappe.qb.from_(acc)
+		.select(acc.name)
+		.where((acc.company == company) & (acc.root_type.isin(["Income", "Expense"])))
+	)
+	query = (
+		frappe.qb.from_(gle)
+		.select(gle.account, gle.cost_center, Sum(gle.debit).as_("debit"), Sum(gle.credit).as_("credit"))
+		.where(gle.company == company)
+		.where(gle.is_cancelled == 0)
+		.where(gle.posting_date <= getdate(to_date))
+		.where(gle.account.isin(pl_accounts))
+	)
+	query = apply_additional_conditions(
+		"GL Entry", query, getdate(from_date) if from_date else None, ignore_closing_entries, flt_filters
+	)
+	sql, params = query.walk()
+	match = build_match_conditions("GL Entry")
+	if match:
+		sql += " and " + match
+	sql += " GROUP BY `tabGL Entry`.`account`, `tabGL Entry`.`cost_center`"
+	out = {}
+	for r in frappe.db.sql(sql, params, as_dict=True):
+		out[(r.account, r.cost_center or None)] = flt(r.credit) - flt(r.debit)
+	return out
+
+
+def native_pl(company, from_date, to_date, filters=None):
+	"""Leaf totals of the standard Profit and Loss Statement for the same range and filters,
+	as profit contribution: {account: amount}, plus net profit. None if ERPNext returns nothing."""
+	from erpnext.accounts.report.profit_and_loss_statement import profit_and_loss_statement as pl
+
+	f = frappe._dict(copy.deepcopy(dict(filters or {})))
+	f.update(
+		company=company,
+		filter_based_on="Date Range",
+		period_start_date=getdate(from_date),
+		period_end_date=getdate(to_date),
+		periodicity="Yearly",
+		accumulated_values=0,
+		show_zero_values=1,
+		selected_view="Report",
+		presentation_currency=None,
+		show_budget=0,
+	)
+	result = pl.execute(f)
+	data = result[1] if result else None
+	if not data:
+		return None
+	roots = dict(
+		frappe.get_all(
+			"Account",
+			filters={"company": company, "root_type": ("in", ["Income", "Expense"])},
+			fields=["name", "root_type"],
+			as_list=True,
+		)
+	)
+	groups = set(frappe.get_all("Account", filters={"company": company, "is_group": 1}, pluck="name"))
+	leaves, net = {}, None
+	for row in data:
+		if not row:
+			continue
+		account = row.get("account")
+		if account in roots and account not in groups:
+			total = flt(row.get("total"))
+			leaves[account] = total if roots[account] == "Income" else -total
+		elif account == "'" + _("Profit for the year") + "'":
+			net = flt(row.get("total"))
+	return frappe._dict(leaves=leaves, net=net)
+
+
+def previous_fiscal_year(company, fiscal_year):
+	from financial_budget.financial_budget.budget_reader import get_fiscal_years
+
+	fy = frappe.get_cached_doc("Fiscal Year", fiscal_year)
+	day = add_days(fy.year_start_date, -1)
+	found = get_fiscal_years(company, day, day)
+	return found[-1] if found else None
+
+
+def restricted_cost_centers(company):
+	"""Cost centers the user may see, or None when the user is not restricted on Cost Center."""
+	perms = frappe.permissions.get_user_permissions(frappe.session.user)
+	if not perms.get("Cost Center"):
+		return None
+	return set(frappe.get_list("Cost Center", filters={"company": company}, pluck="name"))
+
+
+def has_partial_scope():
+	"""True when user permissions limit what part of a company the user sees."""
+	perms = frappe.permissions.get_user_permissions(frappe.session.user)
+	return [d for d in ("Account", "Cost Center", "Project", "Finance Book") if perms.get(d)]

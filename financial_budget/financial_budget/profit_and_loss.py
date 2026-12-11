@@ -6,6 +6,7 @@ from frappe.utils import flt
 
 from financial_budget.financial_budget import budget_variance as bv
 from financial_budget.financial_budget import report_integration as ri
+from financial_budget.financial_budget.advanced_statements.sign_policy import LEGACY, Resolver, legacy_contra
 from financial_budget.financial_budget.budget_periods import allocate
 from financial_budget.financial_budget.budget_reader import get_account_tree, get_budget_segments
 
@@ -43,10 +44,16 @@ def build(filters, result, original, opts):
 	layer.notes.extend(notes)
 	segments = {a: s for a, s in segments.items() if a in accounts}
 	actuals = {r["account"]: bv.actual_total(layer, r) for r in data if r and r.get("account") in accounts}
-	segments = {
-		a: [(s, e, -amount) for s, e, amount in segs] if is_contra(accounts[a], actuals.get(a)) else segs
-		for a, segs in segments.items()
-	}
+	resolver = Resolver(company)
+	contra = {a for a in segments if resolver.contra(accounts[a], actuals.get(a))}
+	segments = {a: [(s, e, -amount) for s, e, amount in segs] if a in contra else segs for a, segs in segments.items()}
+	by_actual = [a for a in contra if resolver.mode == LEGACY and not accounts[a].balance_must_be]
+	if by_actual:
+		layer.notes.append(
+			_("Legacy sign policy: {0} account(s) are treated as deductions only because their actual is negative ({1}). Review the Financial Statement Policy Impact report.").format(
+				len(by_actual), ", ".join(sorted(by_actual)[:5])
+			)
+		)
 
 	def leaf_amounts(start_of, keys_periods):
 		return {
@@ -107,13 +114,8 @@ def build(filters, result, original, opts):
 
 
 def is_contra(account, actual):
-	"""A deduction inside its section (scholarships or discounts under Income, recoveries under Expense).
-	ERPNext budgets are entered as positive amounts, so its budget is shown negative like its actual.
-	Balance Must Be decides when set; otherwise a negative actual in the report range does."""
-	natural = "Credit" if account.root_type == "Income" else "Debit"
-	if account.balance_must_be:
-		return account.balance_must_be != natural
-	return flt(actual) < 0
+	"""Legacy rule, kept for callers outside this app; use sign_policy.Resolver(company)."""
+	return legacy_contra(account, actual)
 
 
 def budget_scope(filters, source):
