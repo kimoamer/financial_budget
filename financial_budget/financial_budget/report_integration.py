@@ -43,8 +43,9 @@ def options(report_name, filters):
 	settings = get_settings()
 	o = frappe._dict(
 		comparison=filters.get("budget_comparison") or settings.default_comparison_mode or "Per Period",
-		show_variance=cint(filters.get("show_variance", 1)),
-		show_variance_pct=cint(filters.get("show_variance_pct", settings.show_variance_pct_by_default)),
+		# the browser leaves an unticked box out of the filters: absent means off (the JS sets the defaults)
+		show_variance=cint(filters.get("show_variance")),
+		show_variance_pct=cint(filters.get("show_variance_pct")),
 		show_last_year=cint(filters.get("show_last_year")),
 		show_ytd=cint(filters.get("show_ytd")) and report_name == "Profit and Loss Statement",
 		charts=cint(settings.enable_budget_charts),

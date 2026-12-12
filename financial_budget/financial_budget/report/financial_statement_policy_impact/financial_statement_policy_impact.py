@@ -30,7 +30,8 @@ def execute(filters=None):
 	if not filters.get("company") or not filters.get("fiscal_year"):
 		return get_columns(), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
-	frappe.has_permission("Budget", "read", throw=True)
+	for doctype in ("Budget", "GL Entry", "Budgeted Balance Sheet"):  # all read directly here
+		frappe.has_permission(doctype, "read", throw=True)
 	limited = readers.restricted_scope(allowed=("Company",))
 	if limited:
 		frappe.throw(

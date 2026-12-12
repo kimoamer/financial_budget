@@ -114,20 +114,24 @@ def previous_fiscal_year(company, fiscal_year):
 	return found[-1] if found else None
 
 
-def restricted_cost_centers(company):
-	"""Cost centers the user may see, or None when the user is not restricted on Cost Center."""
-	entries = [
-		e
-		for e in frappe.permissions.get_user_permissions(frappe.session.user).get("Cost Center", [])
-		if not e.get("applicable_for") or e.get("applicable_for") in ("GL Entry", "Budget")
-	]
-	if not entries:
+def restricted_cost_centers(company, sources=("GL Entry", "Budget")):
+	"""Cost centers of `company` the user may see in every one of `sources`, or None when no source
+	restricts the user on Cost Center.
+
+	A permission applies to one doctype (applicable_for) or to all. Each source keeps its own set and
+	the result is their intersection: a cost center allowed only for Budget never opens its GL."""
+	entries = frappe.permissions.get_user_permissions(frappe.session.user).get("Cost Center", [])
+	allowed = None
+	for source in sources:
+		# descendants are already expanded unless the permission hides them
+		docs = {e.doc for e in entries if not e.get("applicable_for") or e.get("applicable_for") == source}
+		if docs:
+			allowed = docs if allowed is None else allowed & docs
+	if allowed is None:
 		return None
-	# descendants are already expanded unless the permission hides them
-	allowed = {e.doc for e in entries}
 	return set(
 		frappe.get_all(
-			"Cost Center", filters={"company": company, "name": ("in", list(allowed))}, pluck="name"
+			"Cost Center", filters={"company": company, "name": ("in", list(allowed) or [""])}, pluck="name"
 		)
 	)
 

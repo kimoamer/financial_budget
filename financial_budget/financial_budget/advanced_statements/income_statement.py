@@ -76,6 +76,9 @@ def build(filters):
 	ctx_mapping, ctx_sign, checks = [], [], []
 	review_accounts, plan_flags = set(), {}
 	show_plan = f.get("show_plan")
+	if show_plan and not frappe.has_permission("Budget", "read"):
+		show_plan = None  # the plan is read from Budget directly: no read permission, no plan
+		notes.append(_("Plan is hidden: you need read permission on Budget."))
 	for order, s in enumerate(slices):
 		mapping = Mapping(s.company)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
@@ -108,13 +111,25 @@ def build(filters):
 					res = frappe._dict(res, code=code, status="Unallocated Plan")
 				_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated)
 			plan_flags.update(flags)
-			review_accounts |= {a for a, flag in flags.items() if flag == "Needs Sign Review"}
+			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
 		if f.get("check_native"):
 			checks.append(_native_check(s, from_date, to_date, src_filters, actual))
 
 	books.setdefault(None, Book())
+	trees = {s.company: s.tree for s in slices}
+
+	def plan_flag(d):
+		"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
+		the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
+		cc, nodes = d.cost_center, trees[d.company].nodes
+		while cc:
+			if (d.account, cc) in plan_flags:
+				return plan_flags[(d.account, cc)]
+			cc = nodes[cc].parent_cost_center if cc in nodes else None
+		return plan_flags.get((d.account, OUTSIDE))
+
 	for book in books.values():
-		_line_plan_status(book.lines, book.details, plan_flags if show_plan else None, plan_flags)
+		_line_plan_status(book.lines, book.details, plan_flag if show_plan else None)
 		_totals(book.lines)
 	total = books[None]
 	margins_open = total.unclassified["actual"] > TOLERANCE or total.unclassified["plan"] > TOLERANCE
@@ -307,7 +322,7 @@ def _per_company(pairs):
 
 
 def _merge_checks(checks):
-	if not checks:
+	if not checks or any(c is None for c in checks):  # one company not comparable: no verdict
 		return None
 	nets = [c.native_net for c in checks]
 	return frappe._dict(
@@ -325,14 +340,18 @@ def _blank(**kw):
 SEVERITY = ("Needs Sign Review", COVERED_BY_PARENT, "Unallocated Plan (no unique line)", PLANNED)
 
 
-def _flag(flags, account, value):
-	current = flags.get(account)
+OUTSIDE = "__outside_scope__"  # key of a budget held on an ancestor outside the scope
+
+
+def _flag(flags, key, value):
+	current = flags.get(key)
 	if current is None or SEVERITY.index(value) < SEVERITY.index(current):
-		flags[account] = value
+		flags[key] = value
 
 
 def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
-	"""{(account, budget cc, line code, is_unallocated, range index): signed plan} and per-account flags.
+	"""{(account, budget cc, line code, is_unallocated, range index): signed plan} and flags per
+	(account, budget cc): plan coverage is decided per cost center, never per account.
 
 	Budgets are read for the slice's cost centers only (and the user's permitted ones): a budget on a
 	parent outside the selection is reported as covered by the parent, never spread to the children."""
@@ -356,8 +375,9 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
 		acc = mapping.accounts.get(r.account)
 		if not acc or acc.root_type not in ("Income", "Expense"):
 			continue
+		at = (r.account, r.dimension or OUTSIDE)
 		if r.status == COVERED_BY_PARENT:
-			_flag(flags, r.account, COVERED_BY_PARENT)
+			_flag(flags, at, COVERED_BY_PARENT)
 			continue
 		_explicit, conflict = mapping.explicit_sign(r.account)
 		info = resolver.describe(acc)
@@ -368,29 +388,29 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
 		)
 		if conflict or flt(r.budget_amount) < 0 or negative_actual:
 			# unresolved candidate: the accountant sets an explicit Plan Sign Policy; never inferred
-			_flag(flags, r.account, "Needs Sign Review")
+			_flag(flags, at, "Needs Sign Review")
 		code = mapping.resolve(r.account, r.dimension).code
 		unallocated = False
 		if r.dimension in cc_groups:
 			if mapping.has_split_below(r.account, r.dimension):
 				code = templates.UNCLASSIFIED[acc.root_type]
-				_flag(flags, r.account, "Unallocated Plan (no unique line)")
+				_flag(flags, at, "Unallocated Plan (no unique line)")
 			unallocated = True
 		for i, (start, end) in enumerate(ranges):
 			key = (r.account, r.dimension, code, unallocated, i)
 			out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
-		_flag(flags, r.account, PLANNED)
+		_flag(flags, at, PLANNED)
 	return out, flags
 
 
-def _line_plan_status(lines, details, plan, flags):
-	if plan is None:
+def _line_plan_status(lines, details, plan_flag):
+	if plan_flag is None:
 		for line in lines.values():
 			line.plan_status = None
 		return
-	for (code, account, _cc), d in details.items():
+	for (code, _account, _cc), d in details.items():
 		line = lines[code]
-		flag = flags.get(account)
+		flag = plan_flag(d)
 		if flag is None and (abs(flt(d.actual)) > TOLERANCE or abs(flt(d.ly)) > TOLERANCE):
 			flag = NO_PLAN
 		d.plan_status = flag
@@ -401,7 +421,9 @@ def _line_plan_status(lines, details, plan, flags):
 		if line.plan is None:
 			line.plan_status = (COVERED_BY_PARENT if COVERED_BY_PARENT in got else NO_PLAN) if got else None
 		elif got - {PLANNED}:
-			line.plan_status = sorted(got - {PLANNED})[0] if len(got - {PLANNED}) == 1 else PARTIAL
+			other = got - {PLANNED}
+			# a plan for some cost centers and none for others is a partial plan, not "No Plan"
+			line.plan_status = PARTIAL if len(other) > 1 or other == {NO_PLAN} else next(iter(other))
 		else:
 			line.plan_status = PLANNED
 
@@ -554,7 +576,12 @@ def _native_check(s, from_date, to_date, src_filters, actual):
 	entries without a cost center together with some cost centers: those are left out of both sides."""
 	src = frappe._dict(src_filters)
 	if s.cost_centers is not None:
+		# ERPNext adds every child of a listed cost center, and reads an empty list as no filter:
+		# compare only when the scope is exactly a set of whole subtrees, else do not run it at all
 		src.cost_center = s.tree.native_nodes(s.cost_centers)
+		covered = set().union(*(s.tree.subtree(n) for n in src.cost_center)) if src.cost_center else set()
+		if not src.cost_center or covered != s.cost_centers:
+			return None
 	native = readers.native_pl(s.company, from_date, to_date, src)
 	mine = {}
 	for (account, cc, *_d), amount in actual.items():

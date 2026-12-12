@@ -399,6 +399,106 @@ class TestFlexibleScope(FrappeTestCase):
 		self.assertEqual({c.name for c in tree["companies"]}, {FOODS})
 		self.assertNotIn(n("BU B Sales", FOODS), {c.name for c in tree["cost_centers"]})
 
+	def restrict(self, *perms):
+		"""USER limited to FOODS and to the given (cost center, applicable_for, hide_descendants)."""
+		if not frappe.db.exists("User", USER):
+			frappe.get_doc(
+				doctype="User",
+				email=USER,
+				first_name="FS Restricted",
+				send_welcome_email=0,
+				roles=[{"role": "Accounts User"}],
+			).insert()
+		frappe.get_doc("User", USER).add_roles("Accounts Manager")  # Budget is readable by this role only
+		frappe.get_doc(doctype="User Permission", user=USER, allow="Company", for_value=FOODS).insert()
+		for cc, applicable_for, hide in perms:
+			frappe.get_doc(
+				doctype="User Permission",
+				user=USER,
+				allow="Cost Center",
+				for_value=cc,
+				applicable_for=applicable_for,
+				apply_to_all_doctypes=0 if applicable_for else 1,
+				hide_descendants=hide,
+			).insert()
+		frappe.set_user(USER)
+
+	# review: a permission that hides descendants must not open them through the selected parent
+	def test_hidden_descendants_stay_hidden(self):
+		self.restrict((n("BU A", FOODS), None, 1))
+		r = self.run_pl([entry(FOODS, ["BU A"])])
+		self.assertIsNone(r.lines["REV_LOCAL"].plan)  # the BU A Sales budget sits below BU A: hidden
+		self.assertAlmostEqual(r.lines["COGS_MFG"].plan, 200)  # the budget on BU A itself
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 0)
+		self.assertEqual({d.cost_center for d in r.details}, {n("BU A", FOODS)})
+		self.assertIsNone(r.summary.actual_match)  # ERPNext would add the hidden children: not run
+
+	# review: a cost center allowed for Budget only does not open its GL, and the reverse
+	def test_permissions_of_each_source_apply_together(self):
+		self.restrict((n("BU A Sales", FOODS), None, 0), (n("BU B Sales", FOODS), "Budget", 0))
+		with self.assertRaises(frappe.PermissionError):
+			self.run_pl([entry(FOODS, ["BU B Sales"])])
+		r = self.run_pl([entry(FOODS)])
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 1000)
+		self.assertNotIn(n("BU B Sales", FOODS), {d.cost_center for d in r.details})
+
+	# review: an empty permitted scope is refused, never read as the whole company
+	def test_empty_permitted_scope_is_refused(self):
+		self.restrict((n("Tex Sales", TEX), None, 0))
+		with self.assertRaises(frappe.PermissionError):
+			self.run_pl([entry(FOODS)])
+		frappe.set_user("Administrator")
+		with self.assertRaisesRegex(frappe.ValidationError, "at least one cost center"):
+			self.run_pl([{"company": FOODS, "cost_centers": [], "unassigned": 0}])
+
+	# review: the plan is read from Budget directly, so it needs read permission on Budget
+	def test_no_plan_without_read_permission_on_budget(self):
+		real = frappe.has_permission
+		with patch.object(
+			frappe,
+			"has_permission",
+			lambda doctype, *a, **kw: doctype != "Budget" and real(doctype, *a, **kw),
+		):
+			r = self.run_pl([entry(FOODS)])
+		self.assertIsNone(r.lines["REV_LOCAL"].plan)
+		self.assertEqual(r.summary.plan_coverage, "Not requested")
+		self.assertTrue(any("read permission on Budget" in m for m in r.notes))
+		self.assertEqual(r.lines["NET_PROFIT"].actual, 820)
+
+	# review: plan coverage per account AND cost center, not per account
+	def test_plan_coverage_per_cost_center(self):
+		r = self.run_pl([entry(FOODS, ["BU A", "BU B"])])
+		status = {(d.account, d.cost_center): d.plan_status for d in r.details}
+		sales, cogs = n("Sales", FOODS), n("Cost of Goods Sold", FOODS)
+		self.assertEqual(status[(sales, n("BU A Sales", FOODS))], "Planned")
+		self.assertEqual(status[(sales, n("BU B Sales", FOODS))], "No Plan")  # same account, no budget
+		self.assertEqual(status[(cogs, n("BU A Production", FOODS))], "Planned")  # held on its parent
+		self.assertEqual(status[(cogs, n("BU B Production", FOODS))], "No Plan")
+		self.assertEqual(r.lines["REV_LOCAL"].plan_status, "Partial Plan")
+		self.assertAlmostEqual(r.lines["REV_LOCAL"].plan, 200)  # the known plan only, never invented
+		self.assertEqual(r.summary.plan_coverage, "Incomplete")
+		alone = self.run_pl([entry(FOODS, ["BU A Sales"])])
+		self.assertEqual(alone.lines["REV_LOCAL"].plan_status, "Planned")
+
+	# review: every column follows its checkbox (an unticked box is absent from the filters)
+	def test_columns_follow_their_checkboxes(self):
+		fields = lambda f: {c["fieldname"] for c in report.get_columns([], f)}  # noqa: E731
+		hidden = fields({})
+		for name in (
+			"plan",
+			"variance",
+			"favourable",
+			"plan_status",
+			"last_year",
+			"growth_pct",
+			"ratio_base",
+		):
+			self.assertNotIn(name, hidden)
+		self.assertIn("actual", hidden)
+		shown = fields({"show_plan": 1, "show_last_year": 1, "show_ratios": 1})
+		self.assertTrue({"plan", "variance", "last_year", "growth_pct", "plan_pct", "ly_pct"} <= shown)
+		self.assertNotIn("plan_pct", fields({"show_ratios": 1}))
+
 	# 15: drill-down rows stay inside the scope and add up to the totals; export columns follow the view
 	def test_detail_rows_and_report_output_match_the_scope(self):
 		entries = [entry(FOODS, ["BU A"]), entry(HEALTH, ["Health Production"])]

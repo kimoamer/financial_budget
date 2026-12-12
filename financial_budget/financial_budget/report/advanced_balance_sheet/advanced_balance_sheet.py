@@ -10,24 +10,39 @@ from financial_budget.financial_budget.advanced_statements import balance_sheet
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	if not filters.get("company") or not filters.get("date"):
-		return get_columns(), []
+		return get_columns(filters), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes = balance_sheet.build(filters)
 	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
 	for row in rows:
 		row["currency"] = currency
-	return get_columns(), rows, _message(summary, notes, currency), None, _report_summary(summary, currency)
+	return (
+		get_columns(filters),
+		rows,
+		_message(summary, notes, currency),
+		None,
+		_report_summary(summary, currency),
+	)
 
 
-def get_columns():
+def get_columns(filters=None):
+	"""Plan and Last Year columns only when their checkbox is ticked (an unticked box is absent)."""
+	f = filters or {}
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 150}
+	cols = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
+	if f.get("show_plan"):
+		cols.append({"fieldname": "plan", "label": _("Plan"), **cur})
+	cols.append({"fieldname": "actual", "label": _("Actual"), **cur})
+	if f.get("show_plan"):
+		cols.append({"fieldname": "variance", "label": _("Variance (Actual - Plan)"), **cur})
+	if f.get("show_last_year"):
+		cols.append({"fieldname": "last_year", "label": _("Last Year (same date)"), **cur})
+	if f.get("show_plan"):
+		cols.append(
+			{"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 140}
+		)
 	return [
-		{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320},
-		{"fieldname": "plan", "label": _("Plan"), **cur},
-		{"fieldname": "actual", "label": _("Actual"), **cur},
-		{"fieldname": "variance", "label": _("Variance (Actual - Plan)"), **cur},
-		{"fieldname": "last_year", "label": _("Last Year (same date)"), **cur},
-		{"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 140},
+		*cols,
 		{"fieldname": "status", "label": _("Control"), "fieldtype": "Data", "width": 180},
 		{
 			"fieldname": "account",

@@ -3,6 +3,8 @@ company-scoped activation, Advanced P&L / Balance Sheet against ERPNext, impact 
 
 Actuals come only from submitted Journal Entries (normal posting); everything is rolled back."""
 
+from unittest.mock import patch
+
 import frappe
 from erpnext.accounts.report.profit_and_loss_statement import profit_and_loss_statement as pl
 from frappe.tests.utils import FrappeTestCase
@@ -373,6 +375,19 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 			lines["BS_CASH"].actual + lines["BS_FIXED"].actual, lines["BS_TOTAL_ASSETS"].actual
 		)
 		self.assertEqual(summary.plan_coverage, "No Plan")  # no Budgeted Balance Sheet: never interpolated
+		from financial_budget.financial_budget.report.advanced_balance_sheet import advanced_balance_sheet
+
+		cols = {c["fieldname"] for c in advanced_balance_sheet.get_columns({})}
+		self.assertFalse({"plan", "variance", "plan_status", "last_year"} & cols)
+		real = frappe.has_permission
+		with patch.object(
+			frappe,
+			"has_permission",
+			lambda doctype, *a, **kw: doctype != "Budgeted Balance Sheet" and real(doctype, *a, **kw),
+		):
+			_rows, hidden, notes = balance_sheet.build(dict(company=fx.COMPANY, date="2027-06-30", show_plan=1))
+		self.assertEqual(hidden.plan_coverage, "Not requested")
+		self.assertTrue(any("Budgeted Balance Sheet" in m for m in notes))
 
 	# ---- permissions -------------------------------------------------------------------------
 	def test_restricted_user(self):

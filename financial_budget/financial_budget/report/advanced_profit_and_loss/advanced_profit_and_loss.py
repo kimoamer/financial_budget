@@ -56,20 +56,24 @@ def get_columns(groups=(), filters=None):
 				}
 			)
 	total = _("Total") + ": " if groups else ""
+	plan, ly, ratios = ("show_plan",), ("show_last_year",), ("show_ratios",)
+	totals = [  # (column, the checkboxes it needs)
+		({"fieldname": "plan", "label": total + _("Plan"), **cur}, plan),
+		({"fieldname": "actual", "label": total + _("Actual"), **cur}, ()),
+		({"fieldname": "variance", "label": total + _("Variance (Actual - Plan)"), **cur}, plan),
+		({"fieldname": "variance_pct", "label": total + _("Variance %"), **pct}, plan),
+		({"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110}, plan),
+		({"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur}, ly),
+		({"fieldname": "growth_pct", "label": total + _("Growth %"), **pct}, ly),
+		({"fieldname": "ratio_base", "label": _("Ratio Base"), "fieldtype": "Data", "width": 140}, ratios),
+		({"fieldname": "plan_pct", "label": _("Plan %"), **pct}, ratios + plan),
+		({"fieldname": "actual_pct", "label": _("Actual %"), **pct}, ratios),
+		({"fieldname": "ly_pct", "label": _("Last Year %"), **pct}, ratios + ly),
+		({"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 200}, plan),
+	]
 	return [
 		*out,
-		{"fieldname": "plan", "label": total + _("Plan"), **cur},
-		{"fieldname": "actual", "label": total + _("Actual"), **cur},
-		{"fieldname": "variance", "label": total + _("Variance (Actual - Plan)"), **cur},
-		{"fieldname": "variance_pct", "label": total + _("Variance %"), **pct},
-		{"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110},
-		{"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur},
-		{"fieldname": "growth_pct", "label": total + _("Growth %"), **pct},
-		{"fieldname": "ratio_base", "label": _("Ratio Base"), "fieldtype": "Data", "width": 140},
-		{"fieldname": "plan_pct", "label": _("Plan %"), **pct},
-		{"fieldname": "actual_pct", "label": _("Actual %"), **pct},
-		{"fieldname": "ly_pct", "label": _("Last Year %"), **pct},
-		{"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 200},
+		*(col for col, needs in totals if all(f.get(n) for n in needs)),
 		{"fieldname": "status", "label": _("Control"), "fieldtype": "Data", "width": 220},
 		{
 			"fieldname": "account",

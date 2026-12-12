@@ -77,6 +77,11 @@ def resolve(filters):
 			# a user limited to some cost centers sees those only, never the entries without one
 			top = tree.topmost(sorted(allowed, key=lambda n: tree.nodes[n].lft))
 			members = set().union(*(tree.subtree(n) for n in top)) & allowed if top else set()
+			if not members:  # never widen an empty permitted scope to the whole company
+				frappe.throw(
+					_("You do not have access to any cost center of {0}.").format(company),
+					frappe.PermissionError,
+				)
 			s.update(cost_centers=members, unassigned=False, nodes=top)
 		else:
 			if m["unassigned"] and allowed is not None:
@@ -102,6 +107,10 @@ def resolve(filters):
 			members = set()
 			for node in top:
 				members |= tree.subtree(node)
+			if allowed is not None:  # a permission that hides descendants keeps them hidden
+				members &= allowed
+			if not members and not m["unassigned"]:  # an empty selection is never the whole company
+				frappe.throw(_("Select at least one cost center of {0}.").format(company))
 			s.update(cost_centers=members, unassigned=m["unassigned"], nodes=top)
 		slices.append(s)
 	_check_currency(slices)

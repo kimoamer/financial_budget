@@ -134,7 +134,11 @@ def build(filters):
 			)
 
 	plan_status = None
-	if f.get("show_plan"):
+	show_plan = f.get("show_plan")
+	if show_plan and not frappe.has_permission("Budgeted Balance Sheet", "read"):
+		show_plan = None  # read directly below: no read permission, no plan
+		notes.append(_("Plan is hidden: you need read permission on Budgeted Balance Sheet."))
+	if show_plan:
 		index = PlanIndex(company, "Base")
 		balances = index.balances(date)
 		if balances is None:
