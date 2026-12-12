@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import fmt_money
 
-from financial_budget.financial_budget.advanced_statements import income_statement
+from financial_budget.financial_budget.advanced_statements import income_statement, notes_html
 
 
 def execute(filters=None):
@@ -164,4 +164,4 @@ def _message(s, notes, currency=None):
 				", ".join(s.sign_review_accounts[:10])
 			)
 		)
-	return "<br>".join(frappe.utils.escape_html(p) for p in parts + list(notes))
+	return notes_html(parts + list(notes))

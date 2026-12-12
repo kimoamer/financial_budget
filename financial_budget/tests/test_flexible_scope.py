@@ -231,7 +231,9 @@ class TestFlexibleScope(FrappeTestCase):
 			for e in (entry(FOODS, ["BU A", "BU B"]), entry(TEX), entry(HEALTH, ["Health Production"]))
 		)
 		self.assertAlmostEqual(r.lines["NET_PROFIT"].actual, single)
-		self.assertIn("Combined, not consolidated", report._message(r.summary, r.notes, "EGP"))
+		message = report._message(r.summary, r.notes, "EGP")
+		self.assertIn("Combined, not consolidated", message)
+		self.assertTrue(message.startswith("<details><summary>"))  # folded until opened
 		self.assertNotIn("Consolidated", r.summary.scope)
 
 	# 1, 2, 3, 8: business units with Sales/Production/Operations, a shared account, shared services

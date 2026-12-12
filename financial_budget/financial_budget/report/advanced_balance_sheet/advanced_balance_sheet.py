@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import fmt_money
 
-from financial_budget.financial_budget.advanced_statements import balance_sheet
+from financial_budget.financial_budget.advanced_statements import balance_sheet, notes_html
 
 
 def execute(filters=None):
@@ -131,4 +131,4 @@ def _message(s, notes, currency=None):
 				", ".join(cash.accounts_only_in_cash_scope) or "-",
 			)
 		)
-	return "<br>".join(frappe.utils.escape_html(p) for p in parts + list(notes))
+	return notes_html(parts + list(notes))
