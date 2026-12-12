@@ -6,10 +6,10 @@ Date: 2026-12-12. Disposable test sites only: `afs-test.local` (both apps) and `
 
 | App | PR | Base | Head before this round | Head after this round |
 |---|---|---|---|---|
-| financial_budget | #1 | `version-15` (`2765346`) | `2098e05` (pushed) | **`42db4af`** fixes, plus this report on top (local, to push) |
-| erpnext_cash_management | #46 | `master` (`b2ffd99` at the last fetch) | `e4d0966` | **`ca8aad0`** (local, to push) |
+| financial_budget | #1 | `version-15` (`2765346`) | `2098e05` | `42db4af` and `abaad03` (round 1, pushed); **`e0cc27d`** and the documentation commit on top (round 2, to push) |
+| erpnext_cash_management | #46 | `master` (`b2ffd99` at the last fetch) | `e4d0966` | `ca8aad0` (round 1, pushed); **`d470da7`** (round 2, to push) |
 
-This machine has no GitHub credentials, so the two new commits are not pushed yet (§7).
+This machine has no GitHub credentials, so round 2 is not pushed yet (§7).
 
 The PR #1 description lists the "Hold merge until resolved" findings. The PR #46 description could not be read here, because the repository is private and there is no token on this machine. The Cash Budget point of the request was reviewed in the code (§2, S7).
 
@@ -31,6 +31,28 @@ Every finding below was reproduced by a test that **fails on the previous code**
 | C1 | Report options | Advanced P&L total columns (Plan, Variance, Favourable, Plan Status, Last Year, Growth, ratios) and Advanced BS Plan / Variance / Last Year stayed visible when unticked | Each column follows its checkbox | `test_columns_follow_their_checkboxes`; BS columns in `test_advanced_bs_balances_and_profit_check` | FB `42db4af` |
 | C2 | Report options | Standard P&L / BS / Cash Flow budget layer: an unticked Show Variance or Show Variance % was read as on, because Frappe leaves an unticked box out of the filters and the server defaulted it to 1 (existed on `version-15` before this PR) | Absent means off; the browser still sends 1 by default | `test_unticked_variance_boxes_are_off` | FB `42db4af` |
 | C3 | Report options | Same pattern in Advanced P&L/BS `show_plan`, `check_native`, group columns (found in the browser run) | Absent means off | `test_flexible_scope` column checks | FB `f983d41` (pushed) |
+
+## 2b. Round 2: source-specific Company permission (re-review of `abaad03`)
+
+The re-review comment on PR #1 left one blocker. A Company user permission limited to one doctype (`applicable_for`) restricts only that doctype in Frappe (`filter_allowed_docs_for_doctype`), not the Company document. So the report's Company check passed while Budget, BBS and GL were read for that company with direct queries. The PR #46 review comments were not readable here (private repository); the same pattern in the cash view was fixed too.
+
+| # | Finding (proved by a test that fails on the previous code) | Fix | Regression test | Commit |
+|---|---|---|---|---|
+| S8 | Company restricted for Budget only: the plan of another company was shown (report API, Prepared Report, CSV) | Plan hidden with the reason; the GL figures the user may read stay | `test_company_restriction_for_budget_only` | FB `e0cc27d` |
+| S9 | Company restricted for GL Entry only: another company's P&L ran (ERPNext's check disclosed its net), and the Advanced BS and Policy Impact read its GL | Refused (PermissionError) on every path | `test_company_restriction_for_gl_only` | FB `e0cc27d` |
+| S10 | Creator-only read of Budget ("if owner" role) still gave every budget; a document-level restriction on Budgeted Balance Sheet was ignored by the BS plan and Policy Impact | Plan hidden / report refused. A document-level Budget restriction was already refused by the P&L | `test_document_and_owner_restrictions_on_budget`, `test_document_restriction_on_budgeted_balance_sheet` | FB `e0cc27d` |
+| S11 | Cash Financial view: same Company pattern for GL Entry, Historical Liquidity Classification and Cash Budget | GL/HLC refused; Cash Budget plan hidden | `test_company_restriction_for_one_source_is_applied_to_that_source` | CM `d470da7` |
+
+The guard runs once per company and source, before any amount is read or added (`readers.source_restriction` in FB, `source_restriction` in the cash view).
+
+**Confirmed before committing:**
+
+| Condition | Evidence |
+|---|---|
+| Uses Frappe's own permissions, no separate permission system | Only `frappe.has_permission`, `get_role_permissions` (if owner), `get_user_permissions` with Frappe's `filter_allowed_docs_for_doctype`, and the app hooks `permission_query_conditions` / `has_permission`. No new doctype, role, setting or table |
+| Advanced P&L kept for users restricted to authorised companies and cost centers | `uat_group` partial user (North + South, two cost centers): 51,000 through report, detail rows and Prepared Report; `uat_verify.run_permissions` 30/30; `test_restricted_user_scope` |
+| No unrestricted company access needed for supported partial scopes | A Company restriction is accepted when it allows the company; Cost Center restrictions are applied by the scope (`handled`), not refused. Same partial user and tests as above |
+| Authorised Actual and Plan unchanged | `uat_verify.run` 138/138 (Actual, Plan, LY against GL and hand figures), group 30/30, Excel 16/16; the allowed company keeps its plan in `test_company_restriction_for_budget_only` |
 
 ## 3. Reviewed, no change needed
 
@@ -55,9 +77,9 @@ Every finding below was reproduced by a test that **fails on the previous code**
 
 | Suite | Result |
 |---|---|
-| FB, full app | 87/87 (afs-test.local), 87/87 (afs-fbonly.local, without Cash Management) |
-| CM, full app | 1046 tests, 0 failures, 91 skipped |
-| CM Financial view module | 17/17 |
+| FB, full app | 91/91 (afs-test.local), 91/91 (afs-fbonly.local, without Cash Management) |
+| CM, full app | 1047 tests, 0 failures, 91 skipped (§8) |
+| CM Financial view module | 18/18 |
 | UAT from real documents | 138/138 |
 | UAT permissions | 30/30 |
 | Parent company group and restricted group user (with Prepared Report) | 30/30 |
@@ -69,9 +91,9 @@ ERPNext 15.124.1 was not rerun for this round.
 
 | | Status |
 |---|---|
-| Critical findings of the PR #1 description | **Closed** (S1 to S5, A1, A2, C1 to C3), each with a regression test |
-| financial_budget PR #1 | **Ready to merge after** `42db4af` is pushed and the reviewer re-reviews that head |
-| erpnext_cash_management PR #46 | **Ready to merge after** `ca8aad0` is pushed, and only once the review notes in its description (not readable here) have been checked against this list |
+| Critical findings of the PR #1 description and re-review | **Closed** (S1 to S5, S8 to S10, A1, A2, C1 to C3), each with a regression test |
+| financial_budget PR #1 | **Ready to merge after** round 2 is pushed and the reviewer re-reviews that head |
+| erpnext_cash_management PR #46 | **Ready to merge after** `d470da7` is pushed, and only once its review comments (not readable here) have been checked against this list (S7, S11) |
 | `feature/bank-statement-safe-rollback` | **Not ready**: not reviewed (§4) |
 | Production deployment | **NO-GO** until the data gates of FINAL_ACCEPTANCE §3 are passed. Also decide S6 (Budget read for Accounts User) before go-live |
 
@@ -84,3 +106,20 @@ cd apps/financial_budget && git push origin feature/advanced-statements
 ```bash
 cd apps/erpnext_cash_management && git push upstream feature/cash-flow-financial-mode
 ```
+
+## 8. The 91 skipped Cash Management tests
+
+Counted from a verbose run of the whole app on afs-test.local (1047 tests, OK, skipped=91). Every skip is a test that needs an optional app that is not installed on this site. None hides a failure; no skip comes from this PR.
+
+| Skips | Test class | Reason given by the test | Why |
+|---|---|---|---|
+| 32 | `TestDirectToBankDeposits` | itreasurypro is not installed on this site | Treasury app integration |
+| 24 | `TestTreasuryAppIntegration` | itreasurypro is not installed on this site | Treasury app integration (13 of these are also marked "transit route", but the app check comes first) |
+| 10 | `TestChequeEncashment` | itreasurypro is not installed on this site | Treasury app integration |
+| 23 | `TestEmployeeAdvanceCheque` | HRMS is not installed | Employee Advance cheques need HRMS |
+| 1 | `TestCashForecastSettings` (`test_hr_kept_in_reads_them_when_hrms_is_installed`) | HRMS is not installed on this site | Reads Salary Slip and Expense Claim |
+| 1 | `TestLoanDisbursementScope` (whole class, 5 tests, counted once by unittest) | Lending is not installed | Loan disbursement source needs Lending |
+| **91** | | | |
+
+The skips that depend on fixture data (`_Test Company 1` without a root cost center, a bank account without a Liquidity Source) did not trigger. To run the 66 + 24 + 1, use a disposable site with `itreasurypro`, `hrms` and `lending` installed.
+

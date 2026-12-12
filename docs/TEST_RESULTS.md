@@ -598,3 +598,16 @@ The PR #1 review findings and the Cash Budget point were reproduced and fixed. E
 | CM Financial view | 17/17 (1 new test) |
 | UAT, UAT permissions, group | 138/138, 30/30, 30/30 |
 | Excel over HTTP | 16/16 |
+
+### 11.1 Round 2: source-specific Company permission (2026-12-12)
+
+Fixes FB `e0cc27d`, CM `d470da7`; details in MERGE_READINESS.md §2b, and the skipped tests in §8.
+
+| Suite | Result |
+|---|---|
+| FB, full app | 91/91 on afs-test.local and on afs-fbonly.local (87 before, plus 4 new tests) |
+| CM, full app | 1047 tests, 0 failures, 91 skipped (1 new test); the skips need itreasurypro (66), HRMS (24) or Lending (1) |
+| CM Financial view | 18/18 |
+| UAT, UAT permissions, group (restricted partial user, Prepared Report) | 138/138, 30/30, 30/30 |
+| Excel over HTTP | 16/16 |
+
