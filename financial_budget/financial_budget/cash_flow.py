@@ -27,6 +27,10 @@ from financial_budget.financial_budget.budget_reader import (
 from financial_budget.financial_budget.profit_and_loss import _single_range
 
 CASH_TYPES = ("Cash", "Bank")
+# Newer ERPNext v15 reports this catch-all on the actual side. Our existing
+# plan contract assigns those movements through Cash Flow Planning Adjustment.
+# Deriving it again from balance-sheet movements would double count approved plans.
+NATIVE_OTHER_BALANCE_SHEET_TYPE = "Other Balance Sheet Accounts"
 # account types whose movement a standard Cash Flow line already reports
 DERIVED_TYPES = ("Depreciation", "Accumulated Depreciation", "Receivable", "Payable", "Stock", "Fixed Asset", "Equity")
 
@@ -91,6 +95,10 @@ def build(filters, result, original, opts):
 				parts.append(net)
 			for line in section["account_types"]:
 				label, account_type = line["label"], line["account_type"]
+				if account_type == NATIVE_OTHER_BALANCE_SHEET_TYPE:
+					# Leave the native actual untouched. The budget contribution is
+					# already represented by the explicitly planned adjustments.
+					continue
 				actual = (rows["lines"].get((header, label)) or {}).get(key)
 				if account_type == "Depreciation":
 					amount = _depreciation(dep_segments, start, to, actual)
@@ -213,7 +221,16 @@ def _status(components):
 
 
 def _assign(data, rows, layer, values, missing, sections):
+	manual_plan_lines = {
+		(s["section_header"], line["label"])
+		for s in sections
+		for line in s["account_types"]
+		if line["account_type"] == NATIVE_OTHER_BALANCE_SHEET_TYPE
+	}
 	for key, idx in rows["line_idx"].items():
+		if key in manual_plan_lines:
+			layer.set(idx, None, _("Budget via Cash Flow Planning Adjustments"))
+			continue
 		v = values.get(("line", key))
 		layer.set(idx, v, _("Not Planned") if missing.get(("line", key)) else None)
 	for header, idx in rows["footer_idx"].items():
