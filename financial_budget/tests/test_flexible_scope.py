@@ -166,7 +166,15 @@ class TestFlexibleScope(FrappeTestCase):
 		frappe.db.rollback(save_point="fs_scope")  # tests post their own extra data
 
 	def run_pl(self, entries, **kw):
-		f = dict(fiscal_year=fx.FY, month=2, view="YTD", show_plan=1, show_last_year=1, show_detail=1)
+		f = dict(
+			fiscal_year=fx.FY,
+			month=2,
+			view="YTD",
+			show_plan=1,
+			show_last_year=1,
+			show_detail=1,
+			check_native=1,
+		)
 		f.update(kw, scope=frappe.as_json(entries))
 		rows, summary, notes, _ctx, groups = income_statement.build(f)
 		return frappe._dict(
@@ -245,11 +253,19 @@ class TestFlexibleScope(FrappeTestCase):
 		# growth: BU A sales 1,000 against 800 last year
 		self.assertEqual(self.col(r, bu_a, "REV_LOCAL", "last_year"), 800)
 		self.assertAlmostEqual(self.col(r, bu_a, "REV_LOCAL", "growth_pct"), 25.0)
-		cols = [c["fieldname"] for c in report.get_columns([(None, bu_a)], {"show_plan": 1})]
+		cols = [
+			c["fieldname"] for c in report.get_columns([(None, bu_a)], {"show_plan": 1, "show_last_year": 1})
+		]
 		self.assertIn("g0_growth_pct", cols)
 		self.assertNotIn(
 			"g0_plan", [c["fieldname"] for c in report.get_columns([(None, bu_a)], {"show_plan": 0})]
 		)
+		# the browser leaves an unchecked box out of the filters: absent means off
+		self.assertNotIn("g0_plan", [c["fieldname"] for c in report.get_columns([(None, bu_a)], {})])
+		unchecked = self.run_pl([entry(FOODS)], show_plan=None, check_native=None)
+		self.assertIsNone(unchecked.lines["NET_PROFIT"].plan)
+		self.assertEqual(unchecked.summary.plan_coverage, "Not requested")
+		self.assertIsNone(unchecked.summary.actual_match)  # no ERPNext P&L check
 
 	def test_by_cost_center_and_display_level(self):
 		r = self.run_pl([entry(FOODS, ["BU A"])], group_by="Cost Center")
@@ -405,6 +421,7 @@ class TestFlexibleScope(FrappeTestCase):
 				view="YTD",
 				group_by="Company",
 				scope=frappe.as_json(entries),
+				check_native=1,
 			)
 		)
 		self.assertEqual([c["fieldname"] for c in cols][:2], ["line", "g0_actual"])

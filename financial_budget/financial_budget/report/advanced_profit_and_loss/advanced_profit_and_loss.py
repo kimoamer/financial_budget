@@ -46,7 +46,7 @@ def get_columns(groups=(), filters=None):
 	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
 	for i, (_key, label) in enumerate(groups):
 		for field, text, fieldtype, switch in GROUP_COLUMNS:
-			if switch and not f.get(switch, 1):
+			if switch and not f.get(switch):
 				continue
 			out.append(
 				{

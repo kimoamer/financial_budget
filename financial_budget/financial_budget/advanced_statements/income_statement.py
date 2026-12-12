@@ -75,7 +75,7 @@ def build(filters):
 	labels = {}
 	ctx_mapping, ctx_sign, checks = [], [], []
 	review_accounts, plan_flags = set(), {}
-	show_plan = f.get("show_plan", 1)
+	show_plan = f.get("show_plan")
 	for order, s in enumerate(slices):
 		mapping = Mapping(s.company)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
@@ -109,7 +109,7 @@ def build(filters):
 				_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated)
 			plan_flags.update(flags)
 			review_accounts |= {a for a, flag in flags.items() if flag == "Needs Sign Review"}
-		if f.get("check_native", 1):
+		if f.get("check_native"):
 			checks.append(_native_check(s, from_date, to_date, src_filters, actual))
 
 	books.setdefault(None, Book())

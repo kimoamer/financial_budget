@@ -134,7 +134,7 @@ def build(filters):
 			)
 
 	plan_status = None
-	if f.get("show_plan", 1):
+	if f.get("show_plan"):
 		index = PlanIndex(company, "Base")
 		balances = index.balances(date)
 		if balances is None:

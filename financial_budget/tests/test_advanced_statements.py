@@ -262,6 +262,7 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 			show_plan=1,
 			show_last_year=1,
 			show_detail=1,
+			check_native=1,
 		)
 		f.update(kw)
 		return income_statement.build(f)[:4]

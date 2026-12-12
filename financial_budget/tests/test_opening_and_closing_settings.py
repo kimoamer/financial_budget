@@ -137,6 +137,7 @@ class TestOpeningAndClosingSettings(FrappeTestCase):
 				view="YTD",
 				show_plan=0,
 				show_last_year=show_last_year,
+				check_native=1,
 			)
 		)
 		self.assertEqual(summary.actual_match, "Matched")
