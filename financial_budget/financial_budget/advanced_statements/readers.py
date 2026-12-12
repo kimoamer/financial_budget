@@ -136,6 +136,39 @@ def restricted_cost_centers(company, sources=("GL Entry", "Budget")):
 	)
 
 
+def source_restriction(doctype, company, handled=()):
+	"""Why this user may not read every `doctype` record of `company`, or None when they may.
+
+	The reports read `doctype` with direct queries, which skip Frappe's record filters, so every
+	filter Frappe would apply must be absent (or be one the caller applies itself: `handled`):
+	- read permission on the doctype, granted by a role without "only if creator";
+	- user permissions that apply to this doctype (applicable_for empty or this doctype) on any
+	  link of the doctype or its child tables, or on the doctype itself (document-level). A Company
+	  restriction is accepted only when it allows `company`: it is checked per source, because a
+	  restriction applicable to Budget alone does not restrict reading the Company document;
+	- permission query conditions or has_permission hooks of other apps."""
+	user = frappe.session.user
+	if not frappe.has_permission(doctype, "read"):
+		return _("no read permission on {0}").format(_(doctype))
+	meta = frappe.get_meta(doctype)
+	if "read" in (frappe.permissions.get_role_permissions(meta, user=user).get("if_owner") or {}):
+		return _("{0} is readable only by its creator").format(_(doctype))
+	linked = {doctype} | {f.options for f in meta.get_link_fields() if f.options}
+	for table in meta.get_table_fields():
+		linked |= {f.options for f in frappe.get_meta(table.options).get_link_fields() if f.options}
+	for allow, entries in frappe.permissions.get_user_permissions(user).items():
+		if allow not in linked or allow in handled:
+			continue
+		docs = frappe.permissions.filter_allowed_docs_for_doctype(entries, doctype, with_default_doc=False)
+		if not docs or (allow == "Company" and company in docs):
+			continue
+		return _("your access to {0} is limited by {1}").format(_(doctype), _(allow))
+	for hook in ("permission_query_conditions", "has_permission"):
+		if frappe.get_hooks(hook, {}).get(doctype):
+			return _("{0} has record-level permission rules").format(_(doctype))
+	return None
+
+
 def restricted_scope(allowed=("Company",), doctypes=("GL Entry", "Budget", "Budget Account")):
 	"""Link doctypes of `doctypes` on which user permissions restrict this user, except `allowed`.
 

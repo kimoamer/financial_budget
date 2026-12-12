@@ -74,6 +74,9 @@ def build(filters):
 			).format(", ".join(_(d) for d in partial)),
 			frappe.PermissionError,
 		)
+	reason = readers.source_restriction("GL Entry", company)
+	if reason:
+		frappe.throw(_("{0}: {1}.").format(company, reason), frappe.PermissionError)
 	src = frappe._dict(
 		finance_book=f.get("finance_book"), include_default_book_entries=f.get("include_default_book_entries")
 	)
@@ -135,9 +138,10 @@ def build(filters):
 
 	plan_status = None
 	show_plan = f.get("show_plan")
-	if show_plan and not frappe.has_permission("Budgeted Balance Sheet", "read"):
-		show_plan = None  # read directly below: no read permission, no plan
-		notes.append(_("Plan is hidden: you need read permission on Budgeted Balance Sheet."))
+	reason = show_plan and readers.source_restriction("Budgeted Balance Sheet", company)
+	if reason:  # read directly below: no full access, no plan
+		show_plan = None
+		notes.append(_("Plan is hidden: {0}.").format(reason))
 	if show_plan:
 		index = PlanIndex(company, "Base")
 		balances = index.balances(date)

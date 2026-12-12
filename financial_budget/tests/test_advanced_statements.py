@@ -223,6 +223,43 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 		signs = {r.get("reference"): r for r in out if r.get("reference_type") == "Account"}
 		self.assertAlmostEqual(signs[acc("FB Scholarships")]["delta"], -1200)
 
+	# review: a document-level restriction on Budgeted Balance Sheet limits its direct reads
+	def test_document_restriction_on_budgeted_balance_sheet(self):
+		from financial_budget.financial_budget.report.financial_statement_policy_impact import (
+			financial_statement_policy_impact as impact,
+		)
+		from financial_budget.tests import planning_data as pdata
+
+		mapping()
+		fx.budget(
+			[
+				(acc("FB Sales"), 12000),
+				(acc("FB Rent"), 2400),
+				(acc("FB Depreciation"), 1200),
+				(acc("FB Scholarships"), 600),
+			]
+		)
+		bbs = fx.plan(pdata.plan_rows(cash_closing=10700))
+		date = str(bbs.accounts[0].period_end_date)
+		f = dict(company=fx.COMPANY, date=date, show_plan=1)
+		self.assertNotEqual(balance_sheet.build(f)[1].plan_coverage, "Not requested")
+		user = "fb-bbs-restricted@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc(doctype="User", email=user, first_name="FB BBS", send_welcome_email=0).insert()
+		frappe.get_doc("User", user).add_roles("Accounts User", "Accounts Manager")
+		frappe.get_doc(
+			doctype="User Permission", user=user, allow="Budgeted Balance Sheet", for_value=bbs.name
+		).insert()
+		frappe.set_user(user)
+		try:
+			_rows, summary, notes = balance_sheet.build(f)
+			self.assertEqual(summary.plan_coverage, "Not requested")
+			self.assertTrue(any("limited by Budgeted Balance Sheet" in m for m in notes))
+			with self.assertRaises(frappe.PermissionError):
+				impact.execute(dict(company=fx.COMPANY, fiscal_year=fx.FY))
+		finally:
+			frappe.set_user("Administrator")
+
 	# ---- overlap ----------------------------------------------------------------------------
 	def test_parent_child_budget_overlap(self):
 		fx.budget([(acc("FB Rent"), 1200)], cost_center=OPS)

@@ -499,6 +499,108 @@ class TestFlexibleScope(FrappeTestCase):
 		self.assertTrue({"plan", "variance", "last_year", "growth_pct", "plan_pct", "ly_pct"} <= shown)
 		self.assertNotIn("plan_pct", fields({"show_ratios": 1}))
 
+	def company_user(self, *perms, roles=("Accounts User", "Accounts Manager")):
+		"""USER with `roles` and the given (doctype, for_value, applicable_for) user permissions."""
+		if not frappe.db.exists("User", USER):
+			frappe.get_doc(
+				doctype="User", email=USER, first_name="FS Restricted", send_welcome_email=0
+			).insert()
+		user = frappe.get_doc("User", USER)
+		user.remove_roles(*[r.role for r in user.roles])
+		user.add_roles(*roles)
+		for allow, value, applicable_for in perms:
+			frappe.get_doc(
+				doctype="User Permission",
+				user=USER,
+				allow=allow,
+				for_value=value,
+				applicable_for=applicable_for,
+				apply_to_all_doctypes=0 if applicable_for else 1,
+			).insert()
+		frappe.set_user(USER)
+
+	def pl_paths(self, company):
+		"""The Advanced P&L of `company` through the report API, Prepared Report and CSV export."""
+		from frappe.desk.query_report import _export_query, generate_report_result, run
+
+		f = dict(company=company, fiscal_year=fx.FY, month=2, view="YTD", show_plan=1, check_native=1)
+		out = [run("Advanced Profit and Loss", filters=frappe.as_json(f), ignore_prepared_report=True)]
+		out.append(
+			generate_report_result(frappe.get_doc("Report", "Advanced Profit and Loss"), filters=dict(f))
+		)
+		params = frappe._dict(
+			report_name="Advanced Profit and Loss",
+			file_format_type="CSV",
+			filters=dict(f),
+			visible_idx=[],
+			include_indentation=0,
+		)
+		csv = _export_query(params, {"delimiter": ",", "quoting": 2}, populate_response=False)[2].decode()
+		return out, csv
+
+	# review: a Company restriction that applies to Budget only still limits the direct Budget read
+	def test_company_restriction_for_budget_only(self):
+		self.company_user(("Company", FOODS, "Budget"))
+		(api, prepared), csv = self.pl_paths(TEX)  # the Company document of TEX is still readable
+		for result in (api, prepared):
+			rows = {r.get("line_code"): r for r in result["result"] if isinstance(r, dict)}
+			self.assertEqual(rows["REV_LOCAL"]["actual"], 700)  # GL of TEX is not restricted
+			self.assertIsNone(rows["REV_LOCAL"].get("plan"))  # its Budget is
+		self.assertIn("Plan is hidden", csv + "".join(str(m) for m in api.get("message") or []))
+		self.assertNotIn("400", csv)  # the TEX Sales plan for July-August
+		mine = self.run_pl([entry(FOODS)])  # the allowed company keeps its whole-company plan
+		self.assertAlmostEqual(mine.lines["REV_LOCAL"].plan, 200)
+
+	# review: a Company restriction that applies to GL Entry only refuses another company's figures
+	def test_company_restriction_for_gl_only(self):
+		from financial_budget.financial_budget.advanced_statements import balance_sheet
+		from financial_budget.financial_budget.report.financial_statement_policy_impact import (
+			financial_statement_policy_impact as impact,
+		)
+
+		self.company_user(("Company", FOODS, "GL Entry"))
+		with self.assertRaises(frappe.PermissionError):
+			self.pl_paths(TEX)
+		from frappe.desk.query_report import generate_report_result
+
+		for name in ("Advanced Profit and Loss", "Advanced Balance Sheet"):
+			with self.assertRaises(frappe.PermissionError):
+				generate_report_result(
+					frappe.get_doc("Report", name),
+					filters=dict(company=TEX, fiscal_year=fx.FY, month=2, date="2026-08-31"),
+				)
+		with self.assertRaises(frappe.PermissionError):
+			balance_sheet.build(dict(company=TEX, date="2026-08-31"))
+		with self.assertRaises(frappe.PermissionError):
+			impact.execute(dict(company=TEX, fiscal_year=fx.FY))
+		self.assertEqual(self.run_pl([entry(FOODS)]).lines["NET_PROFIT"].actual, 820)
+
+	# review: document-level and creator-only restrictions on Budget hide the plan
+	def test_document_and_owner_restrictions_on_budget(self):
+		budget = frappe.db.get_value(
+			"Budget", {"company": FOODS, "cost_center": n("BU A Sales", FOODS), "docstatus": 1}
+		)
+		self.company_user(("Budget", budget, None))
+		with self.assertRaises(frappe.PermissionError):  # refused outright: no figure at all
+			self.run_pl([entry(FOODS)])
+		frappe.set_user("Administrator")
+		frappe.db.delete("User Permission", {"user": USER})
+		role = "FS Budget Creator Reader"
+		if not frappe.db.exists("Role", role):
+			frappe.get_doc(doctype="Role", role_name=role, desk_access=1).insert()
+		from frappe.permissions import add_permission, update_permission_property
+
+		add_permission("Budget", role, 0)
+		update_permission_property("Budget", role, 0, "if_owner", 1)
+		try:
+			self.company_user(roles=("Accounts User", role))
+			r = self.run_pl([entry(FOODS)])
+			self.assertIsNone(r.lines["REV_LOCAL"].plan)
+			self.assertTrue(any("only by its creator" in m for m in r.notes))
+		finally:
+			frappe.set_user("Administrator")
+			frappe.clear_cache(doctype="Budget")
+
 	# 15: drill-down rows stay inside the scope and add up to the totals; export columns follow the view
 	def test_detail_rows_and_report_output_match_the_scope(self):
 		entries = [entry(FOODS, ["BU A"]), entry(HEALTH, ["Health Production"])]

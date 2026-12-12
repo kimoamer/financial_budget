@@ -31,7 +31,9 @@ def execute(filters=None):
 		return get_columns(), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	for doctype in ("Budget", "GL Entry", "Budgeted Balance Sheet"):  # all read directly here
-		frappe.has_permission(doctype, "read", throw=True)
+		reason = readers.source_restriction(doctype, filters.company)
+		if reason:
+			frappe.throw(_("{0}: {1}.").format(filters.company, reason), frappe.PermissionError)
 	limited = readers.restricted_scope(allowed=("Company",))
 	if limited:
 		frappe.throw(

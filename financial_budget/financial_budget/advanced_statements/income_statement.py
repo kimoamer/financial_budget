@@ -49,6 +49,10 @@ def build(filters):
 			frappe.PermissionError,
 		)
 	slices = scope.resolve(f)
+	for s in slices:  # GL is read directly (and by ERPNext's P&L for the check): company-level access
+		reason = readers.source_restriction("GL Entry", s.company, handled=("Cost Center",))
+		if reason:
+			frappe.throw(_("{0}: {1}.").format(s.company, reason), frappe.PermissionError)
 	currency = slices[0].currency
 	if f.get("presentation_currency") and f.presentation_currency != currency:
 		frappe.throw(_("Advanced P&L is in company currency only (v1)."))
@@ -76,9 +80,13 @@ def build(filters):
 	ctx_mapping, ctx_sign, checks = [], [], []
 	review_accounts, plan_flags = set(), {}
 	show_plan = f.get("show_plan")
-	if show_plan and not frappe.has_permission("Budget", "read"):
-		show_plan = None  # the plan is read from Budget directly: no read permission, no plan
-		notes.append(_("Plan is hidden: you need read permission on Budget."))
+	if show_plan:  # Budget is read directly: every company of the scope must be fully readable
+		reasons = [
+			r for s in slices if (r := readers.source_restriction("Budget", s.company, ("Cost Center",)))
+		]
+		if reasons:
+			show_plan = None
+			notes.append(_("Plan is hidden: {0}.").format("; ".join(sorted(set(reasons)))))
 	for order, s in enumerate(slices):
 		mapping = Mapping(s.company)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
