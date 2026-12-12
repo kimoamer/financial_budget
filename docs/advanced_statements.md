@@ -152,11 +152,7 @@ The end-to-end manufacturing UAT is now built and passed. It includes:
 - cancel and amend, back-dated entries;
 - a non-cash settlement and two companies.
 
-The remaining gaps are listed in `REQUIREMENTS_TRACEABILITY.md` §6. The main ones:
-- the cash Financial view has no Last Year column;
-- some cash plan and scope cases are not tested (foreign budget, revised 0, overlap, stale scope, transit);
-- ERPNext 15.124.1 was not run;
-- real data has not been tested.
+The remaining gaps are listed in `REQUIREMENTS_TRACEABILITY.md` §9. The main one: real data has not been tested. The cash Last Year column (TEST_RESULTS §8.1) and ERPNext 15.124.1 (§10.4) are done.
 
 Also recorded there:
 - Cash Budget lines split by bank or dimension are summed at company level.

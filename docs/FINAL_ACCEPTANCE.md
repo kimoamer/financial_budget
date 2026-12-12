@@ -81,7 +81,7 @@ The full list is REQUIREMENTS_TRACEABILITY §8. In short:
 
 | App | Branch | Base | Commits |
 |---|---|---|---|
-| financial_budget | `feature/advanced-statements` | `2765346` | `e30dd66` (found on the branch at the start of this phase; contains the first implementation) and the final-phase commits, up to `a8f8b31` (tests) and the documentation commit on top |
+| financial_budget | `feature/advanced-statements` | `2765346` | `e30dd66` (found on the branch at the start of this phase; contains the first implementation) and the final-phase commits, up to `a8f8b31` (tests), `0374cda` (documents), `f983d41` (fix of unticked report checkboxes) and the documentation commit on top |
 | erpnext_cash_management | `feature/cash-flow-financial-mode` | `b2ffd99` | Final-phase commits; `e4d0966` is the separate fixture fix (TEST_RESULTS §10.5) |
 
 Nothing was pushed or merged.
@@ -107,7 +107,7 @@ The bench-wide `maintenance_mode: 1` in `common_site_config.json` predates this 
 
 ## 7. Final code review (2026-12-12)
 
-Reviewed over the whole diff of both branches. Each area was read in the code and backed by a test or a measurement. **No defect was found that needed a code change**, so no source file changed in this round; only tests and documents did.
+Reviewed over the whole diff of both branches. Each area was read in the code and backed by a test or a measurement. The review found no defect. The browser run with the group found one, outside these areas: unticked report checkboxes were ignored (TEST_RESULTS §3 #9, §10.1). It is fixed in FB `f983d41`, a 4-line change with a regression test.
 
 | Area | What was checked | Evidence | Result |
 |---|---|---|---|
@@ -120,6 +120,7 @@ Reviewed over the whole diff of both branches. Each area was read in the code an
 | Fiscal period mismatch | Companies with different fiscal years: year to date refused, Month view noted, last year by date | Flexible scope tests (FS Calendar company) | OK |
 | Unnecessary DB queries | The GL is read once per company for all views (246 queries, the same as the plain report). Two small repeats remain: `_check_templates` reads each company's mapping document a second time, and `restricted_cost_centers` runs twice per company. That is a few queries per company, independent of GL size | `uat_performance` counts (TEST_RESULTS §9.4) | Accepted; not changed after acceptance for a few queries |
 | Cross-company mapping conflicts | One mapping per company (unique `company`); rules refuse another company's accounts and cost centers; a combined scope requires the same template and currency | `validate_rules`; template and currency refusal tests | OK |
+| Report options from the browser | An unticked box is absent from the filters and must mean off | New test with both flags absent; browser recheck (TEST_RESULTS §10.1) | Fixed in `f983d41` |
 | Regression in existing reports | The 48 original FB tests pass unchanged; the legacy P&L, BS and Cash Flow reports keep Legacy as the default; whole CM app 1045 tests, 0 failures | Suites on 15.121.6 and 15.124.1 | OK |
 
 ## 8. Go / No-Go

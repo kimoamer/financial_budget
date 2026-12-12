@@ -248,6 +248,7 @@ Checked on screen:
 | 6 | Cash section header rows showed 0.00 amounts (UI) | Blank amounts on section rows | UI |
 | 7 | Workspace links between the apps were missing (D02) | FB workspace card "Advanced Statements", including the cash report; cash workspace "Budgeting" card links to the Advanced P&L and BS. The cash app's fixed section list is kept | FB-only site: the cash link is hidden for users; both sites checked as a non-admin user |
 | 8 | No Arabic translation for Financial Budget | New `translations/ar.csv` (228 strings); 42 strings appended to the cash app | Loaded and seen in the UI |
+| 9 | Unticking "Show Plan" or "Check against ERPNext P&L" had no effect, because Frappe leaves an unchecked box out of the filters and the server defaulted it to 1 (UI, final gates) | An absent value means off (FB `f983d41`) | `test_combined_scope_matches_hand_figures_gl_and_single_reports`; UI (§10.1) |
 
 Earlier in the implementation, before this phase:
 - Prior unclosed profit is split from the current year.
@@ -450,7 +451,7 @@ Also covered: incompatible templates refused (`test_incompatible_templates_are_r
 - Unchecking Business Unit C and Shared Services under a checked AFS Scale Co set the company and its root cost center to the partial state; the summary listed exactly what was kept. Adding AFS Manufacturing Co and Apply stored the scope filter and refreshed the report.
 - By Company: columns "AFS Manufacturing Co: Actual / Plan / Variance / Variance % / Last Year / Growth % / Actual %", the same for AFS Scale Co, then the Total columns. Net Profit 30,150 + 1,932,300 = 1,962,450, equal to the independent log figures; "Actual vs ERPNext P&L: Matched".
 - With account detail on, a detail row of the second company opens the General Ledger for that company and the report period. Detail rows contained only BU A and BU B cost centers.
-- Not exercised in the UI: a parent company with subsidiaries (no `parent_company` on the test site) and a restricted user in the browser (covered by the unit test and the Excel run).
+- Not exercised in the UI in this round: a parent company with subsidiaries (no `parent_company` on the test site at the time; done later, §10.1) and a restricted user in the browser (covered by the unit test and the Excel run).
 
 ### 9.4 Read once, not per cost center (synthetic volume, §8.6 data)
 
@@ -496,7 +497,21 @@ Each expected value is also recomputed from the GL with an independent SQL query
 | North Operations and its child Plant 1 both selected | 95,000, counted once, with the "counted once" note | equal |
 | By business unit: 5 columns, total = sum | −5,000, 95,000, −12,000, 50,000, −9,000; 119,000 | equal |
 
-**Browser UI with the group: not run in this round.** Logging in to the development server needs the local admin test password, and its use was not approved in this session. The scope dialog itself was tested in the browser in §9.3. The group figures go through the same `execute` path, covered over HTTP in §10.2 (Excel, 16/16).
+**Browser UI with the group** (Chrome, `bench --site afs-test.local serve --port 8011`, Administrator, Advanced P&L, AMC 2026-2027, month 5, YTD, Columns By Company). In the Reporting Scope dialog, ticking AFS Holding also ticked its two subsidiaries, and the selection summary read "Entire company" for all three.
+
+| Choice in the dialog | Columns (Net Profit) | Total | ERPNext P&L check |
+|---|---|---|---|
+| AFS Holding ticked (whole group) | −5,000 / 83,000 / 41,000 | 119,000 | Matched |
+| AFS South unticked | −5,000 / 83,000 | 78,000 | Matched |
+| South ticked again, North's Plant 2 unticked (North shown as partial; summary "Main, Plant 1, Admin + Unassigned") | −5,000 / 48,000 / 41,000 | 84,000 | Matched |
+
+The restricted user was not logged in through the browser. That user was checked over HTTP with a real login (Excel, §10.2: 51,000; whole group refused).
+
+**Defect found in this browser run and fixed (FB `f983d41`).**
+- Frappe leaves an unchecked Check filter out of the request. The server read `show_plan` and `check_native` with a default of 1, and the Advanced P&L group columns did the same for `show_plan`, `show_last_year` and `show_ratios`. So unticking "Show Plan" in the browser still computed and showed the plan, and unticking "Check against ERPNext P&L" still ran the check. Amounts were not affected: "Include Default FB Entries" already read an absent value as off.
+- Fix: an absent value means off. Tests that assert the ERPNext check now pass `check_native=1`, as the browser does by default. A new test in `test_flexible_scope` builds the report with both flags absent.
+- After the fix, the same browser screen showed no group Plan columns and "Plan Coverage: Not requested".
+- Rerun: FB 80/80 on afs-test.local and afs-fbonly.local; UAT 138/138; permissions 30/30; `uat_group.verify` 30/30; Excel over HTTP 16/16.
 
 ### 10.2 Restricted user inside the group
 

@@ -164,7 +164,7 @@ One `@frappe.whitelist` method was added: `scope.get_scope_tree`, which feeds th
 |---|---|---|
 | Reuse the detailed reader, mapper, sign policy, templates and budget reader; no new engine | Done | `income_statement.build` keeps them; new `scope.py` only resolves the selection |
 | Standard Company and Cost Center trees; no Profit Center DocType; trees unchanged | Done | No schema change |
-| Tree selector: one or several companies, BUs, detailed CCs, whole company plus parts, parent company with authorised subsidiaries, exclusions, Select All / Clear, summary, partial state | Done | UI (TEST_RESULTS §9.3). Subsidiaries: code path only, the test site has no `parent_company` set |
+| Tree selector: one or several companies, BUs, detailed CCs, whole company plus parts, parent company with authorised subsidiaries, exclusions, Select All / Clear, summary, partial state | Done | UI (TEST_RESULTS §9.3). Subsidiaries: UI with AFS Holding and two subsidiaries (TEST_RESULTS §10.1) |
 | Views: Combined, By Company, By Business Unit, By Cost Center with display level, By Period (monthly, quarterly, yearly) | Done | U `test_by_business_unit`, `test_by_cost_center_and_display_level`, `test_by_company_and_by_period`; UI |
 | Every view: Actual, Plan, LY, Variance and %, Growth %, ratios, Period/YTD, drill-down, Excel; selectable columns | Done | U; X; UI (drill-down opens the row's company) |
 | Group includes children; parent + child counted once | Done | U `test_parent_and_child_selected_together`; mutation check (TEST_RESULTS §9.2) |
@@ -186,12 +186,12 @@ One `@frappe.whitelist` method was added: `scope.get_scope_tree`, which feeds th
 
 | Requirement | Evidence | Status |
 |---|---|---|
-| Parent company with subsidiaries: whole group, part of it, a company or a sub cost center excluded, no double count | `uat_group.verify` 16 group checks against independent GL sums (TEST_RESULTS §10.1) | Done |
+| Parent company with subsidiaries: whole group, part of it, a company or a sub cost center excluded, no double count | `uat_group.verify` 16 group checks against independent GL sums; browser: whole group 119,000, South excluded 78,000, North Plant 2 excluded 84,000 (TEST_RESULTS §10.1) | Done |
 | User with some companies and some cost centers: report, detail, export, Prepared Report | `uat_group.verify` 14 checks; `uat_excel.py` 2 new cases over HTTP (§10.2) | Done |
 | ERPNext opening and closing settings: no double profit or balance | `test_opening_and_closing_settings.py`, 4 combinations, PCV, late opening (§10.3) | Done |
 | ERPNext 15.124.1 in a separate environment | `/home/frappe/bench-v15124`, site `afs-v15124.local`: FB 80/80, CM 1045 with 0 failures (§10.4) | Done |
 | The 8 CM fixture failures: deterministic, untaxed Item Group, separate commit, assertions unchanged | CM `e4d0966`; 127/127 in the three modules (§10.5) | Done |
-| Code review of the 10 areas | FINAL_ACCEPTANCE §7 | Done; no defect found that needed a code change |
+| Code review of the 10 areas | FINAL_ACCEPTANCE §7 | Done. The review found no defect; the browser run found one (unticked report checkboxes ignored), fixed in FB `f983d41` |
 
 ## 9. Remaining gaps (all recorded; none hidden)
 
