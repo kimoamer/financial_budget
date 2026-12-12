@@ -232,7 +232,7 @@ def _rows(lines, details, f, plan_status, has_ly):
 				line=_(label_text),
 				line_code=code,
 				row_kind=kind,
-				indent=0 if kind == "total" else 1,
+				indent=0,  # a total sums the lines above it: same level, never a parent of what follows
 				bold=1 if kind == "total" else 0,
 				plan=plan,
 				actual=line.actual,
@@ -250,7 +250,7 @@ def _rows(lines, details, f, plan_status, has_ly):
 							line=account,
 							line_code=code,
 							row_kind="detail",
-							indent=2,
+							indent=1,
 							account=account,
 							plan=d.plan,
 							actual=d.actual,

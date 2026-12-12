@@ -601,6 +601,10 @@ class TestFlexibleScope(FrappeTestCase):
 			frappe.set_user("Administrator")
 			frappe.clear_cache(doctype="Budget")
 
+	# the report tree: a total sums the lines above it and never folds the rows below
+	def test_totals_are_never_tree_parents(self):
+		fx.assert_tree(self, self.run_pl([entry(FOODS)]).rows)  # show_detail on
+
 	# 15: drill-down rows stay inside the scope and add up to the totals; export columns follow the view
 	def test_detail_rows_and_report_output_match_the_scope(self):
 		entries = [entry(FOODS, ["BU A"]), entry(HEALTH, ["Health Production"])]

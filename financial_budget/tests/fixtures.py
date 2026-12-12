@@ -247,3 +247,13 @@ class BudgetTestCase:
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="fb_test")
+
+
+def assert_tree(test, rows):
+	"""Frappe's tree view folds the rows after a row that have a greater indent under it: a total
+	sums the lines above it and must never fold the rows below; account rows sit under their line."""
+	for row, following in zip(rows, [*rows[1:], None], strict=True):
+		test.assertEqual(row.indent, 1 if row.row_kind in ("detail", "disclosure") else 0, row.line)
+		if row.row_kind == "total" and following:
+			test.assertEqual(following.indent, 0, f"{row.line} would fold {following.line}")
+	test.assertTrue(any(r.row_kind == "detail" for r in rows), "no account rows to check")

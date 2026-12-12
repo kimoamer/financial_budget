@@ -517,7 +517,7 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 			line=_(label_text),
 			line_code=code,
 			row_kind=kind,
-			indent=0 if kind == "total" else 1,
+			indent=0,  # a total sums the lines above it: same level, never a parent of what follows
 			bold=1 if kind == "total" else 0,
 			plan_status=line.get("plan_status") if has_plan else None,
 			status=_("Not verified: unclassified amounts")
@@ -541,7 +541,7 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 				line=_("of which Unallocated Plan (parent cost center budget)"),
 				line_code=code,
 				row_kind="disclosure",
-				indent=2,
+				indent=1,
 				plan=display * flt(line.unallocated_plan),
 				status=_("Included above"),
 			)
@@ -557,7 +557,7 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 					line=d.account + (f" / {d.cost_center}" if d.cost_center else ""),
 					line_code=code,
 					row_kind="detail",
-					indent=2,
+					indent=1,
 					account=d.account,
 					cost_center=d.cost_center,
 					company=d.company,

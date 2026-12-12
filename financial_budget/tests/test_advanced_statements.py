@@ -412,6 +412,9 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 			lines["BS_CASH"].actual + lines["BS_FIXED"].actual, lines["BS_TOTAL_ASSETS"].actual
 		)
 		self.assertEqual(summary.plan_coverage, "No Plan")  # no Budgeted Balance Sheet: never interpolated
+		fx.assert_tree(
+			self, balance_sheet.build(dict(company=fx.COMPANY, date="2027-06-30", show_detail=1))[0]
+		)
 		from financial_budget.financial_budget.report.advanced_balance_sheet import advanced_balance_sheet
 
 		cols = {c["fieldname"] for c in advanced_balance_sheet.get_columns({})}
