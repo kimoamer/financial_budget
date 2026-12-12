@@ -1,3 +1,6 @@
+from copy import deepcopy
+from unittest.mock import patch
+
 import frappe
 from erpnext.accounts.report.cash_flow import cash_flow as cf
 from frappe.tests.utils import FrappeTestCase
@@ -76,6 +79,49 @@ class TestCashFlowBudget(fx.BudgetTestCase, FrappeTestCase):
 		self.assertAlmostEqual(closing, s[frappe._("Planned Cash per Balance Sheet Plan")]["fb_budget_" + KEY])
 		self.assertAlmostEqual(closing, 1000 + 9100)
 		self.assertEqual(s[frappe._("Unreconciled Difference")]["fb_status"], "Reconciled")
+
+	def test_native_other_balance_sheet_line_keeps_existing_adjustments(self):
+		"""Exercise the newer ERPNext row even on benches running an older ERPNext."""
+		from financial_budget.financial_budget import cash_flow as fb_cf
+		from financial_budget.financial_budget import report_integration as ri
+
+		adjustment(4000, account=acc("FB Loan")).submit()
+		filters = fx.filters(periodicity="Yearly")
+		_enhanced, original = fx.run(cf, filters)
+		new_sections = deepcopy(cf.get_cash_flow_accounts())
+		label = frappe._("Net Change in Other Balance Sheet Accounts")
+		operations = next(s for s in new_sections if s["section_name"] == "Operations")
+		if not any(line["account_type"] == "Other Balance Sheet Accounts" for line in operations["account_types"]):
+			operations["account_types"].append(
+				{"account_type": "Other Balance Sheet Accounts", "label": label}
+			)
+		if label not in sections(original):
+			# Model the new native row and its effect on native totals. Neither
+			# the native row nor the native totals may be rewritten by our layer.
+			rows = original[1]
+			footer = q(operations["section_footer"])
+			idx = next(i for i, row in enumerate(rows) if row.get("section") == footer)
+			rows.insert(idx, {
+				"section": label, "section_name": label,
+				"parent_section": operations["section_header"],
+				"indent": 1, "currency": rows[idx].get("currency"),
+				KEY: 4000, "total": 4000,
+			})
+			for row in rows:
+				if row.get("section") in (footer, q(frappe._("Net Change in Cash"))):
+					row[KEY] = row.get(KEY, 0) + 4000
+					row["total"] = row.get("total", 0) + 4000
+
+		with patch.object(cf, "get_cash_flow_accounts", return_value=new_sections):
+			result = fb_cf.build(filters, deepcopy(original), cf.execute.__wrapped__, ri.options("Cash Flow", filters))
+		fx.assert_actuals_unchanged(self, result, original)
+		s = sections(result)
+		self.assertIsNone(s[label]["fb_budget_" + KEY])
+		self.assertIn("Planning Adjustments", s[label]["fb_status"])
+		self.assertAlmostEqual(s[q(frappe._("Net Cash from Financing"))]["fb_budget_" + KEY], 4000)
+		self.assertAlmostEqual(s[q(frappe._("Net Change in Cash"))]["fb_budget_" + KEY], 9100)
+		self.assertEqual(s[frappe._("Unreconciled Difference")]["fb_status"], "Reconciled")
+
 
 	def test_adjustment_cannot_double_count(self):
 		self.assertRaises(frappe.ValidationError, adjustment(100, account=acc("FB Debtors")).insert)
