@@ -128,4 +128,5 @@ Reviewed over the whole diff of both branches. Each area was read in the code an
 | Acceptance | Status | Reason |
 |---|---|---|
 | **Code acceptance** | **GO** | Every gate above passed on ERPNext 15.121.6 and 15.124.1; no open defect; known gaps are recorded (§4, REQUIREMENTS_TRACEABILITY §9) |
+| **PR review round** | **Findings closed** | The PR #1 review findings (permissions, empty scope, plan coverage per cost center, report options, Show Variance) and the Cash Budget permission are fixed with regression tests: MERGE_READINESS.md |
 | **Production acceptance** | **NO-GO (pending)** | Needs the data gates of §3 on an authorised, sanitised production copy and the accountant's review; nothing was merged, pushed or deployed |

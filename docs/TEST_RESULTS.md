@@ -586,3 +586,15 @@ CM commit `e4d0966` (separate commit) changes only `_invoice` in `test_bank_stat
 | After | "CM E2E Item Group", untaxed and checked | **127 OK, 0 failures** |
 
 The group is created inside the test transaction and rolled back; it is not left on the site.
+
+## 11. PR review round (2026-12-12)
+
+The PR #1 review findings and the Cash Budget point were reproduced and fixed. Each has a regression test that fails on the previous code (FB `42db4af`, CM `ca8aad0`). The findings, fixes and verdict are in MERGE_READINESS.md.
+
+| Suite | Result |
+|---|---|
+| FB, full app | 87/87 on afs-test.local and on afs-fbonly.local (80 before, plus 7 new tests) |
+| CM, full app | 1046 tests, 0 failures, 91 skipped (1045 before, plus 1 new test) |
+| CM Financial view | 17/17 (1 new test) |
+| UAT, UAT permissions, group | 138/138, 30/30, 30/30 |
+| Excel over HTTP | 16/16 |
