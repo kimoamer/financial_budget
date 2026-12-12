@@ -104,7 +104,7 @@ class BudgetedBalanceSheet(Document):
 			)
 
 
-def planned_profit_from_budget(company, fy, dates):
+def planned_profit_from_budget(company, fy, dates, sign_mode=None):
 	"""Year-to-date budgeted profit (income - expense) at each date from submitted Cost Center budgets."""
 	from financial_budget.financial_budget.budget_reader import get_budget_segments
 
@@ -115,7 +115,9 @@ def planned_profit_from_budget(company, fy, dates):
 				company, fy.name
 			)
 		)
-	from financial_budget.financial_budget.profit_and_loss import is_contra
+	from financial_budget.financial_budget.advanced_statements.sign_policy import Resolver
+
+	resolver = Resolver(company, mode=sign_mode)
 
 	accounts = {
 		a.name: a
@@ -138,7 +140,7 @@ def planned_profit_from_budget(company, fy, dates):
 	for name, acc in accounts.items():
 		natural = 1 if acc.root_type == "Income" else -1  # income adds to profit, expense reduces it
 		actual = -natural * flt(debit_less_credit.get(name))  # report terms: income credit-positive, expense debit-positive
-		sign[name] = -natural if is_contra(acc, actual) else natural
+		sign[name] = -natural if resolver.contra(acc, actual) else natural
 	return {
 		d: sum(sign.get(a, 0) * allocate(s, fy.year_start_date, d) for a, s in segments.items())
 		for d in dates

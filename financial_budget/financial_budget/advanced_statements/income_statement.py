@@ -1,0 +1,633 @@
+"""Advanced P&L: template lines from detailed actual (account + cost center), plan and last year.
+
+Every amount is a profit contribution until display: actual = credit - debit, plan = signed budget.
+The same current mapping is applied to Actual, Plan and Last Year.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import add_years, flt, getdate
+
+from financial_budget.financial_budget.advanced_statements import readers, scope, templates
+from financial_budget.financial_budget.advanced_statements.mapping import (
+	CONFLICT,
+	MAPPED,
+	Mapping,
+	get_mapping_doc,
+)
+from financial_budget.financial_budget.advanced_statements.sign_policy import Resolver, signed_plan
+from financial_budget.financial_budget.budget_periods import allocate, fiscal_year_months
+from financial_budget.financial_budget.budget_reader import COVERED_BY_PARENT, get_budget_rows
+
+TOLERANCE = 0.005
+PLANNED, PARTIAL, NO_PLAN = "Planned", "Partial Plan", "No Plan"
+
+
+def period_range(fiscal_year, month_index, view):
+	"""(from, to, months) of fiscal month `month_index` (1-based): that month, or YTD to it."""
+	fy = frappe.get_cached_doc("Fiscal Year", fiscal_year)
+	months = fiscal_year_months(fy.year_start_date, fy.year_end_date)
+	if not 1 <= month_index <= len(months):
+		frappe.throw(_("Fiscal year {0} has {1} months").format(fiscal_year, len(months)))
+	start = months[0][0] if view == "YTD" else months[month_index - 1][0]
+	return start, months[month_index - 1][1], months
+
+
+DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", "Period")
+PERIODICITY = {"Monthly": 1, "Quarterly": 3, "Yearly": 12}
+
+
+def build(filters):
+	"""(rows, summary, notes, ctx, groups). groups: [(key, label)] of the column breakdown, [] = Combined."""
+	f = frappe._dict(filters)
+	limited = readers.restricted_scope(allowed=("Company", "Cost Center"))
+	if limited:
+		frappe.throw(
+			_(
+				"The Advanced P&L can only be limited by Company and Cost Center; your access is also limited by {0}."
+			).format(", ".join(_(d) for d in limited)),
+			frappe.PermissionError,
+		)
+	slices = scope.resolve(f)
+	for s in slices:  # GL is read directly (and by ERPNext's P&L for the check): company-level access
+		reason = readers.source_restriction("GL Entry", s.company, handled=("Cost Center",))
+		if reason:
+			frappe.throw(_("{0}: {1}.").format(s.company, reason), frappe.PermissionError)
+	currency = slices[0].currency
+	if f.get("presentation_currency") and f.presentation_currency != currency:
+		frappe.throw(_("Advanced P&L is in company currency only (v1)."))
+	dimension = f.get("group_by") or "Combined"
+	if dimension not in DIMENSIONS:
+		frappe.throw(_("Unknown view {0}").format(dimension))
+	month_index = int(f.get("month") or 1)
+	view = f.get("view") or "YTD"
+	from_date, to_date, months = period_range(f.fiscal_year, month_index, view)
+	notes = [n for s in slices for n in s.notes]
+	fy_differs = len(slices) > 1 and scope.check_fiscal_years(slices, f.fiscal_year, view, from_date, notes)
+	src_filters = frappe._dict(
+		finance_book=f.get("finance_book"),
+		include_default_book_entries=f.get("include_default_book_entries"),
+	)
+	buckets = _buckets(months, month_index, view, f.get("periodicity") or "Monthly")
+	periodic = dimension == "Period"
+	ly_range, ly_months = _ly_range(
+		slices[0].company, f.fiscal_year, months, month_index, view, fy_differs, notes
+	)
+	_check_templates(slices)
+
+	books = {}  # group key -> Book; None = the combined total
+	labels = {}
+	ctx_mapping, ctx_sign, checks = [], [], []
+	review_accounts, plan_flags = set(), {}
+	show_plan = f.get("show_plan")
+	if show_plan:  # Budget is read directly: every company of the scope must be fully readable
+		reasons = [
+			r for s in slices if (r := readers.source_restriction("Budget", s.company, ("Cost Center",)))
+		]
+		if reasons:
+			show_plan = None
+			notes.append(_("Plan is hidden: {0}.").format("; ".join(sorted(set(reasons)))))
+	for order, s in enumerate(slices):
+		mapping = Mapping(s.company)
+		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
+		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
+		ctx_sign.append((s.company, resolver.mode))
+		group = _grouper(dimension, s, order, len(slices) > 1, int(f.get("cc_level") or 0), labels, buckets)
+
+		actual = _in_scope(
+			readers.pl_actuals(s.company, from_date, to_date, src_filters, by_date=periodic), s
+		)
+		ly = None
+		if ly_range:
+			ly = _in_scope(readers.pl_actuals(s.company, *ly_range, src_filters, by_date=periodic), s)
+
+		def bucket_of(key, month_starts):
+			return _bucket(key[2], month_starts, buckets) if periodic else 0
+
+		by_account = {}
+		for key, amount in actual.items():
+			by_account[key[0]] = by_account.get(key[0], 0.0) + amount
+			_put(books, group(key[1], bucket_of(key, months)), mapping, key[0], key[1], "actual", amount, s)
+		for key, amount in (ly or {}).items():
+			_put(books, group(key[1], bucket_of(key, ly_months)), mapping, key[0], key[1], "ly", amount, s)
+		if show_plan:
+			ranges = [(b.from_date, b.to_date) for b in buckets] if periodic else [(from_date, to_date)]
+			plan, flags = _plan(s, ranges, mapping, resolver, notes, by_account)
+			for (account, cc, code, unallocated, bucket), amount in plan.items():
+				res = mapping.resolve(account, cc)
+				if code != res.code:
+					res = frappe._dict(res, code=code, status="Unallocated Plan")
+				_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated)
+			plan_flags.update(flags)
+			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
+		if f.get("check_native"):
+			checks.append(_native_check(s, from_date, to_date, src_filters, actual))
+
+	books.setdefault(None, Book())
+	trees = {s.company: s.tree for s in slices}
+
+	def plan_flag(d):
+		"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
+		the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
+		cc, nodes = d.cost_center, trees[d.company].nodes
+		while cc:
+			if (d.account, cc) in plan_flags:
+				return plan_flags[(d.account, cc)]
+			cc = nodes[cc].parent_cost_center if cc in nodes else None
+		return plan_flags.get((d.account, OUTSIDE))
+
+	for book in books.values():
+		_line_plan_status(book.lines, book.details, plan_flag if show_plan else None)
+		_totals(book.lines)
+	total = books[None]
+	margins_open = total.unclassified["actual"] > TOLERANCE or total.unclassified["plan"] > TOLERANCE
+	groups = (
+		[]
+		if dimension == "Combined"
+		else sorted((k for k in books if k is not None), key=lambda k: labels[k][0])
+	)
+	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None)
+	for r in rows:
+		if r.row_kind == "detail":
+			r.from_date, r.to_date = str(from_date), str(to_date)
+	ctx = frappe._dict(
+		company=slices[0].company if len(slices) == 1 else ", ".join(s.company for s in slices),
+		companies=[s.company for s in slices],
+		currency=currency,
+		scope=scope.summary(slices),
+		combined=len(slices) > 1,
+		from_date=from_date,
+		to_date=to_date,
+		view=view,
+		group_by=dimension,
+		fiscal_year=f.fiscal_year,
+		mapping_hash=_per_company(ctx_mapping),
+		sign_mode=_per_company(ctx_sign),
+	)
+	check = _merge_checks(checks)
+	coverage = set(plan_flags.values()) | {d.plan_status for d in total.details.values() if d.plan_status}
+	if show_plan:
+		planned = {d.company for d in total.details.values() if d.plan is not None}
+		for s in slices:
+			if s.company not in planned:
+				notes.append(
+					_("Plan: no budget for {0} in this scope; the plan total is incomplete.").format(
+						s.company
+					)
+				)
+	summary = _summary(
+		ctx, check, total.unclassified, review_accounts, show_plan, coverage, margins_open, ly_range
+	)
+	return rows, summary, notes, ctx, [(g, labels[g][1]) for g in groups]
+
+
+class Book:
+	"""Template lines and account/cost center details of one column group."""
+
+	def __init__(self):
+		self.lines = {code: _blank() for code, *_r in templates.PL_ROWS}
+		self.details = {}
+		self.unclassified = {"actual": 0.0, "plan": 0.0, "ly": 0.0, "conflict": 0.0}
+
+
+def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, unallocated=False):
+	"""Add one amount to its group and to the combined total: every amount is counted once in each."""
+	res = res or mapping.resolve(account, cc)
+	for key in {None, group_key}:
+		book = books.setdefault(key, Book())
+		line = book.lines[res.code]
+		line[field] = flt(line[field]) + amount
+		d = book.details.setdefault(
+			(res.code, account, cc),
+			_blank(
+				account=account, cost_center=cc, company=s.company, status=res.status, **mapping.describe(res)
+			),
+		)
+		d[field] = flt(d[field]) + amount
+		if unallocated:
+			line["unallocated_plan"] = flt(line.get("unallocated_plan")) + amount
+		if res.status != MAPPED and abs(amount) > TOLERANCE:
+			book.unclassified[field] += abs(amount)
+			if res.status == CONFLICT:
+				book.unclassified["conflict"] += abs(amount)
+
+
+def _in_scope(actual, s):
+	return {k: v for k, v in actual.items() if s.includes(k[1])}
+
+
+def _grouper(dimension, s, order, multi, level, labels, buckets):
+	"""group(cost_center, bucket) -> column key; labels[key] = (sort key, text)."""
+	tree = s.tree
+
+	def group(cc, bucket):
+		if dimension == "Combined":
+			return None
+		if dimension == "Period":
+			key = ("period", bucket)
+			labels.setdefault(key, ((bucket,), buckets[bucket].label))
+			return key
+		if dimension == "Company":
+			key = (s.company,)
+			labels.setdefault(key, ((order,), s.company))
+			return key
+		if not cc:
+			key = (s.company, scope.UNASSIGNED)
+			text = _("Unassigned Cost Center") + (f" ({s.company})" if multi else "")
+			labels.setdefault(key, ((order, 1, 10**12), text))
+			return key
+		depth = 1 if dimension == "Business Unit" else level
+		node = tree.at_level(cc, depth) if depth else cc
+		if node is None or (node == cc and tree.nodes[cc].is_group and not depth):
+			# posted on a parent above the selected level: shown on its own, never spread to children
+			key = (s.company, cc, "direct")
+			labels.setdefault(key, ((order, 0, tree.nodes[cc].lft), _("{0} (direct)").format(cc)))
+			return key
+		key = (s.company, node)
+		labels.setdefault(key, ((order, 0, tree.nodes[node].lft), node))
+		return key
+
+	return group
+
+
+def _buckets(months, month_index, view, periodicity):
+	"""Columns of the Period view: fiscal months grouped by `periodicity`, within the report range."""
+	first = 0 if view == "YTD" else month_index - 1
+	size = PERIODICITY.get(periodicity)
+	if not size:
+		frappe.throw(_("Unknown periodicity {0}").format(periodicity))
+	out = []
+	for i in range(first, month_index):
+		n = i // size if view == "YTD" else 0
+		if out and out[-1].n == n:
+			out[-1].to_date = months[i][1]
+			out[-1].months.append(i)
+		else:
+			out.append(frappe._dict(n=n, from_date=months[i][0], to_date=months[i][1], months=[i]))
+	for b in out:
+		b.label = f"{getdate(b.from_date).strftime('%b %Y')}" + (
+			f" - {getdate(b.to_date).strftime('%b %Y')}" if len(b.months) > 1 else ""
+		)
+	return out
+
+
+def _bucket(posting_date, months, buckets):
+	"""Index of the bucket holding `posting_date`, by fiscal month position (current or last year)."""
+	day = getdate(posting_date)
+	for i, (start, end) in enumerate(months):
+		if getdate(start) <= day <= getdate(end):
+			return next(n for n, b in enumerate(buckets) if i in b.months)
+	return 0
+
+
+def _ly_range(company, fiscal_year, months, month_index, view, fy_differs, notes):
+	if fy_differs:  # Month view only (YTD is refused): the same calendar month one year earlier
+		start, end = months[month_index - 1]
+		return (add_years(start, -1), add_years(end, -1)), [
+			(add_years(a, -1), add_years(b, -1)) for a, b in months
+		]
+	prev = readers.previous_fiscal_year(company, fiscal_year)
+	if not prev:
+		notes.append(_("Last Year: no previous fiscal year for {0}.").format(company))
+		return None, None
+	prev_months = fiscal_year_months(prev.year_start_date, prev.year_end_date)
+	if month_index > len(prev_months):
+		notes.append(
+			_("Last Year: the previous fiscal year has only {0} months; not comparable.").format(
+				len(prev_months)
+			)
+		)
+		return None, None
+	if len(prev_months) != len(months):
+		notes.append(
+			_(
+				"Last Year: fiscal years have different lengths ({0} vs {1} months); compared by fiscal month."
+			).format(len(prev_months), len(months))
+		)
+	start = prev_months[0][0] if view == "YTD" else prev_months[month_index - 1][0]
+	return (start, prev_months[month_index - 1][1]), prev_months
+
+
+def _check_templates(slices):
+	"""Rows are joined by template line code: every company must report on the same template."""
+	used = {}
+	for s in slices:
+		doc = get_mapping_doc(s.company)
+		used.setdefault(doc.template if doc else None, []).append(s.company)
+	named = {t: c for t, c in used.items() if t}
+	if len(named) > 1:
+		frappe.throw(
+			_("Companies use different statement templates and cannot be combined: {0}").format(
+				"; ".join(f"{t}: {', '.join(c)}" for t, c in named.items())
+			),
+			title=_("Incompatible templates"),
+		)
+
+
+def _per_company(pairs):
+	values = {v for _c, v in pairs}
+	return pairs[0][1] if len(values) == 1 else ", ".join(f"{c}: {v}" for c, v in pairs)
+
+
+def _merge_checks(checks):
+	if not checks or any(c is None for c in checks):  # one company not comparable: no verdict
+		return None
+	nets = [c.native_net for c in checks]
+	return frappe._dict(
+		ok=all(c.ok for c in checks),
+		mismatches=sorted(m for c in checks for m in c.mismatches),
+		native_net=None if any(n is None for n in nets) else sum(nets),
+		detail_net=sum(c.detail_net for c in checks),
+	)
+
+
+def _blank(**kw):
+	return frappe._dict(actual=0.0, plan=None, ly=0.0, **kw)
+
+
+SEVERITY = ("Needs Sign Review", COVERED_BY_PARENT, "Unallocated Plan (no unique line)", PLANNED)
+
+
+OUTSIDE = "__outside_scope__"  # key of a budget held on an ancestor outside the scope
+
+
+def _flag(flags, key, value):
+	current = flags.get(key)
+	if current is None or SEVERITY.index(value) < SEVERITY.index(current):
+		flags[key] = value
+
+
+def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
+	"""{(account, budget cc, line code, is_unallocated, range index): signed plan} and flags per
+	(account, budget cc): plan coverage is decided per cost center, never per account.
+
+	Budgets are read for the slice's cost centers only (and the user's permitted ones): a budget on a
+	parent outside the selection is reported as covered by the parent, never spread to the children."""
+	company = s.company
+	members = s.cost_centers
+	allowed = readers.restricted_cost_centers(company)
+	if allowed is not None:
+		members = allowed if members is None else members & allowed
+	rows, reader_notes = get_budget_rows(
+		company,
+		"Cost Center",
+		ranges[0][0],
+		ranges[-1][1],
+		scope=sorted(members) if members is not None else None,
+		overlap="Normalized",
+	)
+	notes.extend(reader_notes)
+	out, flags = {}, {}
+	cc_groups = {n for n, r in s.tree.nodes.items() if r.is_group}
+	for r in rows:
+		acc = mapping.accounts.get(r.account)
+		if not acc or acc.root_type not in ("Income", "Expense"):
+			continue
+		at = (r.account, r.dimension or OUTSIDE)
+		if r.status == COVERED_BY_PARENT:
+			_flag(flags, at, COVERED_BY_PARENT)
+			continue
+		_explicit, conflict = mapping.explicit_sign(r.account)
+		info = resolver.describe(acc)
+		contra = info["deterministic"]
+		negative_actual = (
+			info["source"] == "Root Type"
+			and flt(actual_by_account.get(r.account)) * (1 if acc.root_type == "Income" else -1) < -TOLERANCE
+		)
+		if conflict or flt(r.budget_amount) < 0 or negative_actual:
+			# unresolved candidate: the accountant sets an explicit Plan Sign Policy; never inferred
+			_flag(flags, at, "Needs Sign Review")
+		code = mapping.resolve(r.account, r.dimension).code
+		unallocated = False
+		if r.dimension in cc_groups:
+			if mapping.has_split_below(r.account, r.dimension):
+				code = templates.UNCLASSIFIED[acc.root_type]
+				_flag(flags, at, "Unallocated Plan (no unique line)")
+			unallocated = True
+		for i, (start, end) in enumerate(ranges):
+			key = (r.account, r.dimension, code, unallocated, i)
+			out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
+		_flag(flags, at, PLANNED)
+	return out, flags
+
+
+def _line_plan_status(lines, details, plan_flag):
+	if plan_flag is None:
+		for line in lines.values():
+			line.plan_status = None
+		return
+	for (code, _account, _cc), d in details.items():
+		line = lines[code]
+		flag = plan_flag(d)
+		if flag is None and (abs(flt(d.actual)) > TOLERANCE or abs(flt(d.ly)) > TOLERANCE):
+			flag = NO_PLAN
+		d.plan_status = flag
+		if flag:
+			line.setdefault("flags", set()).add(flag)
+	for line in lines.values():
+		got = line.get("flags") or set()
+		if line.plan is None:
+			line.plan_status = (COVERED_BY_PARENT if COVERED_BY_PARENT in got else NO_PLAN) if got else None
+		elif got - {PLANNED}:
+			other = got - {PLANNED}
+			# a plan for some cost centers and none for others is a partial plan, not "No Plan"
+			line.plan_status = PARTIAL if len(other) > 1 or other == {NO_PLAN} else next(iter(other))
+		else:
+			line.plan_status = PLANNED
+
+
+def _totals(lines):
+	for code, parts in templates.PL_TOTALS.items():
+		t = lines[code]
+		for field in ("actual", "ly", "plan"):
+			values = [lines[p][field] for p in parts]
+			if field == "plan":
+				known = [v for v in values if v is not None]
+				t[field] = sum(known) if known else None
+				t.plan_status = (
+					PLANNED
+					if known and all(lines[p].get("plan_status") in (PLANNED, None) for p in parts)
+					else (PARTIAL if known else NO_PLAN)
+				)
+				for p in parts:
+					lines[p].setdefault("plan_status", None)
+			else:
+				t[field] = sum(flt(v) for v in values)
+
+
+def _variance(actual, plan, display):
+	if plan is None:
+		return None, None, None
+	diff = flt(actual) - flt(plan)
+	pct = diff / abs(flt(plan)) * 100 if abs(flt(plan)) > TOLERANCE else None
+	favourable = None
+	if abs(diff) > TOLERANCE:
+		# shown values: for a cost line (display -1) a larger shown actual is unfavourable
+		favourable = (diff > 0) if display > 0 else (diff < 0)
+	return diff, pct, favourable
+
+
+GROUP_MEASURES = ("actual", "plan", "variance", "variance_pct", "last_year", "growth_pct", "actual_pct")
+
+
+def _measures(item, display, has_plan, has_ly, base=None):
+	"""Shown values of one line or detail: plan, actual, variance, growth and, with `base`, its ratio."""
+	actual = display * flt(item.actual)
+	ly = display * flt(item.ly) if has_ly else None
+	plan = None if item.plan is None or not has_plan else display * flt(item.plan)
+	diff, pct, fav = _variance(actual, plan, display)
+	out = frappe._dict(
+		plan=plan,
+		actual=actual,
+		variance=diff if has_plan else None,
+		variance_pct=pct if has_plan else None,
+		favourable=(_("Favourable") if fav else _("Unfavourable")) if fav is not None and has_plan else None,
+		last_year=ly,
+		growth_pct=(actual - ly) / abs(ly) * 100 if has_ly and abs(flt(ly)) > TOLERANCE else None,
+	)
+	if base is not None:  # ratios from this group's own totals, never an average of percentages
+		out.actual_pct = _pct(actual, flt(base.actual))
+		out.plan_pct = _pct(plan, flt(base.plan)) if plan is not None and base.plan is not None else None
+		out.ly_pct = _pct(ly, flt(base.ly)) if has_ly else None
+	return out
+
+
+def _with_groups(row, books, groups, pick, display, has_plan, has_ly, base_code=None):
+	for i, g in enumerate(groups):
+		item = pick(books[g])
+		if item is None:
+			continue
+		base = books[g].lines[base_code] if base_code else None
+		m = _measures(item, display, has_plan, has_ly, base)
+		for k in GROUP_MEASURES:
+			if m.get(k) is not None:
+				row[f"g{i}_{k}"] = m[k]
+	return row
+
+
+def _rows(books, groups, f, margins_open, has_plan, has_ly):
+	ratio = {num: (text, den) for text, num, den in templates.PL_RATIOS}
+	total = books[None]
+	out = []
+	for code, label_text, kind, display, _roots in templates.PL_ROWS:
+		line = total.lines[code]
+		text, den = ratio.get(code, (None, None))
+		m = _measures(line, display, has_plan, has_ly, total.lines[den] if den else None)
+		row = frappe._dict(
+			line=_(label_text),
+			line_code=code,
+			row_kind=kind,
+			indent=0 if kind == "total" else 1,
+			bold=1 if kind == "total" else 0,
+			plan_status=line.get("plan_status") if has_plan else None,
+			status=_("Not verified: unclassified amounts")
+			if code in templates.PL_MARGINS and margins_open
+			else None,
+			**m,
+		)
+		if den:
+			row.ratio_base = _(text)
+		if kind == "unclassified" and not any(
+			abs(flt(b.lines[code].get(k) or 0)) > TOLERANCE
+			for b in books.values()
+			for k in ("actual", "plan", "ly")
+		):
+			continue
+		out.append(
+			_with_groups(row, books, groups, lambda b, c=code: b.lines[c], display, has_plan, has_ly, den)
+		)
+		if line.get("unallocated_plan"):
+			disclosure = frappe._dict(
+				line=_("of which Unallocated Plan (parent cost center budget)"),
+				line_code=code,
+				row_kind="disclosure",
+				indent=2,
+				plan=display * flt(line.unallocated_plan),
+				status=_("Included above"),
+			)
+			for i, g in enumerate(groups):
+				if books[g].lines[code].get("unallocated_plan"):
+					disclosure[f"g{i}_plan"] = display * flt(books[g].lines[code].unallocated_plan)
+			out.append(disclosure)
+		if f.get("show_detail") and kind != "total":
+			for key, d in sorted(total.details.items(), key=lambda x: (x[0][1], x[0][2] or "")):
+				if key[0] != code:
+					continue
+				detail = frappe._dict(
+					line=d.account + (f" / {d.cost_center}" if d.cost_center else ""),
+					line_code=code,
+					row_kind="detail",
+					indent=2,
+					account=d.account,
+					cost_center=d.cost_center,
+					company=d.company,
+					plan_status=d.get("plan_status"),
+					status=d.status if d.status != MAPPED else None,
+					mapping_rule=d.mapping_rule,
+					shadowed_rules=d.shadowed_rules,
+					**_measures(d, display, has_plan, has_ly),
+				)
+				out.append(
+					_with_groups(
+						detail, books, groups, lambda b, k=key: b.details.get(k), display, has_plan, has_ly
+					)
+				)
+	return out
+
+
+def _pct(num, den):
+	return flt(num) / den * 100 if abs(flt(den)) > TOLERANCE else None
+
+
+def _native_check(s, from_date, to_date, src_filters, actual):
+	"""Compare with ERPNext's P&L for the same company and cost centers. ERPNext cannot select
+	entries without a cost center together with some cost centers: those are left out of both sides."""
+	src = frappe._dict(src_filters)
+	if s.cost_centers is not None:
+		# ERPNext adds every child of a listed cost center, and reads an empty list as no filter:
+		# compare only when the scope is exactly a set of whole subtrees, else do not run it at all
+		src.cost_center = s.tree.native_nodes(s.cost_centers)
+		covered = set().union(*(s.tree.subtree(n) for n in src.cost_center)) if src.cost_center else set()
+		if not src.cost_center or covered != s.cost_centers:
+			return None
+	native = readers.native_pl(s.company, from_date, to_date, src)
+	mine = {}
+	for (account, cc, *_d), amount in actual.items():
+		if s.cost_centers is not None and not cc:
+			continue
+		mine[account] = mine.get(account, 0.0) + amount
+	if native is None:
+		ok = all(abs(v) <= TOLERANCE for v in mine.values())
+		return frappe._dict(
+			ok=ok, mismatches=[] if ok else list(mine), native_net=0.0, detail_net=sum(mine.values())
+		)
+	mismatches = [
+		a
+		for a in set(native.leaves) | set(mine)
+		if abs(flt(native.leaves.get(a)) - flt(mine.get(a))) > TOLERANCE
+	]
+	detail_net = sum(mine.values())
+	ok = not mismatches and (native.net is None or abs(flt(native.net) - detail_net) <= TOLERANCE)
+	return frappe._dict(ok=ok, mismatches=sorted(mismatches), native_net=native.net, detail_net=detail_net)
+
+
+def _summary(ctx, check, unclassified, review_accounts, show_plan, plan_flags, margins_open, ly_range):
+	out = frappe._dict(ctx)
+	if check:
+		out.actual_match = "Matched" if check.ok else "Mismatch"
+		out.native_net = check.native_net
+		out.detail_net = check.detail_net
+		out.mismatched_accounts = check.mismatches[:20]
+	out.classification = "Complete" if not margins_open else "Incomplete"
+	out.unclassified_actual = unclassified["actual"]
+	out.unclassified_plan = unclassified["plan"]
+	out.conflict_amount = unclassified["conflict"]
+	if not show_plan:
+		out.plan_coverage = "Not requested"
+	else:
+		flags = set(plan_flags)
+		out.plan_coverage = "Complete" if flags <= {PLANNED} else "Incomplete"
+		out.plan_flags = sorted(flags - {PLANNED})
+		out.sign_review_accounts = sorted(review_accounts)
+	out.last_year_range = [str(d) for d in ly_range] if ly_range else None
+	return out

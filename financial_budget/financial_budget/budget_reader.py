@@ -50,7 +50,7 @@ def get_account_tree(company, root_types):
 	}
 
 
-def get_budget_segments(company, budget_against, from_date, to_date, scope=None, account_types=None):
+def get_budget_segments(company, budget_against, from_date, to_date, scope=None, account_types=None, overlap=None):
 	"""Dated budget segments per leaf account from submitted ERPNext Budgets.
 
 	budget_against: "Cost Center" / "Project" (Budget.budget_against).
@@ -59,12 +59,42 @@ def get_budget_segments(company, budget_against, from_date, to_date, scope=None,
 	of its ancestors for the same account and fiscal year, only the ancestor budget is used.
 	ERPNext treats a parent budget as the limit for its whole subtree, so adding the child
 	would double count.
+	overlap: "Legacy" (scope first, then overlaps) or "Normalized" (overlaps on the whole company
+	first, then scope); None = the company's activated policy.
 
 	Returns (segments: {account: [(from, to, amount)]}, notes: [str]).
 	"""
+	rows, notes = get_budget_rows(company, budget_against, from_date, to_date, scope, account_types, overlap)
+	segments = {}
+	for r in rows:
+		if r.status == COUNTED:
+			segments.setdefault(r.account, []).extend(r.segments)
+	return segments, notes
+
+
+COUNTED = "Counted"
+COVERED_BY_PARENT = "Parent Budget / Allocation Not Confirmed"
+
+
+def get_budget_rows(company, budget_against, from_date, to_date, scope=None, account_types=None, overlap=None):
+	"""Detailed budget rows: account, dimension (cost center/project), fiscal year, Budget and
+	Budget Account reference, dated segments and status.
+
+	status Counted: part of the plan. COVERED_BY_PARENT (normalized policy only): a row inside the
+	scope whose account/year is already budgeted on an ancestor; never added, kept for review.
+	Normalized also returns, for accounts whose only budget is on an ancestor outside the scope,
+	a row with dimension None, no segments and status COVERED_BY_PARENT (no amount, no reference:
+	the user may not be allowed to see the parent).
+	"""
+	if overlap is None:
+		from financial_budget.financial_budget.advanced_statements.sign_policy import company_modes
+
+		overlap = company_modes(company).overlap
 	fiscal_years = {fy.name: fy for fy in get_fiscal_years(company, from_date, to_date)}
 	if not fiscal_years:
-		return {}, []
+		return [], []
+	normalized = overlap == "Normalized" and frappe.get_meta(budget_against).is_tree and scope is not None
+	query_scope = None if normalized else scope
 
 	field = frappe.scrub(budget_against)
 	b = frappe.qb.DocType("Budget")
@@ -78,6 +108,7 @@ def get_budget_segments(company, budget_against, from_date, to_date, scope=None,
 			getattr(b, field).as_("dimension"),
 			b.fiscal_year,
 			b.monthly_distribution,
+			ba.name.as_("budget_account"),
 			ba.account,
 			ba.budget_amount,
 		)
@@ -91,10 +122,10 @@ def get_budget_segments(company, budget_against, from_date, to_date, scope=None,
 		.orderby(b.name)
 		.orderby(ba.idx)
 	)
-	if scope is not None:
-		if not scope:
-			return {}, []
-		query = query.where(getattr(b, field).isin(list(scope)))
+	if query_scope is not None:
+		if not query_scope:
+			return [], []
+		query = query.where(getattr(b, field).isin(list(query_scope)))
 	rows = query.run(as_dict=True)
 
 	if account_types:
@@ -124,9 +155,10 @@ def get_budget_segments(company, budget_against, from_date, to_date, scope=None,
 		)
 	rows = list(unique.values())
 
+	covered = []
 	if frappe.get_meta(budget_against).is_tree and rows:
-		rows, skipped = _drop_overlapping_descendants(budget_against, rows)
-		if skipped:
+		rows, covered, skipped = _drop_overlapping_descendants(budget_against, rows)
+		if skipped and not normalized:
 			notes.append(
 				_(
 					"{0} budget line(s) on child {1}s were not added because a parent {1} has a budget for the same account (no double counting)."
@@ -134,18 +166,45 @@ def get_budget_segments(company, budget_against, from_date, to_date, scope=None,
 			)
 
 	distributions = _get_distributions({r.monthly_distribution for r in rows if r.monthly_distribution})
-	segments = {}
 	for r in rows:
 		fy = fiscal_years[r.fiscal_year]
-		segments.setdefault(r.account, []).extend(
-			budget_segments(
-				flt(r.budget_amount),
-				fy.year_start_date,
-				fy.year_end_date,
-				distributions.get(r.monthly_distribution),
-			)
+		r.status = COUNTED
+		r.segments = budget_segments(
+			flt(r.budget_amount), fy.year_start_date, fy.year_end_date, distributions.get(r.monthly_distribution)
 		)
-	return segments, notes
+	if not normalized:
+		return rows, notes
+
+	in_scope = set(scope)
+	kept = [r for r in rows if r.dimension in in_scope]
+	out = list(kept)
+	for r in covered:
+		if r.dimension in in_scope:
+			out.append(frappe._dict(r, status=COVERED_BY_PARENT, segments=[]))
+	# accounts budgeted only on an ancestor of the scope: status only, nothing disclosed
+	tree = {
+		n.name: n
+		for n in frappe.get_all(
+			budget_against, filters={"name": ("in", list(in_scope | {r.dimension for r in rows}))}, fields=["name", "lft", "rgt"]
+		)
+	}
+	scope_nodes = [tree[s] for s in in_scope if s in tree]
+
+	def is_ancestor(dimension):
+		n = tree.get(dimension)
+		return bool(n) and any(n.lft < s.lft and n.rgt > s.rgt for s in scope_nodes)
+
+	parent_only = {(r.account, r.fiscal_year) for r in rows if r.dimension not in in_scope and is_ancestor(r.dimension)} - {
+		(r.account, r.fiscal_year) for r in out
+	}
+	for account, fiscal_year in sorted(parent_only):
+		out.append(frappe._dict(account=account, fiscal_year=fiscal_year, dimension=None, budget=None,
+			budget_account=None, budget_amount=None, status=COVERED_BY_PARENT, segments=[]))
+	if any(r.status == COVERED_BY_PARENT for r in out):
+		notes.append(
+			_("Some accounts in this {0} scope are covered by a budget on a parent {0}; their allocation to this scope is not confirmed and no plan is shown for them.").format(_(budget_against))
+		)
+	return out, notes
 
 
 def _drop_overlapping_descendants(doctype, rows):
@@ -159,18 +218,15 @@ def _drop_overlapping_descendants(doctype, rows):
 	for r in rows:
 		by_key.setdefault((r.account, r.fiscal_year), []).append(r)
 
-	kept, skipped = [], 0
+	kept, dropped = [], []
 	for group in by_key.values():
 		for r in group:
 			me = nodes.get(r.dimension)
 			covered = me and any(
 				o is not r and (n := nodes.get(o.dimension)) and n.lft < me.lft and n.rgt > me.rgt for o in group
 			)
-			if covered:
-				skipped += 1
-			else:
-				kept.append(r)
-	return kept, skipped
+			(dropped if covered else kept).append(r)
+	return kept, dropped, len(dropped)
 
 
 def _get_distributions(names):

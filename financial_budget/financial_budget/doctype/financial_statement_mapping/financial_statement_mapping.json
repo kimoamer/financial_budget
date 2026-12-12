@@ -1,0 +1,171 @@
+{
+ "creation": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "module": "Financial Budget",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "name": "Financial Statement Mapping",
+ "autoname": "field:company",
+ "naming_rule": "By fieldname",
+ "track_changes": 1,
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "template",
+   "fieldtype": "Select",
+   "options": "Manufacturing v1",
+   "default": "Manufacturing v1",
+   "label": "Template",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "config_hash",
+   "fieldtype": "Data",
+   "label": "Configuration Hash",
+   "read_only": 1,
+   "description": "Stored with report evidence; changes whenever a rule or policy changes."
+  },
+  {
+   "fieldname": "policy_section",
+   "fieldtype": "Section Break",
+   "label": "Plan Policy Activation",
+   "description": "Legacy keeps the existing budget behaviour of this company. Switch only after reviewing the Financial Statement Policy Impact report; switching back restores it without changing any approved record."
+  },
+  {
+   "fieldname": "sign_policy_mode",
+   "fieldtype": "Select",
+   "options": "Legacy\nDeterministic",
+   "default": "Legacy",
+   "label": "Budget Sign Policy",
+   "reqd": 1,
+   "description": "Legacy: a P&L account without Balance Must Be is a deduction when its actual is negative. Deterministic: explicit Plan Sign Policy > Balance Must Be > root type; actual never decides."
+  },
+  {
+   "fieldname": "overlap_policy_mode",
+   "fieldtype": "Select",
+   "options": "Legacy\nNormalized",
+   "default": "Legacy",
+   "label": "Parent/Child Budget Overlap Policy",
+   "reqd": 1,
+   "description": "Legacy: a Cost Center filter is applied before parent/child overlaps are removed. Normalized: overlaps are resolved on the whole company first; a child covered by a parent budget shows Parent Budget / Allocation Not Confirmed."
+  },
+  {
+   "fieldname": "column_break_policy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "policy_review_note",
+   "fieldtype": "Small Text",
+   "label": "Review Note",
+   "description": "Required when a policy is activated: reference to the reviewed impact report and accountant decision."
+  },
+  {
+   "fieldname": "policy_changed_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Policy Changed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "policy_changed_on",
+   "fieldtype": "Datetime",
+   "label": "Policy Changed On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "rules_section",
+   "fieldtype": "Section Break",
+   "label": "Rules",
+   "description": "Account (or account group) to a report line; optional Cost Center for P&L lines that differ by cost center. Most specific account wins, then most specific cost center; equal rules with different lines are a conflict and stay unclassified."
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "options": "Financial Statement Mapping Rule",
+   "label": "Rules"
+  }
+ ],
+ "field_order": [
+  "company",
+  "template",
+  "column_break_main",
+  "config_hash",
+  "policy_section",
+  "sign_policy_mode",
+  "overlap_policy_mode",
+  "column_break_policy",
+  "policy_review_note",
+  "policy_changed_by",
+  "policy_changed_on",
+  "rules_section",
+  "rules"
+ ],
+ "title_field": "company",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 1,
+   "email": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 0,
+   "email": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0,
+   "export": 1,
+   "print": 1,
+   "report": 1,
+   "share": 0,
+   "email": 1
+  }
+ ]
+}

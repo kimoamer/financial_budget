@@ -229,3 +229,12 @@ class TestProfitAndLossBudget(fx.BudgetTestCase, FrappeTestCase):
 			self.assertTrue(content)
 			if fmt == "CSV":
 				self.assertIn("Budget", content.decode())
+
+	def test_unticked_variance_boxes_are_off(self):
+		"""The browser leaves an unticked box out of the filters: absent means off."""
+		from financial_budget.financial_budget.report_integration import options
+
+		o = options("Profit and Loss Statement", frappe._dict(show_budget=1))
+		self.assertEqual((o.show_variance, o.show_variance_pct), (0, 0))
+		o = options("Profit and Loss Statement", fx.filters())
+		self.assertEqual((o.show_variance, o.show_variance_pct), (1, 1))
