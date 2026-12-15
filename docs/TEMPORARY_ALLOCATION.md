@@ -9,7 +9,7 @@ A transitional, reporting-only split of shared cost centers (for example IT) acr
 | Settings and rules | Financial Statement Mapping, collapsible section "Temporary Cost Center Allocation"; child doctype **Financial Statement Allocation Rule** (`source_cost_center`, `target_cost_center`, `allocation_percentage`, `remarks`) |
 | All allocation logic and validation | `advanced_statements/temporary_allocation.py` |
 | Integration | `advanced_statements/income_statement.py` (calls `ta.prepare`, `ta.allocate_rows`, `ta.budget_parts`, `ta.note`), `advanced_statements/mapping.py` (configuration hash), the Advanced P&L report (filter "Allocation View" and drill-down columns) |
-| Tests | `tests/test_temporary_allocation.py` (25 tests) |
+| Tests | `tests/test_temporary_allocation.py` (28 tests) |
 
 Mapping fields: `enable_temporary_allocation` (default 0), `allocation_from_date`, `allocation_to_date` (both required when enabled), `allocate_actual` (default 1; it also applies to Last Year), `allocate_budget` (default 1), `allocation_rules`.
 
@@ -35,6 +35,8 @@ For each company in the reporting scope, when the report's Allocation View is **
    - its other days stay on the source.
 
    Monthly, quarterly and YTD columns therefore add the same shares. Budget day shares finer than a cent keep that fraction on the largest share, so a budget row is never changed by the split.
+
+A report period with no budget days inside the allocation dates gets no share at all: no plan, and no Planned status. An allocated budget of 0 inside the dates is a plan of 0, with Planned status.
 5. Then the existing mapping (with the target cost center), the scope selection, and the aggregation run as before. A selected faculty gets only its share. A source that was read only for its shares is dropped by the scope.
 
 Only Income and Expense accounts are read by the P&L, so Balance Sheet accounts are never allocated. Shares are never split again: a target cannot be a source. The Balance Sheet, Policy Impact, Cash Flow and Cash Management are not touched.
@@ -44,6 +46,8 @@ Drill-down: a share has its own account row, "Account / Target (allocated x% fro
 - with the report's Finance Book and "Include Default FB Entries".
 
 Its total equals Source Actual (tested against ERPNext's General Ledger report). A share is never shown as an entry posted on the target.
+
+The source's own row keeps only its entries outside the allocation dates. Its drill-down is dated to that part of the report period when it is one range, for example 2027-01-01 to 2027-06-30 for a July–June report with an allocation ending 2026-12-31. When the allocation lies inside the report period, the kept entries form two ranges, which one General Ledger link cannot show. The link then covers the whole period, and the row's Control column says "Drill-down also lists the entries of … to …, which are allocated to the targets".
 
 Plan status of a share: only a budget share of the same account, target and source makes it Planned. With Actual-only allocation the share shows No Plan; the source's own Planned is never inherited. A source whose budget days were all shared shows No Plan for its remaining actual. Whole-company and partial reports give the same status.
 
@@ -132,7 +136,7 @@ Net profit (Actual, Plan, Last Year) was the same in both views for every whole-
 
 | Check | Result |
 |---|---|
-| `test_temporary_allocation` | 25/25. Seven new tests: largest remainder (small, negative, many targets, ties), row order, month/quarter/YTD budget shares, share plan coverage (Actual-only, Budget-only, whole vs partial), drill-down against ERPNext's General Ledger, independent GL reconciliation and labels, refusal of a configuration that no longer validates, real XLSX export read back with openpyxl |
+| `test_temporary_allocation` | 25/25 (28/28 with the edge cases below). Seven new tests: largest remainder (small, negative, many targets, ties), row order, month/quarter/YTD budget shares, share plan coverage (Actual-only, Budget-only, whole vs partial), drill-down against ERPNext's General Ledger, independent GL reconciliation and labels, refusal of a configuration that no longer validates, real XLSX export read back with openpyxl |
 | Full financial_budget suite, Frappe 15.121.3 / ERPNext 15.121.6 | 118/118 on afs-test.local and on afs-fbonly.local (without Cash Management) |
 | Full financial_budget suite, Frappe 15.124.0 / ERPNext 15.124.1 | 118/118 on afs-v15124.local (after `bench migrate` of that test site) |
 | UAT from real documents, permissions, restricted group user | 138/138, 30/30, 30/30 |
@@ -140,6 +144,12 @@ Net profit (Actual, Plan, Last Year) was the same in both views for every whole-
 | Performance | See the table above |
 
 The university's deployed Frappe/ERPNext versions were not available here. Both 15.121 and 15.124 pass. Compare the university's versions (`bench version`) with these before installing.
+
+Edge cases (2026-12-15, after PR #4):
+- no budget share or Planned status outside the allocation dates, and a zero budget kept as a plan of 0;
+- the source's kept entries are drilled down on their own dates, or the limit is stated.
+
+Three new tests, which fail on the previous code. financial_budget 121/121 on afs-test.local and afs-fbonly.local; UAT 138/138, permissions 30/30, group 30/30.
 
 ## Limitations
 

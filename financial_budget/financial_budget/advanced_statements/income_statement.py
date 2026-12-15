@@ -172,7 +172,7 @@ def build(filters):
 			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
 		if a:
 			notes.extend(ta.note(a, s, currency))
-			windows[s.company] = (a.from_date, a.to_date)
+			windows[s.company] = a
 		if f.get("check_native"):  # the GL as posted: shares are not entries ERPNext could show
 			checks.append(_native_check(s, from_date, to_date, src_filters, _in_scope(posted, s)))
 
@@ -205,9 +205,25 @@ def build(filters):
 	for r in rows:
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
-			if r.get("allocated_from"):  # the source entries that were split: inside the allocation dates
-				lo, hi = windows[r.company]
-				r.from_date, r.to_date = str(max(getdate(from_date), lo)), str(min(getdate(to_date), hi))
+			w = windows.get(r.company)
+			if w and r.get("allocated_from"):  # the source entries that were split: inside the dates
+				r.from_date = str(max(getdate(from_date), w.from_date))
+				r.to_date = str(min(getdate(to_date), w.to_date))
+			elif w and w.actual and r.cost_center in w.rules:  # a source keeps its entries outside them
+				kept = ta.retained_ranges(from_date, to_date, w)
+				if len(kept) == 1:
+					r.from_date, r.to_date = (str(d) for d in kept[0])
+				else:  # one General Ledger link cannot leave out the allocated middle (or show nothing)
+					r.status = "; ".join(
+						x
+						for x in (
+							r.status,
+							_(
+								"Drill-down also lists the entries of {0} to {1}, which are allocated to the targets"
+							).format(max(getdate(from_date), w.from_date), min(getdate(to_date), w.to_date)),
+						)
+						if x
+					)
 	ctx = frappe._dict(
 		company=slices[0].company if len(slices) == 1 else ", ".join(s.company for s in slices),
 		companies=[s.company for s in slices],
