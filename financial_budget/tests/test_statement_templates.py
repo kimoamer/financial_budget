@@ -706,3 +706,40 @@ class TestStatementTemplates(FrappeTestCase):
 			import_lines(UNIVERSITY, university_csv())
 		self.assertEqual(import_lines("Import (test)", university_csv()), 20)
 		self.assertEqual(read_lines(os.path.join(HERE, "university_v1.csv"))[0]["line_code"], "REVENUE")
+
+	def test_scholarship_plan_sign_audit(self):
+		"""The university symptom: a positive scholarship budget without a Contra policy adds to Net Revenue."""
+		from financial_budget.financial_budget.advanced_statements.plan_sign_audit import partial_plans, run
+
+		entered = frappe.get_all("Budget Account", {"account": uni("Scholarship")}, pluck="budget_amount")
+		good = self.pl(month=12)
+		self.assertAlmostEqual(good.lines["SCHOLARSHIP"].plan, 12000)  # a planned deduction, shown positive
+		self.assertAlmostEqual(good.lines["NET_REVENUE"].plan, good.lines["TOTAL_REVENUE"].plan - 12000)
+		audit = run(UNI, fx.FY, like="Scholarship")
+		row = audit["accounts"][0]
+		self.assertEqual(
+			row["plan_sign"],
+			{"advanced_report": "Contra", "decided_by": "Plan Sign Policy", "legacy_reports": "Contra"},
+		)
+		self.assertEqual(row["causes"], ["No sign issue found for this account."])
+		self.assertEqual([b["amount_as_entered"] for b in row["budgets"]], [12000])
+
+		self.remap(UNIVERSITY, [(*r[:3], None) if r[0] == "Scholarship" else r for r in RULES])
+		bad = self.pl(month=12)
+		self.assertAlmostEqual(bad.lines["SCHOLARSHIP"].actual, 5000)  # the actual is still deducted
+		self.assertAlmostEqual(bad.lines["SCHOLARSHIP"].plan, -12000)
+		self.assertAlmostEqual(bad.lines["NET_REVENUE"].plan, bad.lines["TOTAL_REVENUE"].plan + 12000)
+		self.assertAlmostEqual(bad.lines["NET_REVENUE"].actual, good.lines["NET_REVENUE"].actual)
+		row = run(UNI, fx.FY, like="Scholarship")["accounts"][0]
+		self.assertEqual(row["plan_sign"]["decided_by"], "Root Type")
+		self.assertTrue(row["causes"][0].startswith("3 Contra treatment not configured"))
+		self.assertTrue(any(c.startswith("4 Sign normalization") for c in row["causes"]))
+		self.assertFalse(any(c[0] in "125" for c in row["causes"]))
+		partial = partial_plans(UNI, fx.FY)
+		self.assertIn(
+			uni("Scholarship"), [d["account"] for d in partial["SCHOLARSHIP"]["details"]["Needs Sign Review"]]
+		)
+		self.assertEqual(partial["NET_REVENUE"]["plan_status"], "Partial Plan")  # inherited from its parts
+		self.assertEqual(
+			frappe.get_all("Budget Account", {"account": uni("Scholarship")}, pluck="budget_amount"), entered
+		)
