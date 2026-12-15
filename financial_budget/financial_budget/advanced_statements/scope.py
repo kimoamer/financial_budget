@@ -6,6 +6,8 @@ The selector sends one entry per company:
 	                                                           without a cost center
 	{"company": C, "cost_centers": [...], "unassigned": 0|1}   these subtrees, and optionally the
 	                                                           entries without a cost center
+	  "exact": [...]                                           optional: these cost centers on their
+	                                                           own, without their descendants
 
 Anything not sent is excluded. A cost center listed together with one of its ancestors is dropped
 (the ancestor already holds it), so no amount is counted twice. Every company and cost center is
@@ -13,6 +15,7 @@ checked against the user's permissions here, whatever the browser sent. This is 
 reporting scope (Combined), not a consolidation: nothing is eliminated or translated.
 """
 
+import hashlib
 import json
 
 import frappe
@@ -34,9 +37,23 @@ class Slice(frappe._dict):
 		return cost_center in self.cost_centers
 
 
+def cost_center_filter(filters):
+	"""The Cost Center filter as a list (a list, a JSON list or one name)."""
+	centers = filters.get("cost_center")
+	if isinstance(centers, str):
+		centers = frappe.parse_json(centers) if centers.startswith("[") else [centers]
+	return [c for c in centers or [] if c]
+
+
 def requested(filters):
 	"""Raw entries from the scope filter, or the single-company filters of earlier versions."""
 	raw = filters.get("scope")
+	if raw and cost_center_filter(filters):  # never silently ignored
+		frappe.throw(
+			_(
+				"The Cost Center filter cannot be combined with a Reporting Scope: clear it, or choose the cost centers in Reporting Scope."
+			)
+		)
 	if raw:
 		entries = json.loads(raw) if isinstance(raw, str) else raw
 		if not isinstance(entries, list) or not all(
@@ -46,10 +63,9 @@ def requested(filters):
 		return entries
 	if not filters.get("company"):
 		return []
-	centers = filters.get("cost_center")
-	if isinstance(centers, str):
-		centers = [c for c in (frappe.parse_json(centers) if centers.startswith("[") else [centers]) if c]
-	return [{"company": filters.company, "cost_centers": centers or None, "unassigned": 0}]
+	return [
+		{"company": filters.company, "cost_centers": cost_center_filter(filters) or None, "unassigned": 0}
+	]
 
 
 def resolve(filters):
@@ -59,11 +75,12 @@ def resolve(filters):
 		frappe.throw(_("Select a company or a reporting scope."))
 	merged = {}
 	for e in entries:
-		m = merged.setdefault(e["company"], {"whole": False, "nodes": [], "unassigned": False})
-		if e.get("cost_centers") is None:
+		m = merged.setdefault(e["company"], {"whole": False, "nodes": [], "exact": [], "unassigned": False})
+		if e.get("cost_centers") is None and not e.get("exact"):
 			m["whole"] = True
 		else:
-			m["nodes"].extend(e["cost_centers"])
+			m["nodes"].extend(e.get("cost_centers") or [])
+			m["exact"].extend(e.get("exact") or [])
 			m["unassigned"] = m["unassigned"] or bool(int(e.get("unassigned") or 0))
 	slices = []
 	for company, m in merged.items():
@@ -72,7 +89,7 @@ def resolve(filters):
 		allowed = readers.restricted_cost_centers(company)
 		s = Slice(company=company, tree=tree, restricted=allowed is not None, notes=[])
 		if m["whole"] and allowed is None:
-			s.update(cost_centers=None, unassigned=True, nodes=[])
+			s.update(cost_centers=None, unassigned=True, nodes=[], exact=[])
 		elif m["whole"]:
 			# a user limited to some cost centers sees those only, never the entries without one
 			top = tree.topmost(sorted(allowed, key=lambda n: tree.nodes[n].lft))
@@ -82,14 +99,14 @@ def resolve(filters):
 					_("You do not have access to any cost center of {0}.").format(company),
 					frappe.PermissionError,
 				)
-			s.update(cost_centers=members, unassigned=False, nodes=top)
+			s.update(cost_centers=members, unassigned=False, nodes=top, exact=[])
 		else:
 			if m["unassigned"] and allowed is not None:
 				frappe.throw(
 					_("You do not have access to entries without a cost center in {0}.").format(company),
 					frappe.PermissionError,
 				)
-			for node in m["nodes"]:
+			for node in m["nodes"] + m["exact"]:
 				if node not in tree.nodes:
 					frappe.throw(_("Cost Center {0} does not belong to {1}.").format(node, company))
 				if allowed is not None and node not in allowed:
@@ -107,11 +124,13 @@ def resolve(filters):
 			members = set()
 			for node in top:
 				members |= tree.subtree(node)
+			exact = [n for n in dict.fromkeys(m["exact"]) if n not in members]  # else already included
+			members |= set(exact)
 			if allowed is not None:  # a permission that hides descendants keeps them hidden
 				members &= allowed
 			if not members and not m["unassigned"]:  # an empty selection is never the whole company
 				frappe.throw(_("Select at least one cost center of {0}.").format(company))
-			s.update(cost_centers=members, unassigned=m["unassigned"], nodes=top)
+			s.update(cost_centers=members, unassigned=m["unassigned"], nodes=top, exact=exact)
 		slices.append(s)
 	_check_currency(slices)
 	return slices
@@ -172,7 +191,9 @@ def summary(slices):
 		if s.cost_centers is None:
 			text = _("Entire company")
 		else:
-			text = ", ".join(s.tree.label(n) for n in s.nodes) or _("no cost center")
+			names = [s.tree.label(n) for n in s.nodes]
+			names += [_("{0} (own entries only)").format(s.tree.label(n)) for n in s.get("exact") or []]
+			text = ", ".join(names) or _("no cost center")
 			if s.unassigned:
 				text += " + " + _("Unassigned Cost Center")
 		if s.restricted:
@@ -186,9 +207,13 @@ class CostCenterTree:
 		rows = frappe.get_all(
 			"Cost Center",
 			filters={"company": company},
-			fields=["name", "cost_center_name", "parent_cost_center", "lft", "rgt", "is_group"],
+			fields=["name", "cost_center_name", "parent_cost_center", "lft", "rgt", "is_group", "disabled"],
 			order_by="lft",
 		)
+		# the hierarchy this run read, checked again before a prepared result is published
+		trees = frappe.flags.fb_cost_center_trees or {}
+		trees[company] = hierarchy_hash(rows)
+		frappe.flags.fb_cost_center_trees = trees
 		self.company = company
 		self.nodes = {r.name: r for r in rows}
 		self.root = next((r.name for r in rows if not r.parent_cost_center), None)
@@ -232,6 +257,27 @@ class CostCenterTree:
 		"""Cost centers to pass to ERPNext's own report, which adds every child of a listed group:
 		only nodes whose whole subtree is in `members`."""
 		return sorted(n for n in members if self.subtree(n) <= members)
+
+
+def hierarchy_hash(rows):
+	"""Fingerprint of a company's cost center hierarchy. lft/rgt are left out: Frappe renumbers them
+	across every company's tree when any cost center is added."""
+	shape = sorted(
+		[r.name, r.parent_cost_center or "", int(r.is_group or 0), int(r.disabled or 0)] for r in rows
+	)
+	return hashlib.sha256(json.dumps(shape).encode()).hexdigest()[:16]
+
+
+def current_hierarchy(company):
+	"""The committed hierarchy of `company`, with a locking read (a job reads from an older snapshot)."""
+	rows = frappe.db.get_values(
+		"Cost Center",
+		{"company": company},
+		["name", "parent_cost_center", "is_group", "disabled"],
+		as_dict=True,
+		for_update=True,
+	)
+	return hierarchy_hash(rows)
 
 
 @frappe.whitelist()

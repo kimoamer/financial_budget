@@ -154,6 +154,12 @@ def effective_filters(f, doc):
 		return f
 	if not f.get("company"):
 		frappe.throw(_("Select a company for the {0}.").format(_(view)))
+	if scope.cost_center_filter(f):  # never silently ignored
+		frappe.throw(
+			_(
+				"The Cost Center filter cannot be combined with the {0}: clear it, or choose the cost centers in Reporting Scope (Custom Scope)."
+			).format(_(view))
+		)
 	f = frappe._dict(f, cost_center=None)
 	if view == FULL:
 		f.scope = frappe.as_json([{"company": f.company}])
@@ -181,20 +187,25 @@ def effective_filters(f, doc):
 				).format(f.company),
 				frappe.PermissionError,
 			)
-	nodes = cols.tree.topmost(sorted(members, key=lambda n: cols.tree.nodes[n].lft))
-	f.scope = frappe.as_json(
-		[
-			{
-				"company": f.company,
-				"cost_centers": nodes,
-				"unassigned": int(doc.include_unassigned or 0) if allowed is None else 0,
-			}
-		]
-	)
+	f.scope = frappe.as_json([scope_entry(cols.tree, members, doc, allowed)])
 	f.allocation_view = f.get("allocation_view") or doc.default_allocation_view
 	f.default_members = members  # a cost center without its descendants is that cost center only
 	f.view_notes = notes
 	return f
+
+
+def scope_entry(tree, members, doc, allowed):
+	"""The Default View as a Reporting Scope entry with exactly these members: whole subtrees, and
+	the rest (a group without its descendants, a branch partly hidden) as exact cost centers."""
+	whole = sorted((n for n in members if tree.subtree(n) <= members), key=lambda n: tree.nodes[n].lft)
+	tops = tree.topmost(whole)
+	covered = set().union(*(tree.subtree(n) for n in tops))
+	entry = {"company": doc.company, "cost_centers": tops}
+	exact = sorted(members - covered, key=lambda n: tree.nodes[n].lft)
+	if exact:
+		entry["exact"] = exact
+	entry["unassigned"] = int(doc.include_unassigned or 0) if allowed is None else 0
+	return entry
 
 
 def narrow(slices, f):
@@ -294,17 +305,11 @@ def get_default_view(company):
 	cols = Columns(doc)
 	allowed = readers.restricted_cost_centers(company)
 	members = cols.default_members() & allowed if allowed is not None else cols.default_members()
-	roots = cols.tree.topmost(sorted(members, key=lambda n: cols.tree.nodes[n].lft))
 	return {
 		"enabled": 1,
 		"valid": 0 if cols.errors else 1,
 		"allocation_view": doc.default_allocation_view,
 		"columns": [{"code": c, "label": cols.label(c)} for c in cols.order],
-		"scope": [
-			{
-				"company": company,
-				"cost_centers": roots,
-				"unassigned": int(doc.include_unassigned or 0) if allowed is None else 0,
-			}
-		],
+		# the same scope the Default View runs on, so the dialog opens on exactly its members
+		"scope": [scope_entry(cols.tree, members, doc, allowed)],
 	}

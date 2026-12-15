@@ -382,13 +382,17 @@ def record_configuration(company, stored_hash):
 
 
 def guard_prepared_report(doc, method=None):
-	"""Prepared Report validate: a result is published (Completed) only if no mapping it read changed
-	while it ran. The job reads from one snapshot, so the current values are read with a locking read:
-	a mapping saved first is seen here; one saved after waits for this commit, then expires it."""
-	used = frappe.flags.fb_statement_config
-	if doc.report_name not in REPORTS or doc.status != "Completed" or not used:
+	"""Prepared Report validate: a result is published (Completed) only if no mapping and no cost
+	center hierarchy it read changed while it ran. The job reads from one snapshot, so the current
+	values are read with a locking read: a change saved first is seen here; one saved after waits
+	for this commit, then expires it (mapping save, or the Cost Center hooks)."""
+	from financial_budget.financial_budget.advanced_statements import scope
+
+	used = frappe.flags.fb_statement_config or {}
+	trees = frappe.flags.fb_cost_center_trees or {}  # cost center hierarchies the run expanded
+	if doc.report_name not in REPORTS or doc.status != "Completed" or not (used or trees):
 		return
-	covered = report_companies(doc.filters) or set(used)
+	covered = report_companies(doc.filters) or set(used) | set(trees)
 	changed = sorted(
 		company
 		for company, stored in used.items()
@@ -398,11 +402,27 @@ def guard_prepared_report(doc, method=None):
 		)
 		!= stored
 	)
+	moved = sorted(
+		company
+		for company, stored in trees.items()
+		if company in covered and scope.current_hierarchy(company) != stored
+	)
+	reasons = []
 	if changed:
+		reasons.append(
+			_(
+				"Outdated: the statement configuration of {0} changed while the report was running. Run it again."
+			).format(", ".join(changed))
+		)
+	if moved:
+		reasons.append(
+			_(
+				"Outdated: the cost centers of {0} were added, moved, renamed or disabled while the report was running. Run it again."
+			).format(", ".join(moved))
+		)
+	if reasons:
 		doc.status = "Error"
-		doc.error_message = _(
-			"Outdated: the statement configuration of {0} changed while the report was running. Run it again."
-		).format(", ".join(changed))
+		doc.error_message = " ".join(reasons)
 
 
 def seed_manufacturing():

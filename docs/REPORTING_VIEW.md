@@ -198,6 +198,79 @@ The university's ERPNext data is not on this machine: no database copy and no co
 ## 9. Limitations
 
 - **Phase 1 is single-company** for Configured Columns.
-- **The scope dialog cannot express "a group without its descendants".** Ticking a group selects its subtree. A column configured without descendants is still honoured in the Default View.
-- **A report already running when a cost center is moved is not marked outdated by the guard** (the guard compares mapping hashes). Results stored afterwards are expired by the Cost Center hooks, and the next run validates against the current tree.
+- **Clicking in the scope dialog cannot create "a group without its descendants".** Ticking a group selects its subtree. Such a member is kept exactly when it comes from the Default View or a saved scope (§10).
 - **The disclosure row is the first data row.** Sorting or filtering the grid in the browser can move it; the export keeps it first.
+
+## 10. Follow-up fixes after PR #6 (on `version-15`)
+
+Fixes only: no change to amounts, allocation rules or templates.
+
+### 1. The Cost Center filter is never silently ignored
+
+- **Server:** a Cost Center filter together with the Default View, Full Scope or a Reporting Scope is refused with a message ("The Cost Center filter cannot be combined with …"). This covers direct runs, API calls, prepared reports and exports. Before, it was dropped without notice.
+- **Browser:**
+  - Default View, Full Scope and Reporting Scope → Apply clear the filter.
+  - Picking a cost center while one of them is active switches the report explicitly to **Custom Scope** on those cost centers, with an alert.
+
+### 2. The running-report guard covers the cost center hierarchy
+
+- Every cost center tree a run expands is recorded as a fingerprint: names, parents, group flag and disabled flag. lft/rgt are left out, because Frappe renumbers them across companies on any insert.
+- Before a prepared result is published, the `Prepared Report` validate guard re-reads each covered company's hierarchy with a locking read.
+- If it changed, the result is stored as Error: "Outdated: the cost centers of … were added, moved, renamed or disabled while the report was running. Run it again."
+- This applies to every company the run read, with or without a Default View.
+
+### 3. Exact scope membership
+
+- **New optional scope key `exact`:** cost centers taken on their own, without their descendants. It is backward compatible: existing scopes are read as before.
+- **The Default View's scope** (server side and `get_default_view`) is now whole subtrees plus `exact` members.
+  - A group configured without descendants, or a branch partly hidden by permissions, keeps exactly its members.
+  - The disclosure names them "… (own entries only)".
+- **The dialog:**
+  - opens on exactly those members: the group shows "(own entries included)" and its children unchecked;
+  - sends `exact` on Apply, so applying unchanged gives the same result as the Default View.
+- Exact members are checked like the others (company, permissions).
+
+### 4. Saved filters and the company default
+
+- **Filters applied from the URL, a bookmark or a saved Custom Report are kept.**
+  - The company handler ignores values Frappe applies while loading.
+  - The first-load Default View is skipped when a Cost Center filter is given, for a Custom Report, and when a prepared result is opened.
+- **A Default View answer is dropped** when the company, view, scope, Cost Center filter or Columns By changed while it was loading.
+- **A scoped URL could not be reopened.** Frappe turns URL values starting with "[" into a list, and the hidden scope field then failed to display, which stopped the page loading. The field now shows it, and the report reads the scope as text or list.
+
+### Evidence (afs-test.local, 2026-12-15)
+
+| Check | Result |
+|---|---|
+| `test_reporting_view` | **28/28** (5 new: Cost Center filter refused for Default / Full / scope / legacy scope and honoured as Custom Scope; Default View scope exact and round trip; exact members checked; running report vs hierarchy change, other company, disabled; XLSX of an exact Custom Scope and the refusal in export) |
+| Full financial_budget suite | **177/177** on afs-test.local and **177/177** on afs-fbonly.local |
+| Cash Management `test_cash_flow_financial_view` | 18/18 |
+| UAT scripts | uat_verify 138/138, permissions 30/30, restricted group 30/30 |
+| Existing behaviour, before/after | 7 mapped companies × 2 fiscal years × 7 views: **98 cases, 1,946 rows identical** between the merged PR #6 (2747a97) and these fixes |
+
+**Real RQ worker** (`make_prepared_report`):
+- **Exact Custom Scope** on the UAT company (Pharmacy + Lab + Research's own entries): Completed, identical to a direct run (net 280,000 = 300,000 − 20,000 + 0).
+- **Default View with a Cost Center filter:** Error, "The Cost Center filter cannot be combined with the Default View …".
+- **Hierarchy race:**
+  - A second process added a cost center to AFS Manufacturing Co and kept its transaction open for 20 s while the worker ran that company's report.
+  - The job computed from its snapshot, and the guard waited for the change.
+  - Result: Error, "Outdated: the cost centers of AFS Manufacturing Co were added, moved, renamed or disabled while the report was running."
+  - Control runs before and after (probe removed): Completed.
+
+**Browser** (Chrome, `bench serve` port 8011, Administrator):
+
+- **Cost Center filter.** Picked Pharmacy in the Default View:
+  - an alert appeared, and the report switched to Custom Scope, Pharmacy only (300,000);
+  - Reset to Default and Full Scope cleared the filter (590,000, 450,000).
+- **Exact scope.**
+  - RESEARCH set to Research without descendants (then restored; hash back to d7adb132cd9777b9).
+  - Default View: Research −10,000, net 640,000.
+  - The dialog opened with Research "(own entries included)", Research Center and Lab unchecked.
+  - Apply unchanged: Custom Scope with `exact: [Research]`, identical labels and amounts. Reopening the dialog restored the same.
+- **Saved and URL filters.**
+  - A URL with Columns By Cost Center and two cost centers opened as given.
+  - A URL with a Custom Scope (with `exact`) opened as given; before the fix the page stopped with a script error.
+  - A Custom Report "FB UAT Pharmacy Scope" saved from a Custom Scope reopened with its saved scope (300,000). This needs a default fiscal year for the user, which Frappe requires before it applies saved filters; it was set for the check and removed.
+- **Race.** The AFS University answer was delayed by 2.5 s in the page.
+  - AMC → AFS University → AMC: ended on AMC, Combined, no view, no error.
+  - AFS University, then a scope applied meanwhile: the Custom Scope was kept.

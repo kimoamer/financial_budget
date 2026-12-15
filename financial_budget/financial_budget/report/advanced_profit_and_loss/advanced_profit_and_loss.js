@@ -7,8 +7,9 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 	filters: [
 		{ fieldname: "company", label: __("Company"), fieldtype: "Link", options: "Company", reqd: 1,
 			default: frappe.defaults.get_user_default("Company"),
-			// a company with a Default Reporting View opens on it; others keep their current view
-			on_change: (report) => fb_apply_view(report, "Default View", true) },
+			// a company the user picks opens on its Default Reporting View; others keep their current view.
+			// Frappe also calls this while it applies saved or URL filters (_no_refresh): those are kept.
+			on_change: (report) => !report._no_refresh && fb_apply_view(report, "Default View", true) },
 		{ fieldname: "fiscal_year", label: __("Fiscal Year"), fieldtype: "Link", options: "Fiscal Year", reqd: 1,
 			default: frappe.defaults.get_user_default("fiscal_year") },
 		{ fieldname: "month", label: __("Up to Fiscal Month"), fieldtype: "Int", default: 12, reqd: 1,
@@ -31,9 +32,13 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 			options: [{ value: "Monthly", label: __("Monthly") }, { value: "Quarterly", label: __("Quarterly") },
 				{ value: "Yearly", label: __("Yearly") }],
 			depends_on: "eval:doc.group_by == 'Period'" },
-		{ fieldname: "scope", label: __("Reporting Scope"), fieldtype: "Small Text", hidden: 1 },
+		{ fieldname: "scope", label: __("Reporting Scope"), fieldtype: "Small Text", hidden: 1,
+			// Frappe turns a URL filter value starting with "[" into an array (a reloaded or bookmarked
+			// scoped report): shown as JSON instead of failing, and read with fb_scope
+			formatter: (v) => (v && typeof v === "object" ? JSON.stringify(v) : v || "") },
 		{ fieldname: "cost_center", label: __("Cost Center"), fieldtype: "MultiSelectList",
-			get_data: (txt) => frappe.db.get_link_options("Cost Center", txt, { company: frappe.query_report.get_filter_value("company") }) },
+			get_data: (txt) => frappe.db.get_link_options("Cost Center", txt, { company: frappe.query_report.get_filter_value("company") }),
+			on_change: (report) => fb_cost_center_changed(report) },
 		{ fieldname: "finance_book", label: __("Finance Book"), fieldtype: "Link", options: "Finance Book" },
 		{ fieldname: "include_default_book_entries", label: __("Include Default FB Entries"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_plan", label: __("Show Plan"), fieldtype: "Check", default: 1 },
@@ -56,9 +61,13 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		report.page.add_inner_button(__("Reset to Default"), () => fb_apply_view(report, "Default View"));
 		report.page.add_inner_button(__("Full Scope"), () => fb_apply_view(report, "Full Scope"));
 		report.page.add_inner_button(__("Clear Scope"), () => fb_set(report, { scope: "", reporting_view: "" }));
-		// first load: the Default View, unless the filters already say something else
+		// first load: the Default View, unless the filters already say something else (URL filters,
+		// a saved Custom Report, whose filters Frappe applies only while these are the defaults, or a
+		// prepared result being viewed)
 		if (!report.get_filter_value("reporting_view") && !report.get_filter_value("scope")
-			&& (report.get_filter_value("group_by") || "Combined") === "Combined") {
+			&& !(report.get_filter_value("cost_center") || []).length
+			&& (report.get_filter_value("group_by") || "Combined") === "Combined"
+			&& report.report_doc?.report_type !== "Custom Report" && !report.prepared_report_name) {
 			fb_apply_view(report, "Default View", "load");
 		}
 	},
@@ -96,9 +105,21 @@ function fb_format(value, row, column, data, default_formatter) {
 	return default_formatter(value, row, { ...column, precision: p }, data);
 }
 
+// The Reporting Scope entries, whether the filter holds JSON text or (from a URL) the parsed list.
+const fb_scope = (report) => {
+	const v = report.get_filter_value("scope");
+	return !v ? null : typeof v === "string" ? JSON.parse(v) : v;
+};
+
+const fb_value = (v) => (Array.isArray(v) ? (v.length ? JSON.stringify(v) : "") : v || "");
+
+// The choices a pending Default View answer must not overwrite.
+const fb_state = (report) => JSON.stringify(
+	["company", "reporting_view", "scope", "cost_center", "group_by"].map((k) => fb_value(report.get_filter_value(k))));
+
 // Set several filters with one refresh (or a refresh when nothing changed).
 function fb_set(report, values, keep) {
-	const changed = Object.keys(values).filter((k) => (report.get_filter_value(k) || "") !== (values[k] || ""));
+	const changed = Object.keys(values).filter((k) => fb_value(report.get_filter_value(k)) !== fb_value(values[k]));
 	if (!changed.length) return keep ? null : report.refresh();
 	report.set_filter_value(Object.fromEntries(changed.map((k) => [k, values[k]])));
 }
@@ -109,15 +130,19 @@ function fb_set(report, values, keep) {
 function fb_apply_view(report, view, quiet) {
 	const company = report.get_filter_value("company");
 	if (!company) return;
+	const before = fb_state(report);
 	frappe.call(`${FB_VIEW}.get_default_view`, { company }).then(({ message: v }) => {
-		report._fb_default = v;
+		if (report.get_filter_value("company") !== company) return; // answer for an earlier company
+		report._fb_default = { ...v, company };
+		if (fb_state(report) !== before) return; // a newer scope or view was chosen meanwhile
 		const columns = report.get_filter_value("group_by");
+		// these views set the scope themselves: the Cost Center filter is cleared, not ignored
 		if (view === "Full Scope") {
-			return fb_set(report, { reporting_view: "Full Scope", scope: "",
+			return fb_set(report, { reporting_view: "Full Scope", scope: "", cost_center: [],
 				group_by: v.enabled ? "Configured Columns" : columns === "Configured Columns" ? "Combined" : columns });
 		}
 		if (v.enabled) {
-			return fb_set(report, { reporting_view: "Default View", scope: "", group_by: "Configured Columns",
+			return fb_set(report, { reporting_view: "Default View", scope: "", cost_center: [], group_by: "Configured Columns",
 				allocation_view: v.allocation_view || "Original Cost Centers" });
 		}
 		if (!quiet) frappe.show_alert({ message: __("{0} has no Default Reporting View.", [company]), indicator: "orange" });
@@ -126,10 +151,31 @@ function fb_apply_view(report, view, quiet) {
 	});
 }
 
+// The Cost Center filter is a scope of its own: chosen in the Default View, Full Scope or a Reporting
+// Scope, it switches the report to Custom Scope on those cost centers instead of being ignored.
+function fb_cost_center_changed(report) {
+	if (report._no_refresh) return; // set by saved or URL filters, or by fb_set before its last value
+	const picked = (report.get_filter_value("cost_center") || []).length;
+	const view = report.get_filter_value("reporting_view");
+	if (picked && (["Default View", "Full Scope"].includes(view) || report.get_filter_value("scope"))) {
+		frappe.show_alert({ message: __("Custom Scope: the selected cost centers replace the {0}.",
+			[__(view || "Reporting Scope")]), indicator: "blue" });
+		return fb_set(report, { reporting_view: "Custom Scope", scope: "" });
+	}
+	report.refresh();
+}
+
 // Scope selector: companies and their cost center trees. A checked node includes its whole subtree;
 // unchecking inside a checked company is an exclusion. The server re-checks every choice.
 function financial_budget_scope_dialog(report) {
-	frappe.call("financial_budget.financial_budget.advanced_statements.scope.get_scope_tree").then(({ message }) => {
+	const company = report.get_filter_value("company");
+	const from_default = report.get_filter_value("reporting_view") === "Default View" && !report.get_filter_value("scope")
+		&& company && report._fb_default?.company !== company;
+	Promise.all([
+		frappe.call("financial_budget.financial_budget.advanced_statements.scope.get_scope_tree"),
+		from_default ? frappe.call(`${FB_VIEW}.get_default_view`, { company }) : null,
+	]).then(([{ message }, d]) => {
+		if (d) report._fb_default = { ...d.message, company };
 		const nodes = {}; // id -> {id, label, kind, company, value, parent, children}
 		const add = (id, label, kind, company, value, parent) => {
 			nodes[id] = { id, label, kind, company, value, parent, children: [] };
@@ -154,7 +200,7 @@ function financial_budget_scope_dialog(report) {
 
 		// restore the current choice
 		// from the Default View: start from its scope (permitted cost centers only)
-		const current = JSON.parse(report.get_filter_value("scope") || "null")
+		const current = fb_scope(report)
 			|| (report.get_filter_value("reporting_view") === "Default View" && report._fb_default
 				&& report._fb_default.enabled ? report._fb_default.scope : null);
 		const entries = current || (report.get_filter_value("company") ? [{
@@ -163,9 +209,11 @@ function financial_budget_scope_dialog(report) {
 		}] : []);
 		for (const e of entries) {
 			if (!nodes["co:" + e.company]) continue;
-			if (!e.cost_centers) set("co:" + e.company, true);
+			if (!e.cost_centers && !e.exact) set("co:" + e.company, true);
 			else {
-				e.cost_centers.forEach((cc) => nodes["cc:" + cc] && set("cc:" + cc, true));
+				(e.cost_centers || []).forEach((cc) => nodes["cc:" + cc] && set("cc:" + cc, true));
+				// exact members: the cost center itself, without its descendants
+				(e.exact || []).forEach((cc) => nodes["cc:" + cc] && (state["cc:" + cc] = true));
 				if (e.unassigned) state["un:" + e.company] = true;
 			}
 		}
@@ -181,9 +229,11 @@ function financial_budget_scope_dialog(report) {
 			const html = (id) => {
 				const n = nodes[id], m = mark(id);
 				const kids = n.children.map(html).join("");
+				const own_only = n.kind === "cc" && state[id] && m !== "all"
+					? ` <span class="text-muted">(${__("own entries included")})</span>` : "";
 				return `<li style="list-style:none"><label style="font-weight:${n.kind === "company" ? 600 : 400}">
 					<input type="checkbox" data-id="${frappe.utils.escape_html(id)}" ${m === "all" ? "checked" : ""}
-						data-some="${m === "some" ? 1 : 0}"> ${frappe.utils.escape_html(n.label)}</label>
+						data-some="${m === "some" ? 1 : 0}"> ${frappe.utils.escape_html(n.label)}</label>${own_only}
 					${kids ? `<ul style="padding-left:18px">${kids}</ul>` : ""}</li>`;
 			};
 			const $tree = dialog.fields_dict.tree.$wrapper;
@@ -199,7 +249,8 @@ function financial_budget_scope_dialog(report) {
 			const sel = serialize();
 			dialog.fields_dict.summary.$wrapper.html(sel.length
 				? sel.map((e) => `<div><b>${frappe.utils.escape_html(e.company)}</b>: ${frappe.utils.escape_html(
-					e.cost_centers ? e.cost_centers.join(", ") + (e.unassigned ? " + " + __("Unassigned Cost Center") : "")
+					e.cost_centers ? [...e.cost_centers, ...(e.exact || []).map((cc) => __("{0} (own entries only)", [cc]))].join(", ")
+						+ (e.unassigned ? " + " + __("Unassigned Cost Center") : "")
 						: __("Entire company"))}</div>`).join("")
 				: `<div class="text-muted">${__("Nothing selected")}</div>`);
 		};
@@ -209,9 +260,12 @@ function financial_budget_scope_dialog(report) {
 				if (mark(id) === "all") { out.push({ company: nodes[id].company }); continue; }
 				const whole = (k) => nodes[k].kind === "cc" && mark(k) === "all";
 				const picked = own(id).filter((k) => whole(k) && !whole(nodes[k].parent));
+				// a checked cost center whose subtree is not whole keeps its own entries only
+				const exact = own(id).filter((k) => nodes[k].kind === "cc" && state[k] && !whole(k));
 				const unassigned = !!state["un:" + nodes[id].company];
-				if (picked.length || unassigned) {
-					out.push({ company: nodes[id].company, cost_centers: picked.map((k) => nodes[k].value), unassigned: unassigned ? 1 : 0 });
+				if (picked.length || exact.length || unassigned) {
+					out.push({ company: nodes[id].company, cost_centers: picked.map((k) => nodes[k].value),
+						...(exact.length ? { exact: exact.map((k) => nodes[k].value) } : {}), unassigned: unassigned ? 1 : 0 });
 				}
 			}
 			return out;
@@ -231,8 +285,9 @@ function financial_budget_scope_dialog(report) {
 				const sel = serialize();
 				if (!sel.length) { frappe.msgprint(__("Select at least one company or cost center.")); return; }
 				dialog.hide();
-				// a temporary selection: the mapping's Default Reporting View is not changed
-				fb_set(report, { scope: JSON.stringify(sel), reporting_view: "Custom Scope" });
+				// a temporary selection: the mapping's Default Reporting View is not changed. The Cost
+				// Center filter it started from is part of the selection now.
+				fb_set(report, { cost_center: [], scope: JSON.stringify(sel), reporting_view: "Custom Scope" });
 			},
 			secondary_action_label: __("Clear"),
 			secondary_action() { Object.keys(nodes).forEach((k) => (state[k] = false)); render(); },

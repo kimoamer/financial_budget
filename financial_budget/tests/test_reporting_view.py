@@ -558,6 +558,113 @@ class TestReportingView(FrappeTestCase):
 		self.assertAlmostEqual(net["actual"], 67)
 		self.assertAlmostEqual(net["g5_actual"], -13)  # Research
 
+	# PR #6 follow-up: no filter silently ignored, running reports, exact scope, saved filters
+	def test_cost_center_filter_is_never_silently_ignored(self):
+		self.configure()
+		pharmacy = [uni("Pharmacy")]
+		for view in (rv.DEFAULT, rv.FULL):
+			with self.assertRaisesRegex(frappe.ValidationError, "Cost Center filter cannot be combined"):
+				self.pl(view, cost_center=pharmacy)
+		with self.assertRaisesRegex(frappe.ValidationError, "Cost Center filter cannot be combined"):
+			self.pl(rv.CUSTOM, [fs.entry(UNI, ["Engineering"])], cost_center=pharmacy)
+		with self.assertRaisesRegex(frappe.ValidationError, "Cost Center filter cannot be combined"):
+			self.pl(None, [fs.entry(UNI, ["Engineering"])], group_by="Cost Center", cost_center=pharmacy)
+		# Custom Scope on the Cost Center filter alone: what the report switches to when it is picked
+		r = self.pl(rv.CUSTOM, cost_center=frappe.as_json(pharmacy))
+		self.assertEqual(r.labels, ["Pharmacy"])
+		self.assertEqual(flt(r.lines["NET_PROFIT"].actual), 50000)
+		self.assertIn("Reporting View: Custom Scope", r.disclosure[0].line)
+
+	def test_default_view_scope_is_exact_and_round_trips(self):
+		# Research without its descendants: only what is posted on the group itself
+		self.configure(columns=[*COLUMNS[:5], ("RESEARCH", "Research", "Research", 0), COLUMNS[6]])
+		v = rv.get_default_view(UNI)
+		entry = v["scope"][0]
+		self.assertEqual(entry["exact"], [uni("Research")])
+		self.assertNotIn(uni("Research"), entry["cost_centers"])
+		self.assertIn(uni("Farm Research"), entry["cost_centers"])
+		default = self.pl()
+		self.assertEqual(default.at("Research"), -5000)  # 2,000 on the group + Farm Research 3,000
+		self.assertIn("Research (own entries only)", default.disclosure[0].line)
+		custom = self.pl(rv.CUSTOM, v["scope"])  # the dialog opened on the default and applied unchanged
+		self.assertEqual(custom.labels, default.labels)
+		self.assert_same_totals(default, custom)
+		self.assertEqual(custom.at("Research"), -5000)
+		# the subtree form of the same names would have widened it: what the old dialog sent
+		wide = self.pl(
+			rv.CUSTOM, [dict(entry, cost_centers=[*entry["cost_centers"], uni("Research")], exact=[])]
+		)
+		self.assertIn(uni("Lab A"), wide.labels)  # extra cost centers the Default View does not hold
+		self.assertEqual(flt(wide.lines["NET_PROFIT"].actual), flt(default.lines["NET_PROFIT"].actual) - 8000)
+
+	def test_exact_scope_members_are_checked(self):
+		other = frappe.db.get_value("Cost Center", {"company": fs.TEX, "is_group": 0})
+		with self.assertRaisesRegex(frappe.ValidationError, "does not belong to"):
+			self.pl(None, [{"company": UNI, "cost_centers": [], "exact": [other]}], group_by="Cost Center")
+		r = self.pl(None, [{"company": UNI, "cost_centers": [uni("Lab A")], "exact": [uni("Research")]}],
+			group_by="Cost Center")  # fmt: skip
+		self.assertEqual(flt(r.lines["NET_PROFIT"].actual), -10000)  # Lab A 8,000 + the group's 2,000
+		self.restricted("Pharmacy")
+		with self.assertRaises(frappe.PermissionError):
+			self.pl(
+				None,
+				[{"company": UNI, "cost_centers": [], "exact": [uni("Research")]}],
+				group_by="Cost Center",
+			)
+
+	def test_running_report_and_cost_center_hierarchy(self):
+		def finish(name):  # what the job does once the report has run
+			doc = frappe.get_doc("Prepared Report", name)
+			doc.status = "Completed"
+			doc.save(ignore_permissions=True)
+			return frappe.db.get_value("Prepared Report", name, ["status", "error_message"])
+
+		self.configure()
+		filters = {"company": UNI, "fiscal_year": fx.FY, "reporting_view": rv.DEFAULT}
+		frappe.flags.fb_cost_center_trees = None
+		self.pl()  # nothing changes while it runs: published
+		self.assertEqual(finish(self.prepared(filters, "Started"))[0], "Completed")
+		self.pl()  # the job read the tree ...
+		cc = frappe.get_doc("Cost Center", uni("Admin"))
+		cc.parent_cost_center = uni("Research")  # ... a cost center moves meanwhile
+		cc.save()
+		status, message = finish(self.prepared(filters, "Started"))
+		self.assertEqual(status, "Error")
+		self.assertIn("cost centers of FS Uni were added, moved, renamed or disabled", message)
+		self.pl()  # run again on the new tree: published
+		self.assertEqual(finish(self.prepared(filters, "Started"))[0], "Completed")
+		# another company's hierarchy does not hold this company's result back
+		frappe.get_doc(
+			doctype="Cost Center", cost_center_name="Tex Probe", company=fs.TEX, is_group=0,
+			parent_cost_center=frappe.db.get_value("Cost Center", {"company": fs.TEX, "is_group": 1}),
+		).insert()  # fmt: skip
+		self.assertEqual(finish(self.prepared(filters, "Started"))[0], "Completed")
+		# a disabled cost center counts as a change too
+		self.pl()
+		frappe.db.set_value("Cost Center", uni("Library"), "disabled", 1)
+		self.assertEqual(finish(self.prepared(filters, "Started"))[0], "Error")
+
+	def test_xlsx_export_of_an_exact_custom_scope(self):
+		from openpyxl import load_workbook
+
+		self.configure(columns=[*COLUMNS[:5], ("RESEARCH", "Research", "Research", 0), COLUMNS[6]])
+		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", group_by=rv.CONFIGURED,
+			reporting_view=rv.CUSTOM, scope=frappe.as_json(rv.get_default_view(UNI)["scope"]))  # fmt: skip
+		params = frappe._dict(report_name="Advanced Profit and Loss", file_format_type="Excel",
+			filters=f, visible_idx=[], include_indentation=0)  # fmt: skip
+		_name, _ext, content = _export_query(params, {}, populate_response=False)
+		sheet = load_workbook(BytesIO(content)).active
+		header = [c.value for c in sheet[1]]
+		rows = [dict(zip(header, (c.value for c in row), strict=False)) for row in sheet.iter_rows(min_row=2)]
+		self.assertIn("Reporting View: Custom Scope", rows[0]["Line"])
+		self.assertIn("Research (own entries only)", rows[0]["Line"])
+		net = next(x for x in rows if x.get("Line Code") == "NET_PROFIT")
+		self.assertEqual(flt(net["Research: Actual"]), -5000)
+		self.assertEqual(flt(net["Total (Selected Scope): Actual"]), 75000)  # 50,000 + 30,000 - 5,000
+		params.filters = dict(f, reporting_view=rv.DEFAULT, scope=None, cost_center=[uni("Pharmacy")])
+		with self.assertRaisesRegex(frappe.ValidationError, "Cost Center filter cannot be combined"):
+			_export_query(params, {}, populate_response=False)
+
 	def test_templates_and_other_mappings_untouched(self):
 		self.configure()
 		self.assertEqual(st.load(st.LEGACY).hash, st.legacy().hash)

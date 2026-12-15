@@ -342,3 +342,9 @@ Amounts in Thousands,المبالغ بالآلاف
 Line (in thousands),البند (بالآلاف)
 Amounts in thousands,المبالغ بالآلاف
 Amounts are in thousands of {0}.,المبالغ بآلاف {0}.
+"The Cost Center filter cannot be combined with a Reporting Scope: clear it, or choose the cost centers in Reporting Scope.",لا يمكن الجمع بين فلتر مركز التكلفة ونطاق التقرير: امسحه، أو اختر مراكز التكلفة من نطاق التقرير.
+"The Cost Center filter cannot be combined with the {0}: clear it, or choose the cost centers in Reporting Scope (Custom Scope).",لا يمكن الجمع بين فلتر مركز التكلفة و{0}: امسحه، أو اختر مراكز التكلفة من نطاق التقرير (نطاق مخصص).
+{0} (own entries only),{0} (قيوده فقط)
+"Outdated: the cost centers of {0} were added, moved, renamed or disabled while the report was running. Run it again.",قديم: أُضيفت مراكز تكلفة لـ {0} أو نُقلت أو أُعيدت تسميتها أو عُطّلت أثناء تشغيل التقرير. شغّله مرة أخرى.
+Custom Scope: the selected cost centers replace the {0}.,نطاق مخصص: مراكز التكلفة المختارة تحل محل {0}.
+own entries included,تشمل قيوده
