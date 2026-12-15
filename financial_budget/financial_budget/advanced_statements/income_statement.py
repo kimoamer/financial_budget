@@ -1,5 +1,8 @@
 """Advanced P&L: template lines from detailed actual (account + cost center), plan and last year.
 
+The lines, formulas and ratios come from the company's Financial Statement Template (statement_template);
+the engine itself has no fixed line.
+
 Every amount is a profit contribution until display: actual = credit - debit, plan = signed budget.
 The same current mapping is applied to Actual, Plan and Last Year.
 """
@@ -8,7 +11,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_years, flt, getdate
 
-from financial_budget.financial_budget.advanced_statements import readers, scope, templates
+from financial_budget.financial_budget.advanced_statements import readers, scope
+from financial_budget.financial_budget.advanced_statements import statement_template as st
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
 from financial_budget.financial_budget.advanced_statements.mapping import (
 	CONFLICT,
@@ -74,9 +78,9 @@ def build(filters):
 	ly_range, ly_months = _ly_range(
 		slices[0].company, f.fiscal_year, months, month_index, view, fy_differs, notes
 	)
-	_check_templates(slices)
+	definition = _definition(slices)
 
-	books = {}  # group key -> Book; None = the combined total
+	books = Books(definition)  # group key -> Book; None = the combined total
 	labels = {}
 	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
 	review_accounts, plan_flags = set(), {}
@@ -89,7 +93,7 @@ def build(filters):
 			show_plan = None
 			notes.append(_("Plan is hidden: {0}.").format("; ".join(sorted(set(reasons)))))
 	for order, s in enumerate(slices):
-		mapping = Mapping(s.company)
+		mapping = Mapping(s.company, definition=definition)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
 		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
 		ctx_sign.append((s.company, resolver.mode))
@@ -176,7 +180,7 @@ def build(filters):
 		if f.get("check_native"):  # the GL as posted: shares are not entries ERPNext could show
 			checks.append(_native_check(s, from_date, to_date, src_filters, _in_scope(posted, s)))
 
-	books.setdefault(None, Book())
+	books.book(None)
 	trees = {s.company: s.tree for s in slices}
 
 	def plan_flag(d):
@@ -193,7 +197,8 @@ def build(filters):
 
 	for book in books.values():
 		_line_plan_status(book.lines, book.details, plan_flag if show_plan else None)
-		_totals(book.lines)
+		_totals(book.lines, definition)
+		_check_net(book, definition)
 	total = books[None]
 	margins_open = total.unclassified["actual"] > TOLERANCE or total.unclassified["plan"] > TOLERANCE
 	groups = (
@@ -201,7 +206,7 @@ def build(filters):
 		if dimension == "Combined"
 		else sorted((k for k in books if k is not None), key=lambda k: labels[k][0])
 	)
-	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None)
+	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition)
 	for r in rows:
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
@@ -238,6 +243,7 @@ def build(filters):
 		mapping_hash=_per_company(ctx_mapping),
 		sign_mode=_per_company(ctx_sign),
 		allocated=bool(windows),
+		template=f"{definition.name} ({_('version')} {definition.version}, {definition.hash})",
 	)
 	check = _merge_checks(checks)
 	coverage = set(plan_flags.values()) | {d.plan_status for d in total.details.values() if d.plan_status}
@@ -256,11 +262,22 @@ def build(filters):
 	return rows, summary, notes, ctx, [(g, labels[g][1]) for g in groups]
 
 
+class Books(dict):
+	def __init__(self, definition):
+		super().__init__()
+		self.definition = definition
+
+	def book(self, key):
+		if key not in self:
+			self[key] = Book(self.definition)
+		return self[key]
+
+
 class Book:
 	"""Template lines and account/cost center details of one column group."""
 
-	def __init__(self):
-		self.lines = {code: _blank() for code, *_r in templates.PL_ROWS}
+	def __init__(self, definition):
+		self.lines = {code: _blank() for code in definition.amount_codes}
 		self.details = {}
 		self.unclassified = {"actual": 0.0, "plan": 0.0, "ly": 0.0, "conflict": 0.0}
 
@@ -271,7 +288,7 @@ def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, una
 	its own detail row so it is never shown as an entry posted on `cc`."""
 	res = res or mapping.resolve(account, cc)
 	for key in {None, group_key}:
-		book = books.setdefault(key, Book())
+		book = books.book(key)
 		line = book.lines[res.code]
 		line[field] = flt(line[field]) + amount
 		d = book.details.setdefault(
@@ -388,20 +405,41 @@ def _ly_range(company, fiscal_year, months, month_index, view, fy_differs, notes
 	return (start, prev_months[month_index - 1][1]), prev_months
 
 
-def _check_templates(slices):
-	"""Rows are joined by template line code: every company must report on the same template."""
+def _definition(slices):
+	"""The P&L template every company of the report uses. Rows are joined by line code, so companies
+	on different templates (or versions of one) are refused, never merged by code or label. A company
+	without a mapping has no rules: its amounts go to the unclassified lines of that template."""
 	used = {}
 	for s in slices:
 		doc = get_mapping_doc(s.company)
-		used.setdefault(doc.template if doc else None, []).append(s.company)
-	named = {t: c for t, c in used.items() if t}
-	if len(named) > 1:
+		if doc:
+			d = st.for_mapping(doc)
+			used.setdefault(d.identity, (d, []))[1].append(s.company)
+	if len(used) > 1:
 		frappe.throw(
-			_("Companies use different statement templates and cannot be combined: {0}").format(
-				"; ".join(f"{t}: {', '.join(c)}" for t, c in named.items())
+			_(
+				"Companies use different statement templates and cannot be combined: {0}. Run each company on its own."
+			).format(
+				"; ".join(f"{d.name} ({_('version')} {d.version}): {', '.join(c)}" for d, c in used.values())
 			),
 			title=_("Incompatible templates"),
 		)
+	return next(iter(used.values()))[0] if used else st.legacy()
+
+
+def _check_net(book, definition):
+	"""The final line must equal every amount read (income - expenses): a template can never leave out
+	or double an amount. Validation makes this hold; the statement is refused if it ever does not."""
+	for field in ("actual", "plan", "ly"):
+		read = sum(flt(d[field]) for d in book.details.values())
+		shown = flt(book.lines[definition.net][field])
+		if abs(shown - read) > TOLERANCE:
+			frappe.throw(
+				_(
+					"{0} ({1}) is {2} but income minus expenses is {3}: template {4} is not reconciled, so the statement is not shown."
+				).format(definition.label(definition.net), _(field), shown, read, definition.name),
+				title=_("Net result not reconciled"),
+			)
 
 
 def _per_company(pairs):
@@ -488,7 +526,7 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 		unallocated = False
 		if r.dimension in cc_groups:
 			if mapping.has_split_below(r.account, r.dimension):
-				code = templates.UNCLASSIFIED[acc.root_type]
+				code = mapping.unclassified[acc.root_type]
 				_flag(flags, at, "Unallocated Plan (no unique line)")
 			unallocated = True
 		for i, (start, end) in enumerate(ranges):
@@ -540,8 +578,8 @@ def _line_plan_status(lines, details, plan_flag):
 			line.plan_status = PLANNED
 
 
-def _totals(lines):
-	for code, parts in templates.PL_TOTALS.items():
+def _totals(lines, definition):
+	for code, parts in definition.totals:  # dependency order: a total after the totals it adds
 		t = lines[code]
 		for field in ("actual", "ly", "plan"):
 			values = [lines[p][field] for p in parts]
@@ -590,18 +628,28 @@ def _measures(item, display, has_plan, has_ly, base=None):
 		growth_pct=(actual - ly) / abs(ly) * 100 if has_ly and abs(flt(ly)) > TOLERANCE else None,
 	)
 	if base is not None:  # ratios from this group's own totals, never an average of percentages
-		out.actual_pct = _pct(actual, flt(base.actual))
-		out.plan_pct = _pct(plan, flt(base.plan)) if plan is not None and base.plan is not None else None
-		out.ly_pct = _pct(ly, flt(base.ly)) if has_ly else None
+		out.actual_pct = _pct(actual, base.actual)
+		out.plan_pct = _pct(plan, base.plan) if plan is not None and base.plan is not None else None
+		out.ly_pct = _pct(ly, base.ly) if has_ly else None
 	return out
 
 
-def _with_groups(row, books, groups, pick, display, has_plan, has_ly, base_code=None):
+def _shown(book, definition, code):
+	"""Shown actual, plan and last year of a line (display sign applied)."""
+	line, display = book.lines[code], definition.by_code[code].display
+	return frappe._dict(
+		actual=display * flt(line.actual),
+		plan=None if line.plan is None else display * flt(line.plan),
+		ly=display * flt(line.ly),
+	)
+
+
+def _with_groups(row, books, groups, pick, display, has_plan, has_ly, base_of=None):
 	for i, g in enumerate(groups):
 		item = pick(books[g])
 		if item is None:
 			continue
-		base = books[g].lines[base_code] if base_code else None
+		base = base_of(books[g]) if base_of else None
 		m = _measures(item, display, has_plan, has_ly, base)
 		for k in GROUP_MEASURES:
 			if m.get(k) is not None:
@@ -609,43 +657,102 @@ def _with_groups(row, books, groups, pick, display, has_plan, has_ly, base_code=
 	return row
 
 
-def _rows(books, groups, f, margins_open, has_plan, has_ly):
-	ratio = {num: (text, den) for text, num, den in templates.PL_RATIOS}
+def _ratio_row(r, books, groups, definition, has_plan, has_ly):
+	"""A Ratio line: numerator / denominator of this group's totals, never a sum of percentages."""
+
+	def values(book):
+		num = _shown(book, definition, r.numerator_line)
+		den = _shown(book, definition, r.denominator_line)
+		plan = has_plan and num.plan is not None and den.plan is not None
+		return frappe._dict(
+			actual_pct=_pct(num.actual, den.actual),
+			plan_pct=_pct(num.plan, den.plan) if plan else None,
+			ly_pct=_pct(num.ly, den.ly) if has_ly else None,
+		)
+
+	row = frappe._dict(
+		line=definition.label(r.line_code),
+		line_code=r.line_code,
+		row_kind=r.kind,
+		indent=r.indent,
+		bold=1 if r.highlight else 0,
+		ratio_base=_(r.ratio_label)
+		if r.ratio_label
+		else f"{definition.label(r.numerator_line)} / {definition.label(r.denominator_line)}",
+		**values(books[None]),
+	)
+	for i, g in enumerate(groups):
+		if (v := values(books[g]).actual_pct) is not None:
+			row[f"g{i}_actual_pct"] = v
+	return row
+
+
+def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
 	total = books[None]
 	out = []
-	for code, label_text, kind, display, _roots in templates.PL_ROWS:
+	for r in definition.rows:
+		code, kind, display = r.line_code, r.kind, r.display
+		if r.line_type == st.HEADING:  # presentation only: a heading never carries an amount
+			out.append(
+				frappe._dict(
+					line=definition.label(code),
+					line_code=code,
+					row_kind=kind,
+					indent=r.indent,
+					bold=1 if r.highlight else 0,
+				)
+			)
+			continue
+		if r.line_type == st.RATIO:
+			out.append(_ratio_row(r, books, groups, definition, has_plan, has_ly))
+			continue
 		line = total.lines[code]
-		text, den = ratio.get(code, (None, None))
-		m = _measures(line, display, has_plan, has_ly, total.lines[den] if den else None)
+		den = r.denominator_line
+
+		def base_of(book, den=den):
+			return _shown(book, definition, den) if den else None
+
+		m = _measures(line, display, has_plan, has_ly, base_of(total))
 		row = frappe._dict(
-			line=_(label_text),
+			line=definition.label(code),
 			line_code=code,
 			row_kind=kind,
-			indent=0,  # a total sums the lines above it: same level, never a parent of what follows
-			bold=1 if kind == "total" else 0,
+			indent=r.indent,  # a total sums the lines it names, never the rows indented under it
+			bold=1 if r.highlight else 0,
 			plan_status=line.get("plan_status") if has_plan else None,
 			status=_("Not verified: unclassified amounts")
-			if code in templates.PL_MARGINS and margins_open
+			if code in definition.margins and margins_open
 			else None,
 			**m,
 		)
 		if den:
-			row.ratio_base = _(text)
-		if kind == "unclassified" and not any(
+			row.ratio_base = (
+				_(r.ratio_label) if r.ratio_label else _("% of {0}").format(definition.label(den))
+			)
+		if (r.line_type == st.SYSTEM or r.hide_if_zero) and not any(
 			abs(flt(b.lines[code].get(k) or 0)) > TOLERANCE
 			for b in books.values()
 			for k in ("actual", "plan", "ly")
 		):
 			continue
 		out.append(
-			_with_groups(row, books, groups, lambda b, c=code: b.lines[c], display, has_plan, has_ly, den)
+			_with_groups(
+				row,
+				books,
+				groups,
+				lambda b, c=code: b.lines[c],
+				display,
+				has_plan,
+				has_ly,
+				base_of if den else None,
+			)
 		)
 		if line.get("unallocated_plan"):
 			disclosure = frappe._dict(
 				line=_("of which Unallocated Plan (parent cost center budget)"),
 				line_code=code,
 				row_kind="disclosure",
-				indent=1,
+				indent=r.indent + 1,
 				plan=display * flt(line.unallocated_plan),
 				status=_("Included above"),
 			)
@@ -666,7 +773,7 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 					line=d.account + (f" / {d.cost_center}" if d.cost_center else "") + share,
 					line_code=code,
 					row_kind="detail",
-					indent=1,
+					indent=r.indent + 1,
 					account=d.account,
 					cost_center=d.cost_center,
 					company=d.company,

@@ -1,0 +1,25 @@
+{
+ "template_name": "University v1",
+ "version": "1",
+ "lines": "university_v1.csv",
+ "categories": {
+  "Tuition Fees": "TUITION",
+  "Others Student services": "STUDENT_SERVICES",
+  "Research Fees": "RESEARCH",
+  "Revenues-Donation": "DONATIONS",
+  "Scholarship  Discount": "SCHOLARSHIP",
+  "Salaries & Overheads": "SALARIES",
+  "Operation & Maintenance": "OPERATIONS",
+  "Marketing": "MARKETING",
+  "Depreciation": "DEPRECIATION",
+  "BANK CHARGES": "BANK_CHARGES",
+  "Interest": "INTEREST"
+ },
+ "review": {
+  "43400 - Interest Of Time Deposit - HUS": "Interest income is classified as Other Student Services in the sheet: kept, for review.",
+  "64111 - Income Tax Exp. - HUS": "Income tax is classified as Operation & Maintenance in the sheet: kept, for review.",
+  "64112 - Deferred tax Exp. - HUS": "Deferred tax is classified as Operation & Maintenance in the sheet: kept, for review.",
+  "63112 - Exchange Gain/Loss - HUS": "Exchange gain/loss is classified as Bank Charges in the sheet: kept, for review.",
+  "63114 - Gain/Loss on Asset Disposal - HUS": "Gain/loss on asset disposal is classified as Operation & Maintenance in the sheet: kept, for review."
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "workbook_sheet": "Maping",
+ "company_row": "Heliopolis University El Salam - HUS",
+ "erpnext": "not checked: the company is not on this site; run on a copy of the university site",
+ "template": "University v1",
+ "template_lines": 20,
+ "template_problems": [],
+ "mapping_rules": {
+  "Ready": 109,
+  "Ready (review)": 5,
+  "No rule": 1
+ },
+ "allocation_sources": 117,
+ "allocation_rules": {
+  "Blocked": 70,
+  "Ready": 375,
+  "Ambiguous": 140,
+  "Duplicate": 5
+ },
+ "targets": {
+  "Pharmacy": "1011 - Pharmacy - HUS",
+  "Engineering": "1010 - Engineering - HUS",
+  "Business & Economics": "1012 - Business & Economics - HUS",
+  "Physical Therapy": "1013 - Physical Therapy - HUS",
+  "Organic Agriculture": "1014 - Organic Agriculture - HUS"
+ },
+ "target_notes": {
+  "Pharmacy": "2 cost centers match 'Pharmacy': 1011 - Pharmacy - HUS, 10111 - Pharmacy store - HUS; 1011 - Pharmacy - HUS chosen (exact name, no percentages of its own): to confirm",
+  "Physical Therapy": "2 cost centers match 'Physical Therapy': 1013 - Physical Therapy - HUS, 1310 - physical therapy clinic - HUS; 1013 - Physical Therapy - HUS chosen (exact name, no percentages of its own): to confirm",
+  "Organic Agriculture": "3 cost centers match 'Organic Agriculture': 6100 - OA - Organic Agriculture - HUS, 1014 - Organic Agriculture - HUS, 9100 - COAE ( organic agriculture in Egypt ) - HUS; 1014 - Organic Agriculture - HUS chosen (exact name, no percentages of its own): to confirm"
+ },
+ "cost_centers_without_percentages": [
+  "9018 - Communication - HUS",
+  "1010 - Engineering - HUS",
+  "1011 - Pharmacy - HUS",
+  "1012 - Business & Economics - HUS",
+  "1013 - Physical Therapy - HUS",
+  "1014 - Organic Agriculture - HUS",
+  "1310 - physical therapy clinic - HUS",
+  "10111 - Pharmacy store - HUS",
+  "10141 - Soil Lab - HUS",
+  "10143 - Biodynamic - HUS"
+ ],
+ "percentage_precision": 3
+}

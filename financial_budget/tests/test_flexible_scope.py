@@ -28,7 +28,6 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from financial_budget.financial_budget.advanced_statements import income_statement, scope
-from financial_budget.financial_budget.advanced_statements import mapping as mapping_module
 from financial_budget.financial_budget.budget_reader import COVERED_BY_PARENT
 from financial_budget.financial_budget.report.advanced_profit_and_loss import (
 	advanced_profit_and_loss as report,
@@ -359,14 +358,26 @@ class TestFlexibleScope(FrappeTestCase):
 
 	# template compatibility: blocked with the reason, never a silent drop
 	def test_incompatible_templates_are_refused(self):
-		real = mapping_module.get_mapping_doc
-		with patch.object(
-			income_statement,
-			"get_mapping_doc",
-			lambda c: frappe._dict(template="Services v1") if c == TEX else real(c),
-		):
-			with self.assertRaisesRegex(frappe.ValidationError, "different statement templates"):
-				self.run_pl([entry(FOODS), entry(TEX)])
+		from financial_budget.financial_budget.advanced_statements import statement_template as st
+		from financial_budget.financial_budget.doctype.financial_statement_template.financial_statement_template import (
+			new_version,
+		)
+
+		v1 = st.seed_manufacturing().name
+		v2 = frappe.get_doc("Financial Statement Template", new_version(v1, "Manufacturing v2 (test)", "2"))
+		v2.lines[0].line_label = "Export Revenue"  # same codes, another version: not the same template
+		v2.status = "Active"
+		v2.save()
+		tex = frappe.get_doc("Financial Statement Mapping", {"company": TEX})
+		tex.pl_template = v2.name
+		tex.save()
+		with self.assertRaisesRegex(frappe.ValidationError, "different statement templates"):
+			self.run_pl([entry(FOODS), entry(TEX)])
+		tex.pl_template = v1  # the seeded v1 is the built-in v1 of FOODS (no P&L Template): combined
+		tex.save()
+		combined = self.run_pl([entry(FOODS), entry(TEX)]).lines["REV_LOCAL"].actual
+		alone = [self.run_pl([entry(c)]).lines["REV_LOCAL"].actual for c in (FOODS, TEX)]
+		self.assertEqual(combined, sum(alone))
 		# a company without any mapping is shown as unclassified, never dropped
 		frappe.delete_doc(
 			"Financial Statement Mapping",

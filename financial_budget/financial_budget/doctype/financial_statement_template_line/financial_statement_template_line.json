@@ -1,0 +1,146 @@
+{
+ "creation": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "module": "Financial Budget",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "name": "Financial Statement Template Line",
+ "istable": 1,
+ "editable_grid": 0,
+ "permissions": [],
+ "fields": [
+  {
+   "fieldname": "line_code",
+   "fieldtype": "Data",
+   "label": "Line Code",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Stable identifier, e.g. TUITION. Mapping rules and formulas use it; renaming the label never changes it."
+  },
+  {
+   "fieldname": "line_label",
+   "fieldtype": "Data",
+   "label": "Line Label",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "arabic_label",
+   "fieldtype": "Data",
+   "label": "Arabic Label"
+  },
+  {
+   "fieldname": "line_type",
+   "fieldtype": "Select",
+   "label": "Line Type",
+   "options": "Mapped\nHeading\nTotal\nRatio\nSystem",
+   "default": "Mapped",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "system_role",
+   "fieldtype": "Select",
+   "label": "System Role",
+   "options": "\nNet Result\nUnclassified Income\nUnclassified Expense",
+   "depends_on": "eval:in_list(['Total','System'], doc.line_type)",
+   "description": "Protected concepts: the final result (a Total) and the lines that receive unmapped accounts (System)."
+  },
+  {
+   "fieldname": "parent_line",
+   "fieldtype": "Data",
+   "label": "Parent Line",
+   "description": "Code of a Heading above it (presentation only: amounts are never rolled up to a heading)."
+  },
+  {
+   "fieldname": "column_break_def",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allowed_account_roots",
+   "fieldtype": "Data",
+   "label": "Allowed Account Roots",
+   "depends_on": "eval:doc.line_type=='Mapped'",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Income, Expense (comma separated)."
+  },
+  {
+   "fieldname": "display_sign",
+   "fieldtype": "Select",
+   "label": "Display Sign",
+   "options": "Natural\nReversed",
+   "default": "Natural",
+   "depends_on": "eval:in_list(['Mapped','Total','System'], doc.line_type)",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Presentation only. Reversed shows a cost or deduction as a positive number."
+  },
+  {
+   "fieldname": "formula",
+   "fieldtype": "Small Text",
+   "label": "Formula",
+   "depends_on": "eval:doc.line_type=='Total'",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Line codes joined by +, e.g. TOTAL_REVENUE + SCHOLARSHIP. Amounts carry their sign: a cost is already negative."
+  },
+  {
+   "fieldname": "numerator_line",
+   "fieldtype": "Data",
+   "label": "Numerator Line",
+   "depends_on": "eval:doc.line_type=='Ratio'"
+  },
+  {
+   "fieldname": "denominator_line",
+   "fieldtype": "Data",
+   "label": "Denominator Line",
+   "depends_on": "eval:doc.line_type!='Heading'",
+   "description": "On a Ratio line: the denominator. On another line: the base of its % column."
+  },
+  {
+   "fieldname": "ratio_label",
+   "fieldtype": "Data",
+   "label": "Ratio Label",
+   "depends_on": "eval:doc.denominator_line"
+  },
+  {
+   "fieldname": "indent",
+   "fieldtype": "Int",
+   "label": "Indent"
+  },
+  {
+   "fieldname": "hide_if_zero",
+   "fieldtype": "Check",
+   "label": "Hide If Zero"
+  },
+  {
+   "fieldname": "highlight",
+   "fieldtype": "Check",
+   "label": "Highlight"
+  }
+ ],
+ "field_order": [
+  "line_code",
+  "line_label",
+  "arabic_label",
+  "line_type",
+  "system_role",
+  "parent_line",
+  "column_break_def",
+  "allowed_account_roots",
+  "display_sign",
+  "formula",
+  "numerator_line",
+  "denominator_line",
+  "ratio_label",
+  "indent",
+  "hide_if_zero",
+  "highlight"
+ ]
+}

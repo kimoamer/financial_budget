@@ -1,0 +1,21 @@
+line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight
+REVENUE,Revenue,الإيرادات,Heading,,,,,,,,,0,0,1
+TUITION,Tuition Fees,الرسوم الدراسية,Mapped,,REVENUE,Income,Natural,,,TOTAL_REVENUE,% of Total Revenue,1,0,0
+STUDENT_SERVICES,Other Student Services,خدمات طلابية أخرى,Mapped,,REVENUE,Income,Natural,,,TOTAL_REVENUE,% of Total Revenue,1,0,0
+RESEARCH,Research Fees,إيرادات البحوث,Mapped,,REVENUE,Income,Natural,,,TOTAL_REVENUE,% of Total Revenue,1,0,0
+DONATIONS,Revenues-Donation,إيرادات التبرعات,Mapped,,REVENUE,Income,Natural,,,TOTAL_REVENUE,% of Total Revenue,1,0,0
+TOTAL_REVENUE,Total Revenue,إجمالي الإيرادات,Total,,,,Natural,TUITION + STUDENT_SERVICES + RESEARCH + DONATIONS,,,,0,0,1
+SCHOLARSHIP,Scholarship Discount,خصم المنح الدراسية,Mapped,,,"Income, Expense",Reversed,,,TOTAL_REVENUE,% of Total Revenue,0,0,0
+NET_REVENUE,Net Revenue,صافي الإيرادات,Total,,,,Natural,TOTAL_REVENUE + SCHOLARSHIP,,,,0,0,1
+EXPENSES,Expenses,المصروفات,Heading,,,,,,,,,0,0,1
+SALARIES,Salaries & Overheads,الرواتب والأعباء,Mapped,,EXPENSES,Expense,Reversed,,,NET_REVENUE,% of Net Revenue,1,0,0
+OPERATIONS,Operation & Maintenance,التشغيل والصيانة,Mapped,,EXPENSES,Expense,Reversed,,,NET_REVENUE,% of Net Revenue,1,0,0
+MARKETING,Marketing,التسويق,Mapped,,EXPENSES,Expense,Reversed,,,NET_REVENUE,% of Net Revenue,1,0,0
+OPERATING_SURPLUS,Operating Surplus,فائض التشغيل,Total,,,,Natural,NET_REVENUE + SALARIES + OPERATIONS + MARKETING,,NET_REVENUE,Operating Margin %,0,0,1
+DEPRECIATION,Depreciation,الإهلاك,Mapped,,,Expense,Reversed,,,,,0,0,0
+BANK_CHARGES,Bank Charges,المصروفات البنكية,Mapped,,,Expense,Reversed,,,,,0,0,0
+INTEREST,Interest,الفوائد,Mapped,,,Expense,Reversed,,,,,0,0,0
+UNCL_INCOME,Unclassified Income,إيرادات غير مصنفة,System,Unclassified Income,,,Natural,,,,,0,1,0
+UNCL_EXPENSE,Unclassified Expense,مصروفات غير مصنفة,System,Unclassified Expense,,,Reversed,,,,,0,1,0
+NET_SURPLUS,Net Surplus,صافي الفائض,Total,Net Result,,,Natural,OPERATING_SURPLUS + DEPRECIATION + BANK_CHARGES + INTEREST + UNCL_INCOME + UNCL_EXPENSE,,,,0,0,1
+NET_MARGIN,Net Surplus Margin,هامش صافي الفائض,Ratio,,,,,,NET_SURPLUS,NET_REVENUE,Net Surplus % of Net Revenue,0,0,0

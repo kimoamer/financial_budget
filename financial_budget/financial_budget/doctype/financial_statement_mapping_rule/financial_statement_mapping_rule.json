@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -29,12 +29,13 @@
   },
   {
    "fieldname": "report_line",
-   "fieldtype": "Select",
-   "options": "\nREV_EXPORT\nREV_LOCAL\nREV_DISCOUNT\nCOGS_RAW\nCOGS_MFG\nOI\nOPEX_SELL\nOPEX_ADMIN\nDEP\nINT\nFX\nTAX\nBS_FIXED\nBS_NONCURRENT_OTHER\nBS_INVENTORY\nBS_RECEIVABLE\nBS_DEBTORS\nBS_CASH\nBS_PROVISIONS\nBS_PAYABLE\nBS_CREDITORS\nBS_RELATED\nBS_OVERDRAFT\nBS_CAPITAL\nBS_RETAINED\nBS_LOANS\nBS_LEASING\nBS_DEFERRED_TAX",
+   "fieldtype": "Autocomplete",
+   "options": "",
    "label": "Report Line",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 2
+   "columns": 2,
+   "description": "A Mapped line of the P&L Template, or a Balance Sheet line."
   },
   {
    "fieldname": "line_label",

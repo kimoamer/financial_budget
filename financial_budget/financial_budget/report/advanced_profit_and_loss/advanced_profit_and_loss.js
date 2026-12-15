@@ -49,7 +49,7 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 	formatter(value, row, column, data, default_formatter) {
 		let out = default_formatter(value, row, column, data);
 		if (!data) return out;
-		if (data.row_kind === "total") out = `<b>${out}</b>`;
+		if (data.bold) out = `<b>${out}</b>`;
 		if (column.fieldname === "favourable" && value) {
 			out = `<span class="indicator-pill ${value === __("Favourable") ? "green" : "red"}">${out}</span>`;
 		}

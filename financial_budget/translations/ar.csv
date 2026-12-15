@@ -265,3 +265,19 @@ Nothing selected,لم يتم اختيار شيء
 Selection,الاختيار
 Select at least one company or cost center.,اختر شركة أو مركز تكلفة واحداً على الأقل.
 Posted GL vs ERPNext P&L,القيود المرحّلة مقابل قائمة الدخل في ERPNext
+Financial Statement Template,قالب القوائم المالية
+Financial Statement Template Line,بند قالب القوائم المالية
+P&L Template,قالب قائمة الدخل
+Balance Sheet Template,قالب الميزانية العمومية
+Statement Lines,بنود القائمة
+Validate Template,التحقق من القالب
+Preview Statement,معاينة القائمة
+Activate Template,تفعيل القالب
+Import Statement Lines,استيراد بنود القائمة
+Duplicate as New Version,نسخ كإصدار جديد
+Net result not reconciled,صافي النتيجة غير مطابق
+Rules to remap,قواعد تحتاج إعادة ربط
+Invalid template,قالب غير صالح
+To fix before activation,يجب إصلاحه قبل التفعيل
+Incompatible templates,قوالب غير متوافقة
+P&L template {0}.,قالب قائمة الدخل {0}.

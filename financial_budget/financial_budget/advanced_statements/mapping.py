@@ -13,7 +13,11 @@ import json
 import frappe
 from frappe import _
 
-from financial_budget.financial_budget.advanced_statements import templates, temporary_allocation
+from financial_budget.financial_budget.advanced_statements import (
+	statement_template,
+	templates,
+	temporary_allocation,
+)
 
 MAPPED, UNMAPPED, CONFLICT = "Mapped", "Unmapped", "Conflict"
 NO_RULE_WIDTH = 10**12  # a rule without cost center ranks after every cost center rule
@@ -35,6 +39,9 @@ def config_hash(doc):
 			(r.account, r.cost_center or "", r.report_line, r.sign_policy or "") for r in doc.get("rules", [])
 		),
 	}
+	if doc.get("pl_template"):  # only when selected: a mapping on the built-in v1 keeps its hash
+		definition = statement_template.for_mapping(doc)
+		payload["pl_template"] = [definition.name, definition.version, definition.hash]
 	allocation = temporary_allocation.config(doc)
 	if allocation:  # only when enabled: every other mapping keeps its hash
 		payload["allocation"] = allocation
@@ -46,9 +53,12 @@ class Resolution(frappe._dict):
 
 
 class Mapping:
-	def __init__(self, company, doc=None, rules=None):
+	def __init__(self, company, doc=None, rules=None, definition=None):
 		self.company = company
 		self.doc = doc if doc is not None else get_mapping_doc(company)
+		# P&L structure: the mapping's template (or the one shared by a combined report)
+		self.definition = definition or statement_template.for_mapping(self.doc)
+		self.unclassified = {**templates.UNCLASSIFIED, **self.definition.unclassified}
 		self.accounts = {
 			a.name: a
 			for a in frappe.get_all(
@@ -122,15 +132,13 @@ class Mapping:
 		ranked = self.candidates(account, cost_center)
 		res = Resolution(account=account, cost_center=cost_center, root_type=root, rule=None, shadowed=[])
 		if not ranked:
-			res.update(code=templates.UNCLASSIFIED.get(root), status=UNMAPPED)
+			res.update(code=self.unclassified.get(root), status=UNMAPPED)
 		else:
 			top = [r for rank, r in ranked if rank == ranked[0][0]]
 			res.shadowed = [r.idx for rank, r in ranked if rank != ranked[0][0]]
 			targets = {r.report_line for r in top}
 			if len(targets) > 1:
-				res.update(
-					code=templates.UNCLASSIFIED.get(root), status=CONFLICT, conflict=[r.idx for r in top]
-				)
+				res.update(code=self.unclassified.get(root), status=CONFLICT, conflict=[r.idx for r in top])
 			else:
 				res.update(code=top[0].report_line, status=MAPPED, rule=top[0].idx)
 		self._cache[key] = res
@@ -177,10 +185,68 @@ class Mapping:
 		return {c for c in codes if c != own}
 
 
+def line_codes(definition):
+	"""Codes a rule may target with their allowed roots: the template's Mapped lines and the
+	Balance Sheet lines (the Balance Sheet keeps the fixed v1 structure)."""
+	bs = {code: roots for code, _l, kind, _d, roots in templates.BS_ROWS if kind == "line"}
+	return {**bs, **definition.mappable}
+
+
+def line_label(definition, code):
+	return definition.label(code) if code in definition.by_code else templates.label(code)
+
+
+def compatibility(doc, definition):
+	"""How the rules of `doc` fit `definition`: compatible, missing line, invalid account root.
+	Nothing is changed: rules that do not fit must be remapped by the user."""
+	codes = line_codes(definition)
+	accounts = dict(
+		frappe.get_all("Account", filters={"company": doc.company}, fields=["name", "root_type"], as_list=1)
+	)
+	out = frappe._dict(compatible=[], missing=[], invalid_root=[])
+	for row in doc.get("rules", []):
+		item = frappe._dict(
+			idx=row.idx, account=row.account, cost_center=row.cost_center, report_line=row.report_line
+		)
+		if row.account not in accounts:
+			continue  # reported as an account of another company
+		if row.report_line not in codes:
+			out.missing.append(item)
+		elif accounts.get(row.account) not in codes[row.report_line]:
+			out.invalid_root.append(frappe._dict(item, root_type=accounts.get(row.account)))
+		else:
+			out.compatible.append(item)
+	return out
+
+
 def validate_rules(doc):
 	"""Server-side checks for the mapping document (company, root, CC, sign consistency)."""
-	codes = templates.line_codes()
 	mapping = Mapping(doc.company, doc=doc)
+	definition = mapping.definition
+	codes = line_codes(definition)
+	fit = compatibility(doc, definition)
+	if fit.missing or fit.invalid_root:  # every row that does not fit, never only the first
+		frappe.throw(
+			"<br>".join(
+				[_("These rules do not fit P&L template {0}; remap them:").format(definition.name)]
+				+ [
+					_("Row {0}: {1} → {2} is not a line of the template").format(
+						r.idx, r.account, r.report_line
+					)
+					for r in fit.missing
+				]
+				+ [
+					_("Row {0}: a {1} account cannot be shown in {2} (allowed: {3})").format(
+						r.idx,
+						_(r.root_type or "?"),
+						line_label(definition, r.report_line),
+						", ".join(_(x) for x in codes[r.report_line]),
+					)
+					for r in fit.invalid_root
+				]
+			),
+			title=_("Rules to remap"),
+		)
 	seen = {}
 	for row in doc.get("rules", []):
 		acc = mapping.accounts.get(row.account)
@@ -190,22 +256,7 @@ def validate_rules(doc):
 					row.idx, row.account, doc.company
 				)
 			)
-		if row.report_line not in codes:
-			frappe.throw(
-				_("Row {0}: {1} is not a mappable line (totals and formulas cannot be mapped)").format(
-					row.idx, row.report_line
-				)
-			)
-		if acc.root_type not in codes[row.report_line]:
-			frappe.throw(
-				_("Row {0}: a {1} account cannot be shown in {2} (allowed: {3})").format(
-					row.idx,
-					_(acc.root_type),
-					templates.label(row.report_line),
-					", ".join(_(r) for r in codes[row.report_line]),
-				)
-			)
-		is_pl = templates.statement_of(row.report_line) == "pl"
+		is_pl = row.report_line in definition.mappable
 		if row.cost_center:
 			if not is_pl:
 				frappe.throw(
@@ -221,7 +272,7 @@ def validate_rules(doc):
 				)
 		if row.sign_policy and not is_pl:
 			frappe.throw(_("Row {0}: Plan Sign Policy only applies to P&L accounts").format(row.idx))
-		row.line_label = templates.label(row.report_line)
+		row.line_label = line_label(definition, row.report_line)
 		key = (row.account, row.cost_center or "")
 		if key in seen and seen[key].report_line != row.report_line:
 			frappe.throw(
@@ -229,7 +280,7 @@ def validate_rules(doc):
 					row.idx,
 					row.account,
 					row.cost_center or "",
-					templates.label(seen[key].report_line),
+					line_label(definition, seen[key].report_line),
 					seen[key].idx,
 				)
 			)

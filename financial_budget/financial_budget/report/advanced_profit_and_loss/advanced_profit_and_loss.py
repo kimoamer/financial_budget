@@ -1,4 +1,4 @@
-"""Advanced Profit and Loss (manufacturing template): Plan, Actual, Variance, Last Year by line."""
+"""Advanced Profit and Loss: Plan, Actual, Variance, Last Year by line of the company's P&L template."""
 
 import frappe
 from frappe import _
@@ -142,6 +142,7 @@ def _message(s, notes, currency=None):
 		_(
 			"Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
 		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode)),
+		_("P&L template {0}.").format(s.template),
 	]
 	if s.get("combined"):
 		parts.append(
