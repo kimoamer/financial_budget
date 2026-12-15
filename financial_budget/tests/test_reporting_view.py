@@ -542,9 +542,11 @@ class TestReportingView(FrappeTestCase):
 		cols, rows, _m, *_ = execute(dict(f))
 		k_cols, k_rows, k_msg, *_ = execute(dict(f, in_thousands=1))
 		self.assertEqual([c["label"] for c in k_cols[1:]], [c["label"] for c in cols[1:]])
-		self.assertEqual(k_cols[0]["label"], "Line (in thousands)")
-		self.assertTrue(k_rows[0]["line"].endswith("| Amounts in thousands"))
+		cur = k_rows[1]["currency"]
+		self.assertEqual(k_cols[0]["label"], f"Line ({cur} '000)")
+		self.assertTrue(k_rows[0]["line"].endswith(f"| Amounts in {cur} '000"))
 		self.assertIn("Amounts are in thousands", k_msg)
+		self.assertEqual(execute(dict(f, in_thousands=1))[1], k_rows)  # each run scales once
 		checked = 0
 		for a, b in zip(rows, k_rows, strict=True):
 			for c in cols:
@@ -671,3 +673,92 @@ class TestReportingView(FrappeTestCase):
 		tex = frappe.get_doc(MAPPING, {"company": fs.TEX})
 		self.assertEqual(tex.config_hash, config_hash(tex))
 		self.assertFalse(tex.enable_default_reporting_view)
+
+	# Presentation: measure order, frozen Line column, unit, Excel panes
+	def test_measure_order_in_every_mode(self):
+		from financial_budget.financial_budget.report.advanced_profit_and_loss.advanced_profit_and_loss import (
+			execute,
+		)
+
+		self.configure()
+		order = ["last_year", "plan", "actual", "variance", "variance_pct", "growth_pct"]
+		base = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", allocation_view=ta.ORIGINAL)
+		modes = [
+			{"group_by": "Combined"},
+			{"group_by": rv.CONFIGURED, "reporting_view": rv.DEFAULT},
+			{"group_by": "Cost Center"},
+			{"group_by": "Business Unit"},
+			{"group_by": "Company"},
+			{"group_by": "Period", "periodicity": "Quarterly"},
+		]
+		for mode in modes:
+			for plan, ly in ((1, 1), (1, 0), (0, 1), (0, 0)):
+				f = dict(base, **mode, show_plan=plan, show_last_year=ly, show_ratios=1)
+				cols = execute(f)[0]
+				self.assertEqual(cols[0]["fieldname"], "line")
+				self.assertTrue(cols[0]["sticky"])
+				wanted = [m for m in order if (plan or m not in ("plan", "variance", "variance_pct"))]
+				wanted = [m for m in wanted if (ly or m not in ("last_year", "growth_pct"))]
+				fields = [c["fieldname"] for c in cols]
+				groups = sorted({x.split("_")[0] for x in fields if x[0] == "g" and x[1:2].isdigit()})
+				self.assertTrue(groups or mode["group_by"] == "Combined", mode)
+				for prefix in [*(g + "_" for g in groups), ""]:
+					got = [
+						x[len(prefix) :] for x in fields if x.startswith(prefix) and x[len(prefix) :] in order
+					]
+					self.assertEqual(got, wanted, (mode, plan, ly, prefix))
+				# the additional columns follow the measures
+				self.assertLess(fields.index(wanted[-1]), fields.index("actual_pct"))
+
+	def test_xlsx_freezes_header_and_line_column(self):
+		from openpyxl import load_workbook
+
+		from financial_budget.overrides import query_report as qr
+
+		self.configure()
+		self.assertEqual(frappe.override_whitelisted_method(qr.EXPORT), qr.OURS_EXPORT)
+		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_last_year=1,
+			group_by=rv.CONFIGURED, reporting_view=rv.DEFAULT, in_thousands=1)  # fmt: skip
+
+		def export(report, include_filters=0, **filters):
+			frappe.local.form_dict = frappe._dict(report_name=report, file_format_type="Excel",
+				filters=frappe.as_json(filters), visible_idx="[]", include_indentation=0,
+				include_filters=include_filters)  # fmt: skip
+			frappe.response.clear()
+			qr.export_query()
+			return load_workbook(BytesIO(frappe.response["filecontent"])).active
+
+		plain = _export_query(frappe._dict(report_name="Advanced Profit and Loss", file_format_type="Excel",
+			filters=f, visible_idx=[], include_indentation=0), {}, populate_response=False)[2]  # fmt: skip
+		plain = load_workbook(BytesIO(plain)).active
+		for include_filters in (0, 1):
+			sheet = export("Advanced Profit and Loss", include_filters, **f)
+			header = next(r for r in range(1, 30) if str(sheet.cell(r, 1).value).startswith("Line ("))
+			self.assertEqual(sheet.freeze_panes, f"B{header + 1}")
+			self.assertIn("'000)", sheet.cell(header, 1).value)  # the unit stays in the frozen header
+		self.assertIsNone(plain.freeze_panes)
+		sheet = export("Advanced Profit and Loss", **f)
+		# identical cells to Frappe's own export, in the same column order as the report
+		self.assertEqual(
+			[[c.value for c in r] for r in sheet.iter_rows()],
+			[[c.value for c in r] for r in plain.iter_rows()],
+		)
+		labels = [c["label"] for c in rv_execute(f)[0]]
+		self.assertEqual([c.value for c in sheet[1]], labels)
+		# other reports are exported untouched
+		other = export(
+			"General Ledger",
+			company=UNI,
+			from_date="2026-07-01",
+			to_date="2026-12-31",
+			group_by="Group by Voucher (Consolidated)",
+		)
+		self.assertIsNone(other.freeze_panes)
+
+
+def rv_execute(filters):
+	from financial_budget.financial_budget.report.advanced_profit_and_loss.advanced_profit_and_loss import (
+		execute,
+	)
+
+	return execute(dict(filters))

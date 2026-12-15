@@ -1,31 +1,37 @@
-"""Scoped override of frappe.desk.query_report.get_script.
+"""Scoped overrides of frappe.desk.query_report.get_script and export_query.
 
-Delegates to the previous implementation (another app's override or Frappe's own, so
-permission checks stay intact) and appends the budget filter script for the three
-standard financial reports only. Every other report is returned untouched.
+Each delegates to the previous implementation (another app's override or Frappe's own, so
+permission checks stay intact). get_script appends the budget filter script for the three
+standard financial reports only; export_query freezes the header row and the Line column of
+the Advanced Profit and Loss Excel file only. Every other report is returned untouched.
 """
 
 import json
 import os
+from io import BytesIO
 
 import frappe
+from frappe import _
 
 METHOD = "frappe.desk.query_report.get_script"
 OURS = "financial_budget.overrides.query_report.get_script"
 TARGETS = ("Profit and Loss Statement", "Balance Sheet", "Cash Flow")
+EXPORT = "frappe.desk.query_report.export_query"
+OURS_EXPORT = "financial_budget.overrides.query_report.export_query"
+FROZEN = "Advanced Profit and Loss"  # and the Custom Reports saved from it
 _JS_PATH = os.path.join(os.path.dirname(__file__), "..", "public", "js", "financial_report_budget.js")
 
 
-def previous_method():
+def previous_method(method=METHOD, ours=OURS):
 	"""The override registered before ours, else Frappe's original."""
-	chain = frappe.get_hooks("override_whitelisted_methods", {}).get(METHOD, [])
-	if OURS in chain:
-		before = chain[: chain.index(OURS)]
+	chain = frappe.get_hooks("override_whitelisted_methods", {}).get(method, [])
+	if ours in chain:
+		before = chain[: chain.index(ours)]
 		if before:
 			return frappe.get_attr(before[-1])
 	from frappe.desk import query_report
 
-	return query_report.get_script
+	return getattr(query_report, method.rsplit(".", 1)[1])
 
 
 def conflicts():
@@ -58,3 +64,34 @@ def get_script(report_name: str):
 		"\n//# sourceURL=financial_report_budget.js"
 	)
 	return result
+
+
+@frappe.whitelist()
+def export_query():
+	report = frappe.form_dict.get("report_name")
+	result = previous_method(EXPORT, OURS_EXPORT)()
+	response = frappe.response
+	if (
+		response.get("type") == "binary"
+		and str(response.get("filename", "")).endswith(".xlsx")
+		and FROZEN in (report, frappe.db.get_value("Report", report, "reference_report"))
+	):
+		response["filecontent"] = freeze_line_column(response["filecontent"])
+	return result
+
+
+def freeze_line_column(content):
+	"""Freeze the column header row and the Line column. The header follows the optional filter rows,
+	so it is found by its Line label (with or without the unit). Values and layout are unchanged."""
+	import openpyxl
+
+	book = openpyxl.load_workbook(BytesIO(content))
+	sheet = book.active
+	line = _("Line")
+	for row in range(1, min(sheet.max_row, 100) + 1):
+		if str(sheet.cell(row, 1).value or "").startswith(line):
+			sheet.freeze_panes = sheet.cell(row + 1, 2)
+			out = BytesIO()
+			book.save(out)
+			return out.getvalue()
+	return content

@@ -274,3 +274,56 @@ Fixes only: no change to amounts, allocation rules or templates.
 - **Race.** The AFS University answer was delayed by 2.5 s in the page.
   - AMC → AFS University → AMC: ended on AMC, Combined, no view, no error.
   - AFS University, then a scope applied meanwhile: the Custom Scope was kept.
+
+## 11. Presentation: frozen Line column, measure order, unit (on `version-15`)
+
+Presentation only: no amount, sign, mapping, allocation or template changes. Before and after (6b88413), 128 report cases (7 companies × 2 fiscal years × 10 views, including Configured Columns, Company and thousands) have identical values by fieldname: 2,494 rows, 53,830 cells. Summaries and messages are identical too. Only the column order changed, plus in thousands mode the Line label.
+
+### Frozen Line column
+
+- **Browser:** the Line column is a native frozen column of the installed DataTable (1.21.2): `sticky` on the column. Frappe keeps it through refreshes, filter and scope changes, every Columns By mode, sorting, column resizing and drill-down. No global CSS is added; the cells keep the theme's opaque background in light and dark mode.
+- **Arabic (RTL):** DataTable places frozen columns with `left` only and corrects the frozen header only for positive scrolling. Right to left, the Line cells covered the row numbers and the Line header scrolled away (screenshot 05). The report mirrors both on its own DataTable instance (`fb_rtl_freeze`); Frappe creates one per report it opens, so other reports are untouched.
+- **Saved Custom Reports:** their saved column list carries no sticky flag, so the report freezes the Line column on screen.
+- **Excel:** a scoped, chained override of `frappe.desk.query_report.export_query`, in the same pattern as the existing `get_script` override. It delegates to the previous implementation, then for this report (and Custom Reports based on it) freezes the column header row and the Line column. Frappe's writer has no freeze option. The header row is found by its Line label, so it works with or without the filter rows. Cells are identical to Frappe's own export, and other reports are returned untouched.
+
+### Measure order
+
+- Every group and the Total show: Last Year, Plan, Actual, Variance, Variance %, Growth %, then the existing columns (Actual %; for the Total: Favourable?, Ratio Base, Plan %, Actual %, Last Year %, Plan Status, Control, drill-down columns).
+- Show Plan / Show Last Year still remove their columns without disturbing the rest. Fieldnames, labels, calculations, variance signs and indicators are unchanged.
+- The browser, Prepared Reports and Excel use the same `get_columns`.
+
+### Unit
+
+- With Amounts in Thousands, the frozen Line header reads "Line (EGP '000)" (the company currency), so the unit stays visible while scrolling and is cell A1 of the Excel file.
+- The disclosure row ends with "Amounts in EGP '000", and the notes keep "Amounts are in thousands of EGP."
+- Only Currency columns are divided, once per run, after all totals and ratios. A second run returns the same values, and a Prepared Report stores the result already scaled and is not scaled again on opening or export.
+- Percentages, the native reconciliation figures in the notes and the summary cards are not scaled.
+
+### Evidence (afs-test.local, 2026-12-15)
+
+| Check | Result |
+|---|---|
+| `test_reporting_view` | 30/30 (new: measure order in Combined, Configured Columns, Cost Center, Business Unit, Company, Period × Show Plan/Last Year on/off; Excel freeze with and without filter rows, identical cells, other report untouched; thousands unit and a single scaling) |
+| Full financial_budget suite | 179/179 on afs-test.local and 179/179 on afs-fbonly.local |
+| Cash Management `test_cash_flow_financial_view` | 18/18 |
+| UAT scripts | uat_verify 138/138, permissions 30/30, group 30/30 |
+| Real RQ worker | Full Scope in thousands (r6dqh8oq8n) and Combined (r6v9pdkrha): Completed, identical to direct runs, sticky Line and new order stored, Excel of the prepared result frozen at B2 |
+| Excel over HTTP (`export_query`) | Full Scope in thousands: frozen at B2, A1 "Line (EGP '000)", header identical to the browser's 97 column labels (same hash), net 450 thousand as on screen. Saved Custom Report: frozen. General Ledger: not frozen |
+
+**Browser** (Chrome, `bench serve` port 8011):
+- **English, AFS University, Full Scope by Cost Center (97 columns):** the Line header and cells stay 39 px from the edge, right after the row numbers, at every scroll position up to the last column (10,863 px). This held:
+  - after a refresh and in thousands mode;
+  - in Business Unit (62 columns), Period (104), Company and Configured Columns (Default View, Custom Scope), and with accounts shown;
+  - after widening the Line column to 420 px and after sorting.
+- **Drill-down** from a detail Actual opened the General Ledger for that account.
+- **Dark mode:** the frozen cells are opaque.
+- **Arabic:** after the fix, the row numbers sit at 0 and Line at 39 px from the right for both header and cells, up to the last column, after a refresh, a Period change, a resize and a scope change. Light and dark were checked. Administrator's language was set to Arabic for the check and restored.
+
+Screenshots: `docs/screenshots/advanced-pl-presentation/`.
+
+### Limitations
+
+- **A Custom Report saved before this change keeps its saved column order.** Frappe applies a Custom Report's saved columns on screen and in Excel, so both still show the same order. Saving it again adopts the new order.
+- **Background Excel exports** (sent by email) do not go through the export endpoint and are not frozen.
+- **Thousands values are exact divisions.** Excel shows values such as 880.0000000000001 unformatted. This is unchanged from before.
+- **The real university report** (249 columns) was not available here. The freeze does not depend on the column count; it was checked on 97 and 104 columns.

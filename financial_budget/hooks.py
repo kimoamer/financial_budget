@@ -274,9 +274,11 @@ required_apps = ["frappe", "erpnext"]
 before_request = ["financial_budget.patches.financial_reports.apply"]
 before_job = ["financial_budget.patches.financial_reports.apply"]
 
-# Appends the budget filters to the three standard report scripts only.
+# Appends the budget filters to the three standard report scripts only,
+# and freezes the header row and Line column of the Advanced Profit and Loss Excel export.
 override_whitelisted_methods = {
-	"frappe.desk.query_report.get_script": "financial_budget.overrides.query_report.get_script"
+	"frappe.desk.query_report.get_script": "financial_budget.overrides.query_report.get_script",
+	"frappe.desk.query_report.export_query": "financial_budget.overrides.query_report.export_query",
 }
 
 after_install = "financial_budget.install.after_install"

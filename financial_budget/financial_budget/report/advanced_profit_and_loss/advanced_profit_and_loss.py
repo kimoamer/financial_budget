@@ -22,28 +22,31 @@ def execute(filters=None):
 	columns = get_columns(groups, filters, summary.total_scope if shown else None)
 	if filters.get("in_thousands"):
 		notes = [_("Amounts are in thousands of {0}.").format(summary.currency), *notes]
-		in_thousands(columns, rows)
+		in_thousands(columns, rows, summary.currency)
 	return (columns, rows, _message(summary, notes, summary.currency), None, _report_summary(summary))
 
 
-def in_thousands(columns, rows):
-	"""Presentation only, after every total and ratio is computed: amount columns divided by 1,000."""
+def in_thousands(columns, rows, currency):
+	"""Presentation only, after every total and ratio is computed: amount columns divided by 1,000.
+	Percentages and the reconciliation figures of the message and summary are not scaled."""
 	money = [c["fieldname"] for c in columns if c["fieldtype"] == "Currency"]
 	for row in rows:
 		for field in money:
 			if row.get(field):
 				row[field] = flt(row[field]) / 1000
-	columns[0]["label"] = _("Line (in thousands)")
+	# the unit sits in the frozen Line header, so it stays visible while scrolling and in Excel
+	columns[0]["label"] = _("Line ({0} '000)").format(currency)
 	if rows and rows[0].get("row_kind") == "disclosure":
-		rows[0]["line"] += " | " + _("Amounts in thousands")
+		rows[0]["line"] += " | " + _("Amounts in {0} '000").format(currency)
 
 
+# Measure order of every group and of the Total: Last Year, Plan, Actual, Variance, Variance %, Growth %.
 GROUP_COLUMNS = (
-	("actual", "Actual", "Currency", None),
+	("last_year", "Last Year", "Currency", "show_last_year"),
 	("plan", "Plan", "Currency", "show_plan"),
+	("actual", "Actual", "Currency", None),
 	("variance", "Variance", "Currency", "show_plan"),
 	("variance_pct", "Variance %", "Percent", "show_plan"),
-	("last_year", "Last Year", "Currency", "show_last_year"),
 	("growth_pct", "Growth %", "Percent", "show_last_year"),
 	("actual_pct", "Actual %", "Percent", "show_ratios"),
 )
@@ -55,7 +58,8 @@ def get_columns(groups=(), filters=None, total_scope=None):
 	f = frappe._dict(filters or {})
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
 	pct = {"fieldtype": "Percent", "width": 90}
-	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
+	# sticky: the DataTable's native frozen column, kept by Frappe across refreshes
+	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320, "sticky": True}]
 	for i, (_key, label) in enumerate(groups):
 		for field, text, fieldtype, switch in GROUP_COLUMNS:
 			if switch and not f.get(switch):
@@ -70,13 +74,13 @@ def get_columns(groups=(), filters=None, total_scope=None):
 	total = (f"{_('Total')} ({total_scope}): " if total_scope else _("Total") + ": ") if groups else ""
 	plan, ly, ratios = ("show_plan",), ("show_last_year",), ("show_ratios",)
 	totals = [  # (column, the checkboxes it needs)
+		({"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur}, ly),
 		({"fieldname": "plan", "label": total + _("Plan"), **cur}, plan),
 		({"fieldname": "actual", "label": total + _("Actual"), **cur}, ()),
 		({"fieldname": "variance", "label": total + _("Variance (Actual - Plan)"), **cur}, plan),
 		({"fieldname": "variance_pct", "label": total + _("Variance %"), **pct}, plan),
-		({"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110}, plan),
-		({"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur}, ly),
 		({"fieldname": "growth_pct", "label": total + _("Growth %"), **pct}, ly),
+		({"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110}, plan),
 		({"fieldname": "ratio_base", "label": _("Ratio Base"), "fieldtype": "Data", "width": 140}, ratios),
 		({"fieldname": "plan_pct", "label": _("Plan %"), **pct}, ratios + plan),
 		({"fieldname": "actual_pct", "label": _("Actual %"), **pct}, ratios),

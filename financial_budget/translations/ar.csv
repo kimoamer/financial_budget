@@ -348,3 +348,5 @@ Amounts are in thousands of {0}.,المبالغ بآلاف {0}.
 "Outdated: the cost centers of {0} were added, moved, renamed or disabled while the report was running. Run it again.",قديم: أُضيفت مراكز تكلفة لـ {0} أو نُقلت أو أُعيدت تسميتها أو عُطّلت أثناء تشغيل التقرير. شغّله مرة أخرى.
 Custom Scope: the selected cost centers replace the {0}.,نطاق مخصص: مراكز التكلفة المختارة تحل محل {0}.
 own entries included,تشمل قيوده
+Line ({0} '000),البند (بآلاف {0})
+Amounts in {0} '000,المبالغ بآلاف {0}

@@ -89,7 +89,38 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		}
 		return out;
 	},
+	// the Line column is frozen natively (sticky column from the server); in Arabic it needs fb_rtl_freeze
+	after_datatable_render: (datatable) => {
+		fb_rtl_freeze(datatable);
+		// a Custom Report shows its saved columns, which carry no sticky flag if saved before
+		const line = datatable.datamanager.getColumns().find((c) => c.id === "line");
+		if (line && !line.sticky) datatable.setColumnSticky(line.colIndex, true);
+	},
 };
+
+// DataTable 1.21 places frozen columns with `left` and corrects the frozen header only for positive
+// scrolling, so right to left the Line column covers the row numbers and its header scrolls away.
+// Mirrored on this report's own DataTable instance only (Frappe creates one per report it opens).
+function fb_rtl_freeze(datatable) {
+	if (datatable.options.direction !== "rtl" || datatable._fb_rtl) return;
+	datatable._fb_rtl = true;
+	const style = datatable.style;
+	const sticky = () => datatable.datamanager.getColumns().filter((c) => c.sticky);
+	const set_sticky = style.setStickyColumnStyle.bind(style);
+	style.setStickyColumnStyle = () => {
+		set_sticky();  // computes the offsets (stickyLeft) and writes them as `left`
+		sticky().forEach((c) => style.setStyle(`.dt-cell--col-${c.colIndex}.dt-cell--sticky`,
+			{ left: "auto", right: `${c.stickyLeft || 0}px` }));
+	};
+	// the header row moves with translateX(-scrollLeft); scrollLeft is negative right to left
+	style.updateStickyTopPositions = (scroll_left) => sticky().forEach((c) => {
+		const shift = Math.max(0, -scroll_left - Math.max(0, c.stickyScrollTrigger || 0));
+		$(datatable.wrapper).find(`.dt-cell--col-${c.colIndex}.dt-cell--sticky-top`)
+			.css("transform", shift ? `translateX(${-shift}px)` : "");
+	});
+	style.setStickyColumnStyle();
+	style.updateStickyTopPositions(datatable.bodyScrollable.scrollLeft || 0);
+}
 
 // Amounts and percentages without trailing zeros: 500,000.00 -> 500,000 and 25.000% -> 25%; 49.44 stays.
 function fb_format(value, row, column, data, default_formatter) {
