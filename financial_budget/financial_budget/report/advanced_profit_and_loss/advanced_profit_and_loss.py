@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money
+from frappe.utils import flt, fmt_money
 
 from financial_budget.financial_budget.advanced_statements import income_statement, notes_html
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
@@ -19,13 +19,23 @@ def execute(filters=None):
 		row["currency"] = summary.currency
 	# with a Reporting View or Configured Columns the Total says what it covers
 	shown = summary.get("reporting_view") or filters.get("group_by") == "Configured Columns"
-	return (
-		get_columns(groups, filters, summary.total_scope if shown else None),
-		rows,
-		_message(summary, notes, summary.currency),
-		None,
-		_report_summary(summary),
-	)
+	columns = get_columns(groups, filters, summary.total_scope if shown else None)
+	if filters.get("in_thousands"):
+		notes = [_("Amounts are in thousands of {0}.").format(summary.currency), *notes]
+		in_thousands(columns, rows)
+	return (columns, rows, _message(summary, notes, summary.currency), None, _report_summary(summary))
+
+
+def in_thousands(columns, rows):
+	"""Presentation only, after every total and ratio is computed: amount columns divided by 1,000."""
+	money = [c["fieldname"] for c in columns if c["fieldtype"] == "Currency"]
+	for row in rows:
+		for field in money:
+			if row.get(field):
+				row[field] = flt(row[field]) / 1000
+	columns[0]["label"] = _("Line (in thousands)")
+	if rows and rows[0].get("row_kind") == "disclosure":
+		rows[0]["line"] += " | " + _("Amounts in thousands")
 
 
 GROUP_COLUMNS = (

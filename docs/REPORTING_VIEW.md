@@ -59,6 +59,24 @@ Validation runs on save only when the view is enabled, and again on every run ag
 - **"Configured Columns" is one company at a time.** Companies are never merged by code or label. Use Columns By Company or Cost Center for several companies.
 - **All existing Columns By options and filters are unchanged.** With no Reporting View, the report is byte-for-byte the same (see §7).
 
+### Amounts in thousands and decimals (all views)
+
+- **"Amounts in Thousands"** (filter, off by default) divides every amount column by 1,000 after all totals and ratios are computed. Percentages are unchanged.
+  - The Line header becomes "Line (in thousands)".
+  - The disclosure row and the report notes say so.
+  - The Excel export carries the same values and labels.
+- **The screen drops trailing decimal zeros**, per value, in the user's number format:
+  - 500,000.00 → 500,000; 970,336.60 → 970,336.6; 250,560.99 stays;
+  - 25.000% → 25%; 42.609% stays.
+  - Heading and disclosure rows show blank amounts instead of 0.00.
+
+  This is display only: stored values and exports are not rounded.
+- **Browser check (UAT company, Default View).**
+  - In thousands: Tuition 500 / plan 1,000 / last year 400, Net 590.
+  - After allocation: Pharmacy net 250.56 next to 220.
+  - Unticked: 250,561 and 970,336.6.
+  - No console errors.
+
 ## 4. Integrity
 
 - **Order:** GL → temporary allocation → scope → mapping → configured columns → totals.
@@ -100,8 +118,8 @@ Validation runs on save only when the view is enabled, and again on every run ag
 
 | Check | Result |
 |---|---|
-| `test_reporting_view` (new) | **22/22.** Hash unchanged when disabled; hash covers every setting; default columns, order and zero columns; rename, reorder, Arabic; disjoint branches and group without descendants; invalid configurations (overlap ×2, conflicting labels, bad code, empty default, no columns, disabled, other company, missing); hierarchy change refused and prepared reports expired (that company only); default allocation view, Research counted once; Custom Scope extra / excluded / partial; Full Scope and full-company total; identical scope = identical amounts and ratios; existing modes, multi-company refusal; company without a view; parent postings and drill-down; restricted user (permitted columns only, never the full company, Custom outside permissions refused); hidden descendants stay hidden; restricted user with no default member; allocated source permission; prepared reports and a running report; mapping create/delete; XLSX labels, order, disclosure; templates and other mappings untouched |
-| Full financial_budget suite | **171/171** on afs-test.local and **171/171** on afs-fbonly.local |
+| `test_reporting_view` (new) | **23/23.** Amounts in thousands (every amount ÷ 1,000, ratios unchanged, header/disclosure/notes); Hash unchanged when disabled; hash covers every setting; default columns, order and zero columns; rename, reorder, Arabic; disjoint branches and group without descendants; invalid configurations (overlap ×2, conflicting labels, bad code, empty default, no columns, disabled, other company, missing); hierarchy change refused and prepared reports expired (that company only); default allocation view, Research counted once; Custom Scope extra / excluded / partial; Full Scope and full-company total; identical scope = identical amounts and ratios; existing modes, multi-company refusal; company without a view; parent postings and drill-down; restricted user (permitted columns only, never the full company, Custom outside permissions refused); hidden descendants stay hidden; restricted user with no default member; allocated source permission; prepared reports and a running report; mapping create/delete; XLSX labels, order, disclosure; templates and other mappings untouched |
+| Full financial_budget suite | **172/172** on afs-test.local after the thousands change (171/171 before it, also on afs-fbonly.local) |
 | Cash Management `test_cash_flow_financial_view` | 18/18 |
 | UAT scripts (afs-test.local) | uat_verify 138/138, permissions 30/30, restricted group 30/30 |
 | Before/after, existing behaviour | 6 mapped companies × 2 fiscal years × 7 views (YTD, month, account rows, cost center, business unit, quarterly, monthly), run with the e479005 code and with this branch: **84 cases, 1,675 rows: all identical** |

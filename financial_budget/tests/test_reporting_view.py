@@ -531,6 +531,33 @@ class TestReportingView(FrappeTestCase):
 		self.assertEqual(flt(net["Research: Actual"]), -13000)
 		self.assertEqual(flt(net["Total (Selected Scope): Actual"]), 67000)
 
+	def test_amounts_in_thousands(self):
+		from financial_budget.financial_budget.report.advanced_profit_and_loss.advanced_profit_and_loss import (
+			execute,
+		)
+
+		self.configure()
+		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_last_year=1,
+			show_ratios=1, group_by=rv.CONFIGURED, reporting_view=rv.DEFAULT)  # fmt: skip
+		cols, rows, _m, *_ = execute(dict(f))
+		k_cols, k_rows, k_msg, *_ = execute(dict(f, in_thousands=1))
+		self.assertEqual([c["label"] for c in k_cols[1:]], [c["label"] for c in cols[1:]])
+		self.assertEqual(k_cols[0]["label"], "Line (in thousands)")
+		self.assertTrue(k_rows[0]["line"].endswith("| Amounts in thousands"))
+		self.assertIn("Amounts are in thousands", k_msg)
+		checked = 0
+		for a, b in zip(rows, k_rows, strict=True):
+			for c in cols:
+				if c["fieldtype"] not in ("Currency", "Percent") or a.get(c["fieldname"]) is None:
+					continue
+				scale = 1000 if c["fieldtype"] == "Currency" else 1  # ratios are not scaled
+				self.assertAlmostEqual(flt(b[c["fieldname"]]), flt(a[c["fieldname"]]) / scale, 9)
+				checked += 1
+		self.assertGreater(checked, 100)
+		net = next(r for r in k_rows if r.get("line_code") == "NET_PROFIT")
+		self.assertAlmostEqual(net["actual"], 67)
+		self.assertAlmostEqual(net["g5_actual"], -13)  # Research
+
 	def test_templates_and_other_mappings_untouched(self):
 		self.configure()
 		self.assertEqual(st.load(st.LEGACY).hash, st.legacy().hash)

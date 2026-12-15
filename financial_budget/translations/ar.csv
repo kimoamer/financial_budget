@@ -338,3 +338,7 @@ Unknown Reporting View {0},عرض تقرير غير معروف {0}
 {0}: Cost Center {1} is disabled.,{0}: مركز التكلفة {1} معطّل.
 "{0}: column {1} is already defined with another label, Arabic label or Include by Default; rows of one column must agree.","{0}: العمود {1} مُعرّف بالفعل باسم أو اسم عربي أو إعداد ""مُضمّن افتراضيًا"" مختلف؛ يجب أن تتطابق صفوف العمود الواحد."
 "{0}: {1} overlaps column {2}: a cost center can belong to one column only, or its amounts would be shown twice.",{0}: {1} يتداخل مع العمود {2}: ينتمي مركز التكلفة إلى عمود واحد فقط، وإلا ظهرت مبالغه مرتين.
+Amounts in Thousands,المبالغ بالآلاف
+Line (in thousands),البند (بالآلاف)
+Amounts in thousands,المبالغ بالآلاف
+Amounts are in thousands of {0}.,المبالغ بآلاف {0}.

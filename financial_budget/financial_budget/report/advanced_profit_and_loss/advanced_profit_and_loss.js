@@ -39,6 +39,7 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		{ fieldname: "show_plan", label: __("Show Plan"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_last_year", label: __("Show Last Year"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_ratios", label: __("Show Ratios"), fieldtype: "Check", default: 1 },
+		{ fieldname: "in_thousands", label: __("Amounts in Thousands"), fieldtype: "Check", default: 0 },
 		{ fieldname: "show_detail", label: __("Show Accounts / Cost Centers"), fieldtype: "Check", default: 0 },
 		{ fieldname: "check_native", label: __("Check against ERPNext P&L"), fieldtype: "Check", default: 1 },
 		{ fieldname: "allocation_view", label: __("Allocation View"), fieldtype: "Select", default: "Original Cost Centers",
@@ -62,7 +63,7 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		}
 	},
 	formatter(value, row, column, data, default_formatter) {
-		let out = default_formatter(value, row, column, data);
+		let out = fb_format(value, row, column, data, default_formatter);
 		if (!data) return out;
 		if (data.bold) out = `<b>${out}</b>`;
 		if (column.fieldname === "favourable" && value) {
@@ -80,6 +81,20 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		return out;
 	},
 };
+
+// Amounts and percentages without trailing zeros: 500,000.00 -> 500,000 and 25.000% -> 25%; 49.44 stays.
+function fb_format(value, row, column, data, default_formatter) {
+	const percent = column.fieldtype === "Percent";
+	if (!(percent || column.fieldtype === "Currency")) return default_formatter(value, row, column, data);
+	if (value == null && data) return ""; // headings and the disclosure row have no amount, not 0.00
+	if (typeof value !== "number") return default_formatter(value, row, column, data);
+	const max = frappe.meta.get_field_precision(column, data);
+	let p = 0;
+	while (p < max && Math.abs(flt(value, max) - flt(value, p)) > 1e-9) p++;
+	// the Percent formatter treats precision 0 as unset
+	if (percent) return frappe.form.formatters._right(format_number(value, null, p) + "%", {});
+	return default_formatter(value, row, { ...column, precision: p }, data);
+}
 
 // Set several filters with one refresh (or a refresh when nothing changed).
 function fb_set(report, values, keep) {
