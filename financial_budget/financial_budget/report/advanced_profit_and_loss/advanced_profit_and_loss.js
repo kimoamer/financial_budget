@@ -33,8 +33,16 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		{ fieldname: "show_ratios", label: __("Show Ratios"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_detail", label: __("Show Accounts / Cost Centers"), fieldtype: "Check", default: 0 },
 		{ fieldname: "check_native", label: __("Check against ERPNext P&L"), fieldtype: "Check", default: 1 },
+		{ fieldname: "allocation_view", label: __("Allocation View"), fieldtype: "Select", default: "Original Cost Centers",
+			options: [{ value: "Original Cost Centers", label: __("Original Cost Centers") },
+				{ value: "After Temporary Allocation", label: __("After Temporary Allocation") }],
+			hidden: 1 },
 	],
 	onload(report) {
+		// the Allocation View filter is offered only where a temporary allocation is configured
+		frappe.db.count("Financial Statement Mapping", { filters: { enable_temporary_allocation: 1 } })
+			.then((n) => n && report.get_filter("allocation_view").toggle(true))
+			.catch(() => null);
 		report.page.add_inner_button(__("Reporting Scope"), () => financial_budget_scope_dialog(report));
 		report.page.add_inner_button(__("Clear Scope"), () => report.set_filter_value("scope", ""));
 	},
@@ -48,7 +56,9 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		if (column.fieldname === "actual" && data.row_kind === "detail" && data.account) {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: data.company || f.company, account: [data.account], from_date: data.from_date, to_date: data.to_date,
-				cost_center: data.cost_center ? [data.cost_center] : undefined, categorize_by: "Categorize by Voucher (Consolidated)" };
+				// an allocated share opens the entries posted on its source cost center
+				cost_center: (data.allocated_from || data.cost_center) ? [data.allocated_from || data.cost_center] : undefined,
+				categorize_by: "Categorize by Voucher (Consolidated)" };
 			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
 		}
 		return out;

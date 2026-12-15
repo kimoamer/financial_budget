@@ -9,6 +9,7 @@ from frappe import _
 from frappe.utils import add_years, flt, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers, scope, templates
+from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
 from financial_budget.financial_budget.advanced_statements.mapping import (
 	CONFLICT,
 	MAPPED,
@@ -94,34 +95,85 @@ def build(filters):
 		ctx_sign.append((s.company, resolver.mode))
 		group = _grouper(dimension, s, order, len(slices) > 1, int(f.get("cc_level") or 0), labels, buckets)
 
-		actual = _in_scope(
-			readers.pl_actuals(s.company, from_date, to_date, src_filters, by_date=periodic), s
-		)
+		# temporary allocation (reporting only): shares are made before the scope is applied, so a
+		# selected target gets its share of a shared cost center, never all of it
+		a = ta.prepare(s, f.get("allocation_view"), notes)
+		posted = readers.pl_actuals(s.company, from_date, to_date, src_filters, by_date=periodic or bool(a))
+		source = {}
+		if a:
+			actual, source = ta.allocate_rows(posted, a, periodic, "actual")
+			actual = _in_scope(actual, s)
+		else:
+			actual = _in_scope(posted, s)
 		ly = None
 		if ly_range:
-			ly = _in_scope(readers.pl_actuals(s.company, *ly_range, src_filters, by_date=periodic), s)
+			ly = readers.pl_actuals(s.company, *ly_range, src_filters, by_date=periodic or bool(a))
+			if a:
+				ly, ly_source = ta.allocate_rows(ly, a, periodic, "ly")
+				source.update({("ly", *k): v for k, v in ly_source.items()})
+			ly = _in_scope(ly, s)
 
 		def bucket_of(key, month_starts):
 			return _bucket(key[2], month_starts, buckets) if periodic else 0
 
+		def via(key, field):  # (source cost center, %, source amount) of an allocated share
+			if not a or not key[-1]:
+				return None
+			return (*key[-1], source.get(key if field == "actual" else ("ly", *key)))
+
 		by_account = {}
 		for key, amount in actual.items():
 			by_account[key[0]] = by_account.get(key[0], 0.0) + amount
-			_put(books, group(key[1], bucket_of(key, months)), mapping, key[0], key[1], "actual", amount, s)
+			_put(
+				books,
+				group(key[1], bucket_of(key, months)),
+				mapping,
+				key[0],
+				key[1],
+				"actual",
+				amount,
+				s,
+				via=via(key, "actual"),
+			)
 		for key, amount in (ly or {}).items():
-			_put(books, group(key[1], bucket_of(key, ly_months)), mapping, key[0], key[1], "ly", amount, s)
+			_put(
+				books,
+				group(key[1], bucket_of(key, ly_months)),
+				mapping,
+				key[0],
+				key[1],
+				"ly",
+				amount,
+				s,
+				via=via(key, "ly"),
+			)
 		if show_plan:
 			ranges = [(b.from_date, b.to_date) for b in buckets] if periodic else [(from_date, to_date)]
-			plan, flags = _plan(s, ranges, mapping, resolver, notes, by_account)
-			for (account, cc, code, unallocated, bucket), amount in plan.items():
+			plan, flags, plan_source = _plan(s, ranges, mapping, resolver, notes, by_account, a)
+			for key, amount in plan.items():
+				account, cc, code, unallocated, bucket, share = key
 				res = mapping.resolve(account, cc)
 				if code != res.code:
 					res = frappe._dict(res, code=code, status="Unallocated Plan")
-				_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated)
+				_put(
+					books,
+					group(cc, bucket),
+					mapping,
+					account,
+					cc,
+					"plan",
+					amount,
+					s,
+					res,
+					unallocated,
+					via=(*share, plan_source[key]) if share else None,
+				)
 			plan_flags.update(flags)
 			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
-		if f.get("check_native"):
-			checks.append(_native_check(s, from_date, to_date, src_filters, actual))
+		if a:
+			notes.extend(ta.note(a, currency))
+		if f.get("check_native"):  # the GL as posted: shares are not entries ERPNext could show
+			checks.append(_native_check(s, from_date, to_date, src_filters, _in_scope(posted, s)))
 
 	books.setdefault(None, Book())
 	trees = {s.company: s.tree for s in slices}
@@ -129,7 +181,7 @@ def build(filters):
 	def plan_flag(d):
 		"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
 		the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
-		cc, nodes = d.cost_center, trees[d.company].nodes
+		cc, nodes = d.get("allocated_from") or d.cost_center, trees[d.company].nodes
 		while cc:
 			if (d.account, cc) in plan_flags:
 				return plan_flags[(d.account, cc)]
@@ -190,20 +242,25 @@ class Book:
 		self.unclassified = {"actual": 0.0, "plan": 0.0, "ly": 0.0, "conflict": 0.0}
 
 
-def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, unallocated=False):
-	"""Add one amount to its group and to the combined total: every amount is counted once in each."""
+def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, unallocated=False, via=None):
+	"""Add one amount to its group and to the combined total: every amount is counted once in each.
+	via: (source cost center, percentage, source amount) of a temporary allocation share, which keeps
+	its own detail row so it is never shown as an entry posted on `cc`."""
 	res = res or mapping.resolve(account, cc)
 	for key in {None, group_key}:
 		book = books.setdefault(key, Book())
 		line = book.lines[res.code]
 		line[field] = flt(line[field]) + amount
 		d = book.details.setdefault(
-			(res.code, account, cc),
+			(res.code, account, cc) + ((via[0],) if via else ()),
 			_blank(
 				account=account, cost_center=cc, company=s.company, status=res.status, **mapping.describe(res)
 			),
 		)
 		d[field] = flt(d[field]) + amount
+		if via:
+			d.allocated_from, d.allocation_pct = via[0], via[1]
+			d[f"source_{field}"] = flt(d.get(f"source_{field}")) + flt(via[2])
 		if unallocated:
 			line["unallocated_plan"] = flt(line.get("unallocated_plan")) + amount
 		if res.status != MAPPED and abs(amount) > TOLERANCE:
@@ -357,9 +414,10 @@ def _flag(flags, key, value):
 		flags[key] = value
 
 
-def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
-	"""{(account, budget cc, line code, is_unallocated, range index): signed plan} and flags per
-	(account, budget cc): plan coverage is decided per cost center, never per account.
+def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
+	"""{(account, cc, line code, is_unallocated, range index, share): signed plan}, flags per
+	(account, budget cc) and {key: signed source amount} of the shares: plan coverage is decided per
+	cost center, never per account. share = (source cc, %) of a temporary allocation share, else ().
 
 	Budgets are read for the slice's cost centers only (and the user's permitted ones): a budget on a
 	parent outside the selection is reported as covered by the parent, never spread to the children."""
@@ -368,16 +426,19 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
 	allowed = readers.restricted_cost_centers(company)
 	if allowed is not None:
 		members = allowed if members is None else members & allowed
+	read = members
+	if a and a.budget and members is not None:  # a source of an in-scope target is read for its share
+		read = members | {src for src, targets in a.rules.items() if {t for t, _p in targets} & members}
 	rows, reader_notes = get_budget_rows(
 		company,
 		"Cost Center",
 		ranges[0][0],
 		ranges[-1][1],
-		scope=sorted(members) if members is not None else None,
+		scope=sorted(read) if read is not None else None,
 		overlap="Normalized",
 	)
 	notes.extend(reader_notes)
-	out, flags = {}, {}
+	out, flags, source = {}, {}, {}
 	cc_groups = {n for n, r in s.tree.nodes.items() if r.is_group}
 	for r in rows:
 		acc = mapping.accounts.get(r.account)
@@ -405,10 +466,22 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account):
 				_flag(flags, at, "Unallocated Plan (no unique line)")
 			unallocated = True
 		for i, (start, end) in enumerate(ranges):
-			key = (r.account, r.dimension, code, unallocated, i)
-			out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
+			if not a:
+				key = (r.account, r.dimension, code, unallocated, i, ())
+				out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
+				continue
+			parts = ta.budget_parts(r.segments, start, end, r.dimension, a)
+			inside = signed_plan(sum(amount for _cc, amount, share in parts if share), acc, contra)
+			for cc, amount, share in parts:
+				if members is not None and cc not in members:
+					continue  # the share of a target outside the scope, or a source read only for its shares
+				res_code = mapping.resolve(r.account, cc).code if share else code
+				key = (r.account, cc, res_code, unallocated, i, share or ())
+				out[key] = out.get(key, 0.0) + signed_plan(amount, acc, contra)
+				if share:
+					source[key] = source.get(key, 0.0) + inside
 		_flag(flags, at, PLANNED)
-	return out, flags
+	return out, flags, source
 
 
 def _line_plan_status(lines, details, plan_flag):
@@ -416,7 +489,7 @@ def _line_plan_status(lines, details, plan_flag):
 		for line in lines.values():
 			line.plan_status = None
 		return
-	for (code, _account, _cc), d in details.items():
+	for (code, *_key), d in details.items():
 		line = lines[code]
 		flag = plan_flag(d)
 		if flag is None and (abs(flt(d.actual)) > TOLERANCE or abs(flt(d.ly)) > TOLERANCE):
@@ -550,11 +623,16 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 					disclosure[f"g{i}_plan"] = display * flt(books[g].lines[code].unallocated_plan)
 			out.append(disclosure)
 		if f.get("show_detail") and kind != "total":
-			for key, d in sorted(total.details.items(), key=lambda x: (x[0][1], x[0][2] or "")):
+			for key, d in sorted(total.details.items(), key=lambda x: (x[0][1], x[0][2] or "", x[0][3:])):
 				if key[0] != code:
 					continue
+				share = (
+					_(" (allocated {0}% from {1})").format(flt(d.allocation_pct), d.allocated_from)
+					if d.get("allocated_from")
+					else ""
+				)
 				detail = frappe._dict(
-					line=d.account + (f" / {d.cost_center}" if d.cost_center else ""),
+					line=d.account + (f" / {d.cost_center}" if d.cost_center else "") + share,
 					line_code=code,
 					row_kind="detail",
 					indent=1,
@@ -567,6 +645,16 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly):
 					shadowed_rules=d.shadowed_rules,
 					**_measures(d, display, has_plan, has_ly),
 				)
+				if d.get("allocated_from"):  # drill-down of a share: its source and the amount split
+					detail.update(
+						allocated_from=d.allocated_from,
+						allocation_pct=d.allocation_pct,
+						source_actual=display * flt(d.get("source_actual")),
+						source_plan=display * flt(d.get("source_plan"))
+						if has_plan and d.plan is not None
+						else None,
+						source_last_year=display * flt(d.get("source_ly")) if has_ly else None,
+					)
 				out.append(
 					_with_groups(
 						detail, books, groups, lambda b, k=key: b.details.get(k), display, has_plan, has_ly

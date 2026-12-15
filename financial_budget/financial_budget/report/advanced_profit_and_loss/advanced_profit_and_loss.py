@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import fmt_money
 
 from financial_budget.financial_budget.advanced_statements import income_statement, notes_html
+from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
 
 
 def execute(filters=None):
@@ -71,6 +72,15 @@ def get_columns(groups=(), filters=None):
 		({"fieldname": "ly_pct", "label": _("Last Year %"), **pct}, ratios + ly),
 		({"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 200}, plan),
 	]
+	if f.get("allocation_view") == ta.ALLOCATED:  # drill-down of temporary allocation shares
+		cc = {"fieldtype": "Link", "options": "Cost Center", "width": 160}
+		totals += [
+			({"fieldname": "allocated_from", "label": _("Allocated From"), **cc}, ()),
+			({"fieldname": "allocation_pct", "label": _("Allocation %"), **pct}, ()),
+			({"fieldname": "source_actual", "label": _("Source Actual"), **cur}, ()),
+			({"fieldname": "source_plan", "label": _("Source Plan"), **cur}, plan),
+			({"fieldname": "source_last_year", "label": _("Source Last Year"), **cur}, ly),
+		]
 	return [
 		*out,
 		*(col for col, needs in totals if all(f.get(n) for n in needs)),

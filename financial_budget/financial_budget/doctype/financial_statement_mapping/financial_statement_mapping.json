@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-11 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -98,6 +98,64 @@
    "fieldtype": "Table",
    "options": "Financial Statement Mapping Rule",
    "label": "Rules"
+  },
+  {
+   "fieldname": "temporary_allocation_section",
+   "fieldtype": "Section Break",
+   "label": "Temporary Cost Center Allocation",
+   "collapsible": 1,
+   "description": "Reporting only: the Advanced P&L view \"After Temporary Allocation\" shows P&L amounts of each source cost center on its targets for entries and budget days inside the date range. Nothing is posted and no budget is changed."
+  },
+  {
+   "fieldname": "enable_temporary_allocation",
+   "fieldtype": "Check",
+   "label": "Enable Temporary Allocation",
+   "default": "0"
+  },
+  {
+   "fieldname": "allocation_from_date",
+   "fieldtype": "Date",
+   "label": "Allocation From",
+   "depends_on": "eval:doc.enable_temporary_allocation",
+   "mandatory_depends_on": "eval:doc.enable_temporary_allocation"
+  },
+  {
+   "fieldname": "allocation_to_date",
+   "fieldtype": "Date",
+   "label": "Allocation To",
+   "depends_on": "eval:doc.enable_temporary_allocation",
+   "mandatory_depends_on": "eval:doc.enable_temporary_allocation"
+  },
+  {
+   "fieldname": "column_break_allocation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "allocate_actual",
+   "fieldtype": "Check",
+   "label": "Allocate Actual (and Last Year)",
+   "default": "1",
+   "depends_on": "eval:doc.enable_temporary_allocation"
+  },
+  {
+   "fieldname": "allocate_budget",
+   "fieldtype": "Check",
+   "label": "Allocate Budget",
+   "default": "1",
+   "depends_on": "eval:doc.enable_temporary_allocation"
+  },
+  {
+   "fieldname": "allocation_rules_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.enable_temporary_allocation"
+  },
+  {
+   "fieldname": "allocation_rules",
+   "fieldtype": "Table",
+   "options": "Financial Statement Allocation Rule",
+   "label": "Allocation Rules",
+   "depends_on": "eval:doc.enable_temporary_allocation",
+   "description": "Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source."
   }
  ],
  "field_order": [
@@ -113,7 +171,16 @@
   "policy_changed_by",
   "policy_changed_on",
   "rules_section",
-  "rules"
+  "rules",
+  "temporary_allocation_section",
+  "enable_temporary_allocation",
+  "allocation_from_date",
+  "allocation_to_date",
+  "column_break_allocation",
+  "allocate_actual",
+  "allocate_budget",
+  "allocation_rules_section",
+  "allocation_rules"
  ],
  "title_field": "company",
  "sort_field": "modified",
