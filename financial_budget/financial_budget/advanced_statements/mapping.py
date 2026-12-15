@@ -13,7 +13,7 @@ import json
 import frappe
 from frappe import _
 
-from financial_budget.financial_budget.advanced_statements import templates
+from financial_budget.financial_budget.advanced_statements import templates, temporary_allocation
 
 MAPPED, UNMAPPED, CONFLICT = "Mapped", "Unmapped", "Conflict"
 NO_RULE_WIDTH = 10**12  # a rule without cost center ranks after every cost center rule
@@ -35,6 +35,9 @@ def config_hash(doc):
 			(r.account, r.cost_center or "", r.report_line, r.sign_policy or "") for r in doc.get("rules", [])
 		),
 	}
+	allocation = temporary_allocation.config(doc)
+	if allocation:  # only when enabled: every other mapping keeps its hash
+		payload["allocation"] = allocation
 	return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 
