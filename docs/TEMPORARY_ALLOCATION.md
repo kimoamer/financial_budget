@@ -9,7 +9,7 @@ A transitional, reporting-only split of shared cost centers (for example IT) acr
 | Settings and rules | Financial Statement Mapping, collapsible section "Temporary Cost Center Allocation"; child doctype **Financial Statement Allocation Rule** (`source_cost_center`, `target_cost_center`, `allocation_percentage`, `remarks`) |
 | All allocation logic and validation | `advanced_statements/temporary_allocation.py` |
 | Integration | `advanced_statements/income_statement.py` (calls `ta.prepare`, `ta.allocate_rows`, `ta.budget_parts`, `ta.note`), `advanced_statements/mapping.py` (configuration hash), the Advanced P&L report (filter "Allocation View" and drill-down columns) |
-| Tests | `tests/test_temporary_allocation.py` (18 tests) |
+| Tests | `tests/test_temporary_allocation.py` (25 tests) |
 
 Mapping fields: `enable_temporary_allocation` (default 0), `allocation_from_date`, `allocation_to_date` (both required when enabled), `allocate_actual` (default 1; it also applies to Last Year), `allocate_budget` (default 1), `allocation_rules`.
 
@@ -18,20 +18,40 @@ Mapping fields: `enable_temporary_allocation` (default 0), `allocation_from_date
 For each company in the reporting scope, when the report's Allocation View is **After Temporary Allocation**:
 
 1. Read the GL with the existing reader and the user's permissions, by posting date (`readers.pl_actuals`).
-2. Split each row that is on a source cost center and dated inside [From, To]: `share = amount × % / 100`, rounded to the currency in rule order. The last target takes the rounding difference, so the shares always add up to the row. Signs are kept (credits, reversals, negative amounts). Rows outside the dates stay on their posted cost center. A report range that crosses the end date is decided row by row.
+2. Split each row that is on a source cost center and dated inside [From, To], by **largest remainder** in currency units:
+   - each target gets the floor of its exact quota (`amount × % / total %`, computed with exact fractions);
+   - the units left go to the largest remainders, ties by target name.
+
+   So:
+   - the shares add up exactly to the row;
+   - every share has the row's sign (credits, reversals and negative amounts included);
+   - the order of the rule rows never changes a figure;
+   - one cent over five faculties goes to the one with the largest quota.
+
+   Rows outside the dates stay on their posted cost center. A report range that crosses the end date is decided row by row.
 3. Last Year rows follow the same rules, by their own historical dates.
-4. Budget: each source budget is split by its days (monthly distribution and pro-rating, `budget_periods.allocate`). The days inside [From, To] go to the targets; the other days stay on the source.
+4. Budget: each month segment of a source budget (monthly distribution, `budget_periods`) is split **once**:
+   - its days inside [From, To] go to the targets, by the same largest-remainder rule;
+   - its other days stay on the source.
+
+   Monthly, quarterly and YTD columns therefore add the same shares. Budget day shares finer than a cent keep that fraction on the largest share, so a budget row is never changed by the split.
 5. Then the existing mapping (with the target cost center), the scope selection, and the aggregation run as before. A selected faculty gets only its share. A source that was read only for its shares is dropped by the scope.
 
 Only Income and Expense accounts are read by the P&L, so Balance Sheet accounts are never allocated. Shares are never split again: a target cannot be a source. The Balance Sheet, Policy Impact, Cash Flow and Cash Management are not touched.
 
-Drill-down: a share has its own account row, "Account / Target (allocated x% from Source)", with the columns Allocated From, Allocation %, Source Actual, Source Plan and Source Last Year. Its Actual link opens the General Ledger of the **source** cost center, where the posted entries are. A share is never shown as an entry posted on the target.
+Drill-down: a share has its own account row, "Account / Target (allocated x% from Source)", with the columns Allocated From, Allocation %, Source Actual, Source Plan and Source Last Year. Its Actual link opens the General Ledger of the **source** cost center:
+- dated from the later of the report start and Allocation From, to the earlier of the report end and Allocation To;
+- with the report's Finance Book and "Include Default FB Entries".
+
+Its total equals Source Actual (tested against ERPNext's General Ledger report). A share is never shown as an entry posted on the target.
+
+Plan status of a share: only a budget share of the same account, target and source makes it Planned. With Actual-only allocation the share shows No Plan; the source's own Planned is never inherited. A source whose budget days were all shared shows No Plan for its remaining actual. Whole-company and partial reports give the same status.
 
 Report notes (folded under "Report notes"):
-- "Temporary Allocation: Active for …" with the dates, what is allocated, the number of source cost centers, the amount moved per measure, and the reconciliation difference. These figures are company-wide, before the scope.
-- Configuration warnings, for example a cost center disabled after the rules were saved.
+- "Temporary Allocation: Active for …": the dates, what is allocated, the number of source cost centers and the amount moved per measure.
+- "Temporary Allocation reconciliation, before the scope": Actual, Plan (signed as profit, every budget read) and Last Year, read and reported, with what they cover. That is "all cost centers of the company", or "the cost centers read for this report" when the scope or the user's permissions limit what is read; a partial total is never called company-wide. If read and reported differ at the currency precision, the allocated view is refused.
 
-In the original view, the notes say the allocation is inactive. The check against ERPNext's P&L still compares the posted GL.
+The summary card of the check against ERPNext is labelled **Posted GL vs ERPNext P&L** in the allocated view: it compares the GL as posted, never the shares. In the original view it keeps its label, and the notes say the allocation is inactive.
 
 ## Validation (server side, on save, when enabled)
 
@@ -52,6 +72,7 @@ The form offers only leaf, enabled cost centers of the mapping company. Group bu
 
 ## Safety at report time
 
+- **Invalid configuration**, for example a cost center disabled after the rules were saved: the allocated view is refused with the reasons; it does not warn and continue. The original view still works.
 - **Standard allocation overlap** (for example a Cost Center Allocation submitted after the rules were saved): the allocated view is refused with the conflicting document named. The original view still works.
 - **Permissions**: the GL is read with the existing match conditions, and the scope is intersected with the user's permitted cost centers. A user who may not read every source cost center of the company (on both GL Entry and Budget) cannot use the allocated view, because a share cannot be computed from a partial source. The original view still works. A user who may read the sources and some targets sees only those targets' shares.
 - Companies without an enabled allocation are shown as posted, with a note. Allocations never cross companies.
@@ -91,7 +112,34 @@ The university mapping sheet is not on this machine, so the dry-run import previ
 - Splitting adds one pass over those rows.
 - The original view and companies without an allocation run exactly as before.
 
-Timing was not measured; check it on a copy of the university data before go-live.
+Measured on afs-test.local (laptop-class bench), on AFS Scale Co with about 111,000 GL rows:
+- 100,000 synthetic rows across 18 months, 35% of them on four shared cost centers, were inserted in one transaction and rolled back afterwards, so 0 were left;
+- four sources, with 13 rules;
+- best of 3 runs, cold caches.
+
+| Advanced P&L | Original | After allocation | Ratio |
+|---|---:|---:|---:|
+| YTD Jul–Nov | 4.66 s | 4.49 s | 0.96 |
+| YTD full year (crosses Allocation To) | 5.10 s | 7.66 s | 1.50 |
+| YTD with account rows (445 / 900 rows) | 4.54 s | 6.00 s | 1.32 |
+| Columns by cost center | 4.59 s | 6.01 s | 1.31 |
+| Columns by period, monthly, full year | 10.68 s | 12.67 s | 1.19 |
+| Partial scope, Business Unit A | 3.48 s | 4.82 s | 1.38 |
+
+Net profit (Actual, Plan, Last Year) was the same in both views for every whole-company case. The partial scope differs on purpose: it receives its shares. This is a synthetic volume test, not the university's data.
+
+## Verification (review of PR #3, 2026-12-15)
+
+| Check | Result |
+|---|---|
+| `test_temporary_allocation` | 25/25. Seven new tests: largest remainder (small, negative, many targets, ties), row order, month/quarter/YTD budget shares, share plan coverage (Actual-only, Budget-only, whole vs partial), drill-down against ERPNext's General Ledger, independent GL reconciliation and labels, refusal of a configuration that no longer validates, real XLSX export read back with openpyxl |
+| Full financial_budget suite, Frappe 15.121.3 / ERPNext 15.121.6 | 118/118 on afs-test.local and on afs-fbonly.local (without Cash Management) |
+| Full financial_budget suite, Frappe 15.124.0 / ERPNext 15.124.1 | 118/118 on afs-v15124.local (after `bench migrate` of that test site) |
+| UAT from real documents, permissions, restricted group user | 138/138, 30/30, 30/30 |
+| Prepared Report on a real RQ worker (`bench worker`) | Completed in 2 s with an RQ job id; the 43 rows equal a direct run, including 10 shares and their clipped drill-down dates |
+| Performance | See the table above |
+
+The university's deployed Frappe/ERPNext versions were not available here. Both 15.121 and 15.124 pass. Compare the university's versions (`bench version`) with these before installing.
 
 ## Limitations
 

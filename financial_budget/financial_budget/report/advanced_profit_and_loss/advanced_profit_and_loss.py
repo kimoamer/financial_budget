@@ -15,10 +15,8 @@ def execute(filters=None):
 	if filters.get("company") and not filters.get("scope"):
 		frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes, _ctx, groups = income_statement.build(filters)
-	for row in rows:
+	for row in rows:  # detail rows carry their General Ledger drill-down dates from the engine
 		row["currency"] = summary.currency
-		if row.get("row_kind") == "detail":  # drill-down to the General Ledger for the report period
-			row["from_date"], row["to_date"] = summary.from_date, summary.to_date
 	return (
 		get_columns(groups, filters),
 		rows,
@@ -117,7 +115,8 @@ def _report_summary(s):
 	out = [
 		{
 			"value": _(s.get("actual_match") or "Not checked"),
-			"label": _("Actual vs ERPNext P&L"),
+			# with temporary allocation the check still compares the GL as posted, not the shares
+			"label": _("Posted GL vs ERPNext P&L") if s.get("allocated") else _("Actual vs ERPNext P&L"),
 			"datatype": "Data",
 			"indicator": ind(s.get("actual_match") == "Matched"),
 		},
