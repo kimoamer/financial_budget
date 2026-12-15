@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-16 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -163,6 +163,52 @@
    "label": "Allocation Rules",
    "depends_on": "eval:doc.enable_temporary_allocation",
    "description": "Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source."
+  },
+  {
+   "fieldname": "reporting_view_section",
+   "label": "Default Reporting View",
+   "fieldtype": "Section Break",
+   "collapsible": 1,
+   "description": "Reporting only: the Advanced P&L opens with these cost centers as named columns. Users can still change the scope; nothing is posted and no permission is granted."
+  },
+  {
+   "fieldname": "enable_default_reporting_view",
+   "label": "Enable Default Reporting View",
+   "fieldtype": "Check",
+   "default": "0"
+  },
+  {
+   "fieldname": "default_allocation_view",
+   "label": "Default Allocation View",
+   "fieldtype": "Select",
+   "options": "Original Cost Centers\nAfter Temporary Allocation",
+   "default": "Original Cost Centers",
+   "depends_on": "eval:doc.enable_default_reporting_view"
+  },
+  {
+   "fieldname": "column_break_reporting_view",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "include_unassigned",
+   "label": "Include Unassigned Cost Center",
+   "fieldtype": "Check",
+   "default": "0",
+   "depends_on": "eval:doc.enable_default_reporting_view",
+   "description": "Entries without a cost center in the Default View, as their own column."
+  },
+  {
+   "fieldname": "reporting_columns_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.enable_default_reporting_view"
+  },
+  {
+   "fieldname": "reporting_columns",
+   "label": "Reporting Columns",
+   "fieldtype": "Table",
+   "options": "Financial Statement Column",
+   "depends_on": "eval:doc.enable_default_reporting_view",
+   "description": "Row order is the column order. A cost center may belong to one column only; the Total column is added by the report."
   }
  ],
  "field_order": [
@@ -188,7 +234,14 @@
   "allocate_actual",
   "allocate_budget",
   "allocation_rules_section",
-  "allocation_rules"
+  "allocation_rules",
+  "reporting_view_section",
+  "enable_default_reporting_view",
+  "default_allocation_view",
+  "column_break_reporting_view",
+  "include_unassigned",
+  "reporting_columns_section",
+  "reporting_columns"
  ],
  "title_field": "company",
  "sort_field": "modified",

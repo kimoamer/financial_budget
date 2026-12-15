@@ -12,6 +12,7 @@ from frappe import _
 from frappe.utils import add_years, flt, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers, scope
+from financial_budget.financial_budget.advanced_statements import reporting_view as rv
 from financial_budget.financial_budget.advanced_statements import statement_template as st
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
 from financial_budget.financial_budget.advanced_statements.mapping import (
@@ -38,7 +39,7 @@ def period_range(fiscal_year, month_index, view):
 	return start, months[month_index - 1][1], months
 
 
-DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", "Period")
+DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", "Period", rv.CONFIGURED)
 PERIODICITY = {"Monthly": 1, "Quarterly": 3, "Yearly": 12}
 
 
@@ -53,7 +54,11 @@ def build(filters):
 			).format(", ".join(_(d) for d in limited)),
 			frappe.PermissionError,
 		)
+	view_mode = f.get("reporting_view")
+	if view_mode:  # Default View / Full Scope: the scope comes from the mapping or the whole company
+		f = rv.effective_filters(f, get_mapping_doc(f.company) if f.get("company") else None)
 	slices = scope.resolve(f)
+	view_notes = rv.narrow(slices, f)
 	for s in slices:  # GL is read directly (and by ERPNext's P&L for the check): company-level access
 		reason = readers.source_restriction("GL Entry", s.company, handled=("Cost Center",))
 		if reason:
@@ -67,7 +72,9 @@ def build(filters):
 	month_index = int(f.get("month") or 1)
 	view = f.get("view") or "YTD"
 	from_date, to_date, months = period_range(f.fiscal_year, month_index, view)
-	notes = [n for s in slices for n in s.notes]
+	notes = [n for s in slices for n in s.notes] + view_notes
+	labels = {}  # group key -> (sort key, text)
+	columns = rv.for_report(slices, dimension, labels, notes)
 	fy_differs = len(slices) > 1 and scope.check_fiscal_years(slices, f.fiscal_year, view, from_date, notes)
 	src_filters = frappe._dict(
 		finance_book=f.get("finance_book"),
@@ -81,7 +88,8 @@ def build(filters):
 	definition = _definition(slices)
 
 	books = Books(definition)  # group key -> Book; None = the combined total
-	labels = {}
+	for key in labels:  # configured columns are shown even without amounts, in their order
+		books.book(key)
 	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
 	review_accounts, plan_flags = set(), {}
 	show_plan = f.get("show_plan")
@@ -97,7 +105,9 @@ def build(filters):
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
 		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
 		ctx_sign.append((s.company, resolver.mode))
-		group = _grouper(dimension, s, order, len(slices) > 1, int(f.get("cc_level") or 0), labels, buckets)
+		group = _grouper(
+			dimension, s, order, len(slices) > 1, int(f.get("cc_level") or 0), labels, buckets, columns
+		)
 
 		# temporary allocation (reporting only): shares are made before the scope is applied, so a
 		# selected target gets its share of a shared cost center, never all of it
@@ -244,7 +254,13 @@ def build(filters):
 		sign_mode=_per_company(ctx_sign),
 		allocated=bool(windows),
 		template=f"{definition.name} ({_('version')} {definition.version}, {definition.hash})",
+		reporting_view=view_mode,
+		allocation_view=f.get("allocation_view") or ta.ORIGINAL,
+		total_scope=_("Full Company") if all(s.cost_centers is None for s in slices) else _("Selected Scope"),
+		column_labels=[labels[g][1] for g in groups],
 	)
+	if view_mode or columns:  # what the columns and the total cover, also in the export
+		rows.insert(0, rv.disclosure_row(ctx))
 	check = _merge_checks(checks)
 	coverage = set(plan_flags.values()) | {d.plan_status for d in total.details.values() if d.plan_status}
 	if show_plan:
@@ -313,9 +329,12 @@ def _in_scope(actual, s):
 	return {k: v for k, v in actual.items() if s.includes(k[1])}
 
 
-def _grouper(dimension, s, order, multi, level, labels, buckets):
+def _grouper(dimension, s, order, multi, level, labels, buckets, columns=None):
 	"""group(cost_center, bucket) -> column key; labels[key] = (sort key, text)."""
 	tree = s.tree
+	if columns:  # Configured Columns: a member goes to its column, anything else as Cost Center
+		other = _grouper("Cost Center", s, order, multi, 0, labels, buckets)
+		return lambda cc, bucket: columns.key(cc) or other(cc, bucket)
 
 	def group(cc, bucket):
 		if dimension == "Combined":

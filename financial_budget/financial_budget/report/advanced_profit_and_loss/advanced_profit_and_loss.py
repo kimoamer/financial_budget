@@ -2,7 +2,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money
+from frappe.utils import flt, fmt_money
 
 from financial_budget.financial_budget.advanced_statements import income_statement, notes_html
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
@@ -17,13 +17,25 @@ def execute(filters=None):
 	rows, summary, notes, _ctx, groups = income_statement.build(filters)
 	for row in rows:  # detail rows carry their General Ledger drill-down dates from the engine
 		row["currency"] = summary.currency
-	return (
-		get_columns(groups, filters),
-		rows,
-		_message(summary, notes, summary.currency),
-		None,
-		_report_summary(summary),
-	)
+	# with a Reporting View or Configured Columns the Total says what it covers
+	shown = summary.get("reporting_view") or filters.get("group_by") == "Configured Columns"
+	columns = get_columns(groups, filters, summary.total_scope if shown else None)
+	if filters.get("in_thousands"):
+		notes = [_("Amounts are in thousands of {0}.").format(summary.currency), *notes]
+		in_thousands(columns, rows)
+	return (columns, rows, _message(summary, notes, summary.currency), None, _report_summary(summary))
+
+
+def in_thousands(columns, rows):
+	"""Presentation only, after every total and ratio is computed: amount columns divided by 1,000."""
+	money = [c["fieldname"] for c in columns if c["fieldtype"] == "Currency"]
+	for row in rows:
+		for field in money:
+			if row.get(field):
+				row[field] = flt(row[field]) / 1000
+	columns[0]["label"] = _("Line (in thousands)")
+	if rows and rows[0].get("row_kind") == "disclosure":
+		rows[0]["line"] += " | " + _("Amounts in thousands")
 
 
 GROUP_COLUMNS = (
@@ -37,8 +49,9 @@ GROUP_COLUMNS = (
 )
 
 
-def get_columns(groups=(), filters=None):
-	"""Line, then for each group of the breakdown its selected measures, then the scope total."""
+def get_columns(groups=(), filters=None, total_scope=None):
+	"""Line, then for each group of the breakdown its selected measures, then the scope total.
+	total_scope: Selected Scope / Full Company, named in the total columns when given."""
 	f = frappe._dict(filters or {})
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
 	pct = {"fieldtype": "Percent", "width": 90}
@@ -54,7 +67,7 @@ def get_columns(groups=(), filters=None):
 					**(cur if fieldtype == "Currency" else pct),
 				}
 			)
-	total = _("Total") + ": " if groups else ""
+	total = (f"{_('Total')} ({total_scope}): " if total_scope else _("Total") + ": ") if groups else ""
 	plan, ly, ratios = ("show_plan",), ("show_last_year",), ("show_ratios",)
 	totals = [  # (column, the checkboxes it needs)
 		({"fieldname": "plan", "label": total + _("Plan"), **cur}, plan),
@@ -144,6 +157,12 @@ def _message(s, notes, currency=None):
 		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode)),
 		_("P&L template {0}.").format(s.template),
 	]
+	if s.get("reporting_view"):
+		parts.append(
+			_("Reporting View: {0}; allocation: {1}; Total: {2}.").format(
+				_(s.reporting_view), _(s.allocation_view), s.total_scope
+			)
+		)
 	if s.get("combined"):
 		parts.append(
 			_(
