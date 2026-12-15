@@ -17,8 +17,10 @@ def execute(filters=None):
 	rows, summary, notes, _ctx, groups = income_statement.build(filters)
 	for row in rows:  # detail rows carry their General Ledger drill-down dates from the engine
 		row["currency"] = summary.currency
+	# with a Reporting View or Configured Columns the Total says what it covers
+	shown = summary.get("reporting_view") or filters.get("group_by") == "Configured Columns"
 	return (
-		get_columns(groups, filters),
+		get_columns(groups, filters, summary.total_scope if shown else None),
 		rows,
 		_message(summary, notes, summary.currency),
 		None,
@@ -37,8 +39,9 @@ GROUP_COLUMNS = (
 )
 
 
-def get_columns(groups=(), filters=None):
-	"""Line, then for each group of the breakdown its selected measures, then the scope total."""
+def get_columns(groups=(), filters=None, total_scope=None):
+	"""Line, then for each group of the breakdown its selected measures, then the scope total.
+	total_scope: Selected Scope / Full Company, named in the total columns when given."""
 	f = frappe._dict(filters or {})
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
 	pct = {"fieldtype": "Percent", "width": 90}
@@ -54,7 +57,7 @@ def get_columns(groups=(), filters=None):
 					**(cur if fieldtype == "Currency" else pct),
 				}
 			)
-	total = _("Total") + ": " if groups else ""
+	total = (f"{_('Total')} ({total_scope}): " if total_scope else _("Total") + ": ") if groups else ""
 	plan, ly, ratios = ("show_plan",), ("show_last_year",), ("show_ratios",)
 	totals = [  # (column, the checkboxes it needs)
 		({"fieldname": "plan", "label": total + _("Plan"), **cur}, plan),
@@ -144,6 +147,12 @@ def _message(s, notes, currency=None):
 		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode)),
 		_("P&L template {0}.").format(s.template),
 	]
+	if s.get("reporting_view"):
+		parts.append(
+			_("Reporting View: {0}; allocation: {1}; Total: {2}.").format(
+				_(s.reporting_view), _(s.allocation_view), s.total_scope
+			)
+		)
 	if s.get("combined"):
 		parts.append(
 			_(

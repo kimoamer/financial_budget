@@ -3,7 +3,11 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
-from financial_budget.financial_budget.advanced_statements import statement_template, temporary_allocation
+from financial_budget.financial_budget.advanced_statements import (
+	reporting_view,
+	statement_template,
+	temporary_allocation,
+)
 from financial_budget.financial_budget.advanced_statements.mapping import (
 	compatibility,
 	config_hash,
@@ -26,6 +30,7 @@ class FinancialStatementMapping(Document):
 				)
 		validate_rules(self)
 		temporary_allocation.validate(self)
+		reporting_view.validate(self)
 		old = (before.sign_policy_mode, before.overlap_policy_mode) if before else ("Legacy", "Legacy")
 		new = (self.sign_policy_mode, self.overlap_policy_mode)
 		if old != new:
@@ -41,10 +46,15 @@ class FinancialStatementMapping(Document):
 
 	def on_update(self):
 		before = self.get_doc_before_save()
-		if before and before.config_hash != self.config_hash:
+		if not before or before.config_hash != self.config_hash:  # a new mapping changes the reports too
 			statement_template.expire_prepared_reports(
 				_("Outdated: mapping of {0} changed").format(self.company), company=self.company
 			)
+
+	def on_trash(self):
+		statement_template.expire_prepared_reports(
+			_("Outdated: mapping of {0} deleted").format(self.company), company=self.company
+		)
 
 
 def _mapping(name):

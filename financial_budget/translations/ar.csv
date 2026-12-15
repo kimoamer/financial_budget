@@ -285,3 +285,56 @@ Template {0} is {1}: {2} cannot change. Create a new version.,القالب {0} �
 Template {0} is {1}: only a Draft can be deleted.,القالب {0} حالته {1}: لا يُحذف إلا المسودة.
 The new version must differ from {0} ({1}).,يجب أن يختلف الإصدار الجديد عن {0} ({1}).
 Outdated: the statement configuration of {0} changed while the report was running. Run it again.,قديم: تغيّر إعداد القوائم لـ {0} أثناء تشغيل التقرير. شغّله مرة أخرى.
+(partial),(جزئي)
+Add at least one reporting column.,أضف عمود تقرير واحدًا على الأقل.
+Allocation: {0},التوزيع: {0}
+Arabic Label,الاسم العربي
+Column Code,رمز العمود
+Column Label,اسم العمود
+Column {0} is partial: {1} of its {2} cost centers are in this scope.,العمود {0} جزئي: {1} من مراكز تكلفته الـ {2} ضمن هذا النطاق.
+Columns: {0},الأعمدة: {0}
+Configured Columns,الأعمدة المُعدّة
+Configured Columns show one company at a time: companies are never merged by column code or label. Use Columns By Company or Cost Center for several companies.,تعرض الأعمدة المُعدّة شركة واحدة في كل مرة: لا تُدمج الشركات حسب رمز العمود أو اسمه. استخدم الأعمدة حسب الشركة أو مركز التكلفة لعدة شركات.
+Custom Scope,نطاق مخصص
+Default Allocation View,عرض التوزيع الافتراضي
+Default Reporting View,عرض التقرير الافتراضي
+Default Reporting View of {0},عرض التقرير الافتراضي لـ {0}
+Default View,العرض الافتراضي
+Default View of {0}: cost centers you may not read are left out; the columns show your permitted cost centers only.,العرض الافتراضي لـ {0}: استُبعدت مراكز التكلفة غير المسموح لك بقراءتها؛ تعرض الأعمدة مراكز التكلفة المسموح بها فقط.
+Enable Default Reporting View,تفعيل عرض التقرير الافتراضي
+"Entries without a cost center in the Default View, as their own column.",القيود بلا مركز تكلفة في العرض الافتراضي، في عمود خاص بها.
+Full Company,الشركة بالكامل
+Full Scope,النطاق الكامل
+In the Default View scope. Unchecked: the column is used only when its cost centers are selected.,ضمن نطاق العرض الافتراضي. إذا أُلغي التحديد: يُستخدم العمود فقط عند اختيار مراكز تكلفته.
+Include Descendants,تضمين الفروع
+Include Unassigned Cost Center,تضمين القيود بلا مركز تكلفة
+Include by Default,مُضمّن افتراضيًا
+Outdated: cost centers of {0} changed,قديم: تغيّرت مراكز التكلفة لـ {0}
+Remarks,ملاحظات
+Reporting Columns,أعمدة التقرير
+Reporting Columns row {0},أعمدة التقرير، الصف {0}
+Reporting View,عرض التقرير
+Reporting View: {0},عرض التقرير: {0}
+Reporting View: {0}; allocation: {1}; Total: {2}.,عرض التقرير: {0}؛ التوزيع: {1}؛ الإجمالي: {2}.
+Reporting only: the Advanced P&L opens with these cost centers as named columns. Users can still change the scope; nothing is posted and no permission is granted.,للتقارير فقط: تُفتح قائمة الدخل المتقدمة بمراكز التكلفة هذه كأعمدة مسماة. يظل بإمكان المستخدم تغيير النطاق؛ لا يُرحّل شيء ولا تُمنح أي صلاحية.
+Reset to Default,العودة للافتراضي
+Row order is the column order. A cost center may belong to one column only; the Total column is added by the report.,ترتيب الصفوف هو ترتيب الأعمدة. ينتمي مركز التكلفة إلى عمود واحد فقط؛ يضيف التقرير عمود الإجمالي.
+Select a company for the {0}.,اختر شركة لـ {0}.
+Selected Scope,النطاق المحدد
+"Set by Reset to Default, Full Scope and Reporting Scope",يُضبط من العودة للافتراضي والنطاق الكامل ونطاق التقرير
+Shown in the report; the Cost Center keeps its own name.,يظهر في التقرير؛ يحتفظ مركز التكلفة باسمه.
+"Stable identifier, e.g. PHARMACY. Rows with the same code form one column (several cost center branches).",معرّف ثابت، مثل PHARMACY. الصفوف ذات الرمز نفسه تكوّن عمودًا واحدًا (عدة فروع من مراكز التكلفة).
+The Default View of {0} has no cost center you may read. Use Reporting Scope to select your cost centers.,لا يحتوي العرض الافتراضي لـ {0} على أي مركز تكلفة مسموح لك بقراءته. استخدم نطاق التقرير لاختيار مراكز التكلفة.
+"The Default View would be empty: set Include by Default on a column, or Include Unassigned.","سيكون العرض الافتراضي فارغًا: فعّل ""مُضمّن افتراضيًا"" على عمود، أو فعّل تضمين القيود بلا مركز تكلفة."
+Total: {0},الإجمالي: {0}
+Unchecked on a group: only entries posted on the group itself; they are never spread to its children.,إذا أُلغي التحديد على مجموعة: القيود المرحّلة على المجموعة نفسها فقط؛ ولا تُوزّع أبدًا على فروعها.
+Unknown Reporting View {0},عرض تقرير غير معروف {0}
+"{0} has no Default Reporting View, so it has no configured columns.",لا يوجد عرض تقرير افتراضي لـ {0}، لذا لا توجد أعمدة مُعدّة.
+{0} has no Default Reporting View.,لا يوجد عرض تقرير افتراضي لـ {0}.
+{0} has no Default Reporting View; use Reporting Scope or Full Scope.,لا يوجد عرض تقرير افتراضي لـ {0}؛ استخدم نطاق التقرير أو النطاق الكامل.
+"{0}: Column Code {1} must be capitals, digits and _ and start with a letter.",{0}: يجب أن يتكون رمز العمود {1} من حروف كبيرة وأرقام و _ وأن يبدأ بحرف.
+"{0}: Cost Center {1} belongs to {2}, not {3}.",{0}: مركز التكلفة {1} يتبع {2} وليس {3}.
+{0}: Cost Center {1} does not exist.,{0}: مركز التكلفة {1} غير موجود.
+{0}: Cost Center {1} is disabled.,{0}: مركز التكلفة {1} معطّل.
+"{0}: column {1} is already defined with another label, Arabic label or Include by Default; rows of one column must agree.","{0}: العمود {1} مُعرّف بالفعل باسم أو اسم عربي أو إعداد ""مُضمّن افتراضيًا"" مختلف؛ يجب أن تتطابق صفوف العمود الواحد."
+"{0}: {1} overlaps column {2}: a cost center can belong to one column only, or its amounts would be shown twice.",{0}: {1} يتداخل مع العمود {2}: ينتمي مركز التكلفة إلى عمود واحد فقط، وإلا ظهرت مبالغه مرتين.

@@ -9,6 +9,8 @@ This complements `installation.md` and `rollback.md`, which cover the original b
 | financial_budget | New DocTypes *Financial Statement Mapping* and *Financial Statement Mapping Rule* (child). New Script Reports *Advanced Profit and Loss*, *Advanced Balance Sheet*, *Financial Statement Policy Impact*. Workspace card "Advanced Statements". `translations/ar.csv`. Final acceptance phase: new Advanced P&L filters (Reporting Scope, Columns By, Cost Center Level, Periodicity, Show Ratios) and one whitelisted read method `scope.get_scope_tree`; no DocType or field change | None. No patch; no Budget, BBS, Account or GL change |
 | erpnext_cash_management | One new optional field `cash_flow_statement_section` (Select) on *Liquidity Category*. A new View filter on the existing *Cash Flow Statement*. Two links in the "Budgeting" card. Final acceptance phase: a "Show Last Year" check on the Financial view (no schema change). 63 Arabic strings | None. The new field is empty, so Treasury categories stay "in review" until the accountant fills it |
 
+Configurable Reporting Columns (REPORTING_VIEW.md §6): a new child DocType *Financial Statement Column* and 7 fields on the mapping, no patch and no data change; existing mapping hashes are unchanged.
+
 Behaviour after migrate, before anyone configures anything:
 - **Every existing report gives the same numbers as before.**
   - A company with no mapping, or with a mapping left on Legacy/Legacy, keeps the old sign and overlap behaviour. The 48 original tests pass unchanged.

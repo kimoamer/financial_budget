@@ -1,0 +1,310 @@
+"""Default Reporting View of the Advanced P&L: named cost center columns and a default scope.
+
+Configuration lives on the Financial Statement Mapping (Reporting Columns). It is presentation and
+a default only. Amounts are still read, allocated and permission-checked by the existing engine. A
+column aggregates the cost centers of its rows after any temporary allocation. It never allocates
+again, and a cost center belongs to one column only, so nothing is counted twice.
+
+Reporting View filter:
+	Default View   the company's default columns and scope (include_by_default rows + unassigned)
+	Custom Scope   the Reporting Scope selection; configured columns are used for their members
+	Full Scope     every cost center of the company the user may read
+	(empty)        the report as before this feature
+"""
+
+import re
+
+import frappe
+from frappe import _
+
+from financial_budget.financial_budget.advanced_statements import readers, scope
+
+DEFAULT, CUSTOM, FULL = "Default View", "Custom Scope", "Full Scope"
+VIEWS = (DEFAULT, CUSTOM, FULL)
+CONFIGURED = "Configured Columns"
+CODE = re.compile(r"^[A-Z][A-Z0-9_]{0,59}$")
+
+
+def enabled(doc):
+	return bool(doc and doc.get("enable_default_reporting_view"))
+
+
+def config(doc):
+	"""Hash payload, only when enabled: every other mapping keeps its configuration hash."""
+	if not enabled(doc):
+		return None
+	return {
+		"columns": [
+			[
+				r.column_code,
+				r.column_label,
+				r.arabic_label or "",
+				r.cost_center,
+				int(r.include_descendants or 0),
+				int(r.include_by_default or 0),
+			]
+			for r in sorted(doc.get("reporting_columns", []), key=lambda r: r.idx)
+		],
+		"allocation_view": doc.default_allocation_view or "",
+		"unassigned": int(doc.include_unassigned or 0),
+	}
+
+
+class Columns:
+	"""The configured columns of one company, expanded on its current cost center tree."""
+
+	def __init__(self, doc, tree=None):
+		self.company = doc.company
+		self.tree = tree or scope.CostCenterTree(doc.company)
+		self.errors = []
+		self.order, self.info, self.members, self.roots = [], {}, {}, {}
+		owner = {}  # cost center -> column code
+		for r in sorted(doc.get("reporting_columns", []), key=lambda r: r.idx):
+			where = _("Reporting Columns row {0}").format(r.idx)
+			code, cc = (r.column_code or "").strip(), r.cost_center
+			if not CODE.match(code):
+				self.errors.append(
+					_("{0}: Column Code {1} must be capitals, digits and _ and start with a letter.").format(
+						where, code
+					)
+				)
+				continue
+			info = (r.column_label or "", r.arabic_label or "", int(r.include_by_default or 0))
+			if code in self.info and self.info[code] != info:
+				self.errors.append(
+					_(
+						"{0}: column {1} is already defined with another label, Arabic label or Include by Default; rows of one column must agree."
+					).format(where, code)
+				)
+				continue
+			c = frappe.db.get_value("Cost Center", cc, ["company", "disabled", "is_group"], as_dict=1)
+			if not c:
+				self.errors.append(_("{0}: Cost Center {1} does not exist.").format(where, cc))
+				continue
+			if c.company != self.company:
+				self.errors.append(
+					_("{0}: Cost Center {1} belongs to {2}, not {3}.").format(
+						where, cc, c.company, self.company
+					)
+				)
+				continue
+			if c.disabled:
+				self.errors.append(_("{0}: Cost Center {1} is disabled.").format(where, cc))
+				continue
+			members = self.tree.subtree(cc) if r.include_descendants else {cc}
+			clash = sorted({owner[m] for m in members if m in owner and owner[m] != code})
+			if clash:
+				self.errors.append(
+					_(
+						"{0}: {1} overlaps column {2}: a cost center can belong to one column only, or its amounts would be shown twice."
+					).format(where, cc, ", ".join(clash))
+				)
+				continue
+			if code not in self.info:
+				self.order.append(code)
+				self.info[code] = info
+			self.members.setdefault(code, set()).update(members)  # one column: overlaps counted once
+			self.roots.setdefault(code, []).append(cc)
+			owner.update(dict.fromkeys(members, code))
+		self.owner = owner
+
+	def label(self, code):
+		text, arabic, _default = self.info[code]
+		return arabic if arabic and (frappe.local.lang or "").startswith("ar") else text
+
+	def default_codes(self):
+		return [c for c in self.order if self.info[c][2]]
+
+	def default_members(self):
+		return set().union(*(self.members[c] for c in self.default_codes())) if self.order else set()
+
+
+def load(doc, tree=None):
+	"""Columns of an enabled mapping; refuses a configuration that is (or has become) invalid."""
+	cols = Columns(doc, tree)
+	if not cols.order and not cols.errors:
+		cols.errors.append(_("Add at least one reporting column."))
+	if not cols.errors and not cols.default_codes() and not doc.include_unassigned:
+		cols.errors.append(
+			_("The Default View would be empty: set Include by Default on a column, or Include Unassigned.")
+		)
+	if cols.errors:
+		frappe.throw(
+			"<br>".join(cols.errors),
+			title=_("Default Reporting View of {0}").format(doc.company),
+		)
+	return cols
+
+
+def validate(doc):
+	"""Financial Statement Mapping validate: only when the view is enabled (rows may wait while off)."""
+	if enabled(doc):
+		load(doc)
+
+
+def effective_filters(f, doc):
+	"""The filters the engine runs on, for a Reporting View. Never widens what the user selected:
+	permissions are applied afterwards by scope.resolve, which refuses what the user may not read."""
+	view = f.get("reporting_view")
+	if not view:
+		return f
+	if view not in VIEWS:
+		frappe.throw(_("Unknown Reporting View {0}").format(view))
+	if view == CUSTOM:
+		return f
+	if not f.get("company"):
+		frappe.throw(_("Select a company for the {0}.").format(_(view)))
+	f = frappe._dict(f, cost_center=None)
+	if view == FULL:
+		f.scope = frappe.as_json([{"company": f.company}])
+		return f
+	if not enabled(doc):
+		frappe.throw(
+			_("{0} has no Default Reporting View; use Reporting Scope or Full Scope.").format(f.company)
+		)
+	cols = load(doc)
+	members = cols.default_members()
+	notes = []
+	allowed = readers.restricted_cost_centers(f.company)
+	if allowed is not None:  # a preference, not a grant: only the permitted part, disclosed
+		if members - allowed:
+			notes.append(
+				_(
+					"Default View of {0}: cost centers you may not read are left out; the columns show your permitted cost centers only."
+				).format(f.company)
+			)
+		members &= allowed
+		if not members:
+			frappe.throw(
+				_(
+					"The Default View of {0} has no cost center you may read. Use Reporting Scope to select your cost centers."
+				).format(f.company),
+				frappe.PermissionError,
+			)
+	nodes = cols.tree.topmost(sorted(members, key=lambda n: cols.tree.nodes[n].lft))
+	f.scope = frappe.as_json(
+		[
+			{
+				"company": f.company,
+				"cost_centers": nodes,
+				"unassigned": int(doc.include_unassigned or 0) if allowed is None else 0,
+			}
+		]
+	)
+	f.allocation_view = f.get("allocation_view") or doc.default_allocation_view
+	f.default_members = members  # a cost center without its descendants is that cost center only
+	f.view_notes = notes
+	return f
+
+
+def narrow(slices, f):
+	"""Default View: the resolved scope, limited to the configured members (never widened)."""
+	if f.get("default_members") is None:
+		return []
+	s = slices[0]
+	s.cost_centers = set(s.tree.nodes if s.cost_centers is None else s.cost_centers) & f.default_members
+	return list(f.get("view_notes") or [])
+
+
+class _Shown:
+	def __init__(self, cols, keys):
+		self.cols, self.keys = cols, keys
+
+	def key(self, cc):
+		return self.keys.get(self.cols.owner.get(cc)) if cc else None
+
+
+def for_report(slices, dimension, labels, notes):
+	"""Configured Columns of the report: the columns with members in the scope, in their order
+	(also without amounts). A column only partly in the scope is labelled and noted as partial."""
+	from financial_budget.financial_budget.advanced_statements.mapping import get_mapping_doc
+
+	if dimension != CONFIGURED:
+		return None
+	if len(slices) > 1:
+		frappe.throw(
+			_(
+				"Configured Columns show one company at a time: companies are never merged by column code or label. Use Columns By Company or Cost Center for several companies."
+			),
+			title=_("Configured Columns"),
+		)
+	s = slices[0]
+	doc = get_mapping_doc(s.company)
+	if not enabled(doc):
+		frappe.throw(
+			_("{0} has no Default Reporting View, so it has no configured columns.").format(s.company)
+		)
+	cols = load(doc, s.tree)
+	in_scope = set(s.tree.nodes) if s.cost_centers is None else s.cost_centers
+	keys = {}
+	for i, code in enumerate(cols.order):
+		members = cols.members[code] & in_scope
+		if not members:
+			continue
+		keys[code] = ("column", code)
+		text = cols.label(code)
+		if members != cols.members[code]:
+			text += " " + _("(partial)")
+			notes.append(
+				_("Column {0} is partial: {1} of its {2} cost centers are in this scope.").format(
+					cols.label(code), len(members), len(cols.members[code])
+				)
+			)
+		labels[keys[code]] = ((0, -1, i), text)
+	if s.unassigned and doc.include_unassigned:  # same key and label as the Cost Center view uses
+		labels[(s.company, scope.UNASSIGNED)] = ((0, 1, 10**12), _("Unassigned Cost Center"))
+	return _Shown(cols, keys)
+
+
+def disclosure_row(ctx):
+	"""First row: the view, its columns, the allocation view and what the Total covers."""
+	parts = [
+		_("Reporting View: {0}").format(_(ctx.reporting_view)) if ctx.reporting_view else None,
+		_("Columns: {0}").format(", ".join(ctx.column_labels)) if ctx.column_labels else None,
+		_("Scope: {0}").format(ctx.scope),
+		_("Allocation: {0}").format(_(ctx.allocation_view)),
+		_("Total: {0}").format(ctx.total_scope),
+	]
+	return frappe._dict(line=" | ".join(p for p in parts if p), row_kind="disclosure", indent=0)
+
+
+def cost_center_changed(doc, method=None, *args):
+	"""Cost Center hooks: a configured column expands on the current tree, so prepared results of a
+	company with a Default Reporting View are not reused after its hierarchy changes."""
+	if frappe.db.get_value(
+		"Financial Statement Mapping", {"company": doc.company, "enable_default_reporting_view": 1}
+	):
+		from financial_budget.financial_budget.advanced_statements import statement_template
+
+		statement_template.expire_prepared_reports(
+			_("Outdated: cost centers of {0} changed").format(doc.company), company=doc.company
+		)
+
+
+@frappe.whitelist()
+def get_default_view(company):
+	"""What the report needs to offer the Default View: its columns, allocation view and scope.
+	Cost centers the user may not read are left out of the scope it returns."""
+	from financial_budget.financial_budget.advanced_statements.mapping import get_mapping_doc
+
+	frappe.has_permission("Company", "read", doc=company, throw=True)
+	doc = get_mapping_doc(company)
+	if not enabled(doc):
+		return {"enabled": 0}
+	cols = Columns(doc)
+	allowed = readers.restricted_cost_centers(company)
+	members = cols.default_members() & allowed if allowed is not None else cols.default_members()
+	roots = cols.tree.topmost(sorted(members, key=lambda n: cols.tree.nodes[n].lft))
+	return {
+		"enabled": 1,
+		"valid": 0 if cols.errors else 1,
+		"allocation_view": doc.default_allocation_view,
+		"columns": [{"code": c, "label": cols.label(c)} for c in cols.order],
+		"scope": [
+			{
+				"company": company,
+				"cost_centers": roots,
+				"unassigned": int(doc.include_unassigned or 0) if allowed is None else 0,
+			}
+		],
+	}

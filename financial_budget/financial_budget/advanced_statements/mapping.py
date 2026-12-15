@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 
 from financial_budget.financial_budget.advanced_statements import (
+	reporting_view,
 	statement_template,
 	templates,
 	temporary_allocation,
@@ -45,6 +46,9 @@ def config_hash(doc):
 	allocation = temporary_allocation.config(doc)
 	if allocation:  # only when enabled: every other mapping keeps its hash
 		payload["allocation"] = allocation
+	view = reporting_view.config(doc)
+	if view:  # only when enabled, likewise
+		payload["reporting_view"] = view
 	return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 

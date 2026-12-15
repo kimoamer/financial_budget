@@ -147,7 +147,12 @@ doc_events = {
 	# a prepared statement is not published when its mapping changed while it ran
 	"Prepared Report": {
 		"validate": "financial_budget.financial_budget.advanced_statements.statement_template.guard_prepared_report"
-	}
+	},
+	# configured reporting columns expand on the cost center tree
+	"Cost Center": {
+		event: "financial_budget.financial_budget.advanced_statements.reporting_view.cost_center_changed"
+		for event in ("after_insert", "on_update", "on_trash", "after_rename")
+	},
 }
 
 # doc_events = {
