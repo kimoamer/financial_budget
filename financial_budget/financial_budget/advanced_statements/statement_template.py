@@ -20,6 +20,7 @@ from frappe.utils import cint
 from financial_budget.financial_budget.advanced_statements import templates
 
 LEGACY = "Manufacturing v1"
+IDENTITY = ("template_name", "statement_type", "version", "based_on")  # fixed once published
 PL, BS = "Profit and Loss", "Balance Sheet"
 MAPPED, HEADING, TOTAL, RATIO, SYSTEM = "Mapped", "Heading", "Total", "Ratio", "System"
 NET_RESULT, UNCL_INCOME, UNCL_EXPENSE = "Net Result", "Unclassified Income", "Unclassified Expense"
@@ -342,15 +343,66 @@ def for_mapping(doc):
 	return load(name) if name else legacy()
 
 
-def expire_prepared_reports(reason):
+def report_companies(filters):
+	"""Companies a prepared report's filters cover (company and scope), or None when unknown."""
+	try:
+		f = json.loads(filters) if isinstance(filters, str) else (filters or {})
+		out = {f["company"]} if f.get("company") else set()
+		scope = f.get("scope")
+		if scope:
+			scope = json.loads(scope) if isinstance(scope, str) else scope
+			out |= {e["company"] for e in scope if e.get("company")}
+		return out or None
+	except (TypeError, ValueError, KeyError, AttributeError):
+		return None
+
+
+def expire_prepared_reports(reason, company=None):
 	"""Completed prepared reports are matched on their filters only: after a configuration change
-	they would be shown again with the old structure. They are kept, marked as outdated."""
-	frappe.db.set_value(
-		"Prepared Report",
-		{"report_name": ("in", REPORTS), "status": "Completed"},
-		{"status": "Error", "error_message": reason},
-		update_modified=False,
+	they would be shown again with the old structure. Those covering `company` (or whose companies
+	cannot be read) are kept, marked as outdated; other companies' reports are not touched."""
+	# a locking read: it sees a result published since this transaction started
+	for name, filters in frappe.db.sql(
+		"""select name, filters from `tabPrepared Report`
+		where report_name in %s and status = 'Completed' for update""",
+		(REPORTS,),
+	):
+		covered = report_companies(filters)
+		if company is None or covered is None or company in covered:
+			frappe.db.set_value(
+				"Prepared Report", name, {"status": "Error", "error_message": reason}, update_modified=False
+			)
+
+
+def record_configuration(company, stored_hash):
+	"""The mapping configuration a report read, checked again before a prepared result is published."""
+	used = frappe.flags.fb_statement_config or {}
+	used[company] = stored_hash
+	frappe.flags.fb_statement_config = used
+
+
+def guard_prepared_report(doc, method=None):
+	"""Prepared Report validate: a result is published (Completed) only if no mapping it read changed
+	while it ran. The job reads from one snapshot, so the current values are read with a locking read:
+	a mapping saved first is seen here; one saved after waits for this commit, then expires it."""
+	used = frappe.flags.fb_statement_config
+	if doc.report_name not in REPORTS or doc.status != "Completed" or not used:
+		return
+	covered = report_companies(doc.filters) or set(used)
+	changed = sorted(
+		company
+		for company, stored in used.items()
+		if company in covered
+		and frappe.db.get_value(
+			"Financial Statement Mapping", {"company": company}, "config_hash", for_update=True
+		)
+		!= stored
 	)
+	if changed:
+		doc.status = "Error"
+		doc.error_message = _(
+			"Outdated: the statement configuration of {0} changed while the report was running. Run it again."
+		).format(", ".join(changed))
 
 
 def seed_manufacturing():

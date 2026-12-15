@@ -143,6 +143,13 @@ app_license = "mit"
 # ---------------
 # Hook on document methods and events
 
+doc_events = {
+	# a prepared statement is not published when its mapping changed while it ran
+	"Prepared Report": {
+		"validate": "financial_budget.financial_budget.advanced_statements.statement_template.guard_prepared_report"
+	}
+}
+
 # doc_events = {
 # 	"*": {
 # 		"on_update": "method",

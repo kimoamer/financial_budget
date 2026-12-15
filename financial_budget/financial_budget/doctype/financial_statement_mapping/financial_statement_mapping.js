@@ -57,12 +57,22 @@ function set_options(frm, lines) {
 	);
 }
 
-// only the lines that accept the row's account root (the server checks it again on save)
+// only the lines that accept the row's account root, set on that row's own controls (the grid-wide
+// list stays complete for the other rows); the server checks the root again on save
 function filter_lines(frm, cdt, cdn) {
 	const row = locals[cdt][cdn];
-	if (!frm._report_lines || !row.account) return;
-	frappe.db.get_value("Account", row.account, "root_type").then(({ message }) => {
-		const root = message && message.root_type;
-		set_options(frm, frm._report_lines.filter((l) => !root || l.roots.includes(root)));
-	});
+	if (!frm._report_lines) return;
+	const apply = (root) => {
+		const options = frm._report_lines
+			.filter((l) => !root || l.roots.includes(root))
+			.map((l) => ({ value: l.value, label: l.label }));
+		const grid_row = frm.fields_dict.rules.grid.grid_rows_by_docname[cdn];
+		for (const field of [grid_row?.grid_form?.fields_dict?.report_line, grid_row?.on_grid_fields_dict?.report_line]) {
+			if (!field) continue;
+			field.df = { ...field.df, options };
+			field.set_data(options);
+		}
+	};
+	if (!row.account) return apply(null);
+	frappe.db.get_value("Account", row.account, "root_type").then(({ message }) => apply(message && message.root_type));
 }

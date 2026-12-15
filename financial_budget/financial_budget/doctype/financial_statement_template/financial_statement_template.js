@@ -7,8 +7,8 @@ frappe.ui.form.on("Financial Statement Template", {
 	refresh(frm) {
 		if (frm.is_new()) return;
 		const draft = frm.doc.status === "Draft";
-		frm.set_read_only(!draft);
-		frm.fields_dict.lines.grid.update_docfield_property("line_code", "read_only", !draft);
+		// a published version keeps its identity and lines; only Status (and the description) change
+		frm.toggle_enable(["template_name", "statement_type", "version", "lines"], draft);
 		frm.add_custom_button(__("Validate Template"), () =>
 			frappe.call(`${FST}.validate_template`, { name: frm.doc.name }).then(({ message }) =>
 				message.length

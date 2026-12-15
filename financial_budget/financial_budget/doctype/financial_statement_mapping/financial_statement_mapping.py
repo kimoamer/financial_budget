@@ -43,7 +43,7 @@ class FinancialStatementMapping(Document):
 		before = self.get_doc_before_save()
 		if before and before.config_hash != self.config_hash:
 			statement_template.expire_prepared_reports(
-				_("Outdated: mapping of {0} changed").format(self.company)
+				_("Outdated: mapping of {0} changed").format(self.company), company=self.company
 			)
 
 

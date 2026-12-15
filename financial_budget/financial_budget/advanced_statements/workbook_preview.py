@@ -20,9 +20,22 @@ from fractions import Fraction
 
 import frappe
 from frappe.model.meta import get_field_precision
+from frappe.utils import cint
 
 from financial_budget.financial_budget.advanced_statements import statement_template as st
 
+# most serious first: a row is Ready only when nothing below Ready applies
+STATUS = (
+	"Blocked",
+	"Ambiguous",
+	"Duplicate",
+	"No rule",
+	"Needs sign approval",
+	"Unverified",
+	"Ready (review)",
+	"Ready",
+)
+CONTRA_WORDS = ("scholarship", "discount", "rebate", "return", "waiver", "منح", "خصم", "مردود")
 HERE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "statement_templates")
 NUMBER = re.compile(r"^(\d+(?:-\d+)?) - ")
 
@@ -56,6 +69,25 @@ def read_sheet(path, sheet):
 	return rows
 
 
+def worst(*statuses):
+	return min(statuses, key=STATUS.index)
+
+
+def contra_reasons(account, line):
+	"""Why the plan of `account` may be a contra amount (a planned deduction). Never decided here."""
+	out = []
+	if (
+		line
+		and line.get("display_sign") == "Reversed"
+		and "Income" in st.roots_of(line.get("allowed_account_roots"))
+	):
+		out.append(f"{line['line_code']} is a deduction on the revenue side")
+	words = [w for w in CONTRA_WORDS if w in account.lower()]
+	if words:
+		out.append("the account name suggests a deduction (" + ", ".join(words) + ")")
+	return out
+
+
 def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3, 4, 5, 6, 7)):
 	config = json.load(open(config if os.path.isabs(config) else os.path.join(HERE, config)))
 	lines = read_lines(os.path.join(HERE, config["lines"]))
@@ -81,6 +113,7 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 		category = (r.category or "").strip() if isinstance(r.category, str) else r.category
 		notes, status = [], "Ready"
 		code = config["categories"].get(r.category) if r.category else None
+		approved = config.get("sign_policies", {}).get(r.name)
 		if r.name in seen_names:
 			notes.append(f"duplicate of sheet row {seen_names[r.name]}")
 			status = "Duplicate"
@@ -96,10 +129,20 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 			status = "Blocked"
 		if r.name in config.get("review", {}):
 			notes.append("review: " + config["review"][r.name])
-			status = "Ready (review)" if status == "Ready" else status
-		erp_note = erp.account(r.name, codes.get(code, {}).get("allowed_account_roots")) if code else ""
-		if erp_note.startswith("ERROR"):
-			status = "Blocked"
+			status = worst(status, "Ready (review)")
+		erp_status, erp_note = (
+			erp.account(r.name, codes[code].get("allowed_account_roots")) if code in codes else ("Ready", "")
+		)
+		status = worst(status, erp_status)
+		reasons = contra_reasons(r.name, codes.get(code)) if code else []
+		if approved:
+			notes.append(f"Plan Sign Policy {approved}: approved in the configuration")
+		elif reasons:
+			notes.append(
+				"possible contra account (" + "; ".join(reasons) + "): the accountant sets Plan Sign Policy "
+				"Natural or Contra; it is not inferred from the category"
+			)
+			status = worst(status, "Needs sign approval")
 		rules.append(
 			dict(
 				sheet_row=r.row,
@@ -107,6 +150,7 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 				category=category,
 				report_line=code or "",
 				line_label=codes[code]["line_label"] if code else "",
+				plan_sign_policy=approved or "",
 				status=status,
 				erpnext_check=erp_note,
 				notes="; ".join(notes),
@@ -121,7 +165,7 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 						for x in (rule["notes"], f"account number {number} is used by {len(names)} names")
 						if x
 					)
-					rule["status"] = "Ambiguous"
+					rule["status"] = worst(rule["status"], "Ambiguous")
 
 	# 2. temporary allocation: sources with percentages to the target columns
 	ccs = [r for r in rows[split + 1 :] if _number(r.name)]
@@ -140,9 +184,18 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 				if found
 				else ""
 			)
-	precision = get_field_precision(
-		frappe.get_meta("Financial Statement Allocation Rule").get_field("allocation_percentage")
-	)
+	if frappe.db.exists("DocType", "Financial Statement Allocation Rule"):
+		precision = get_field_precision(
+			frappe.get_meta("Financial Statement Allocation Rule").get_field("allocation_percentage")
+		)
+	else:  # a copy of the university site without this app: the system float precision
+		precision = cint(frappe.db.get_default("float_precision")) or 3
+	target_check = {
+		t: erp.cost_center(target_cc[t], "target")
+		if target_cc[t]
+		else ("Blocked", "ERROR: no cost center matches the column")
+		for t in targets
+	}
 	numbers_cc = {}
 	for r in ccs:
 		numbers_cc.setdefault(_number(r.name), set()).add(r.name)
@@ -161,21 +214,23 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 			notes.append(
 				f"cost center number {number} is used by {len(numbers_cc[number])} names: {', '.join(sorted(numbers_cc[number]))}"
 			)
-			status = "Ambiguous" if status == "Ready" else status
+			status = worst(status, "Ambiguous")
 		if _probably_group(number, numbers_cc):
 			notes.append(
 				"probably a group cost center (others are numbered under it): sources must be leaves"
 			)
-			status = "Blocked" if status == "Ready" else status
-		erp_note = erp.cost_center(r.name)
-		if erp_note.startswith("ERROR"):
-			status = "Blocked"
+			status = worst(status, "Blocked")
+		erp_status, erp_note = erp.cost_center(r.name, "source")
+		status = worst(status, erp_status)
 		exact = [Fraction(str(v)) * 100 for v in values]
 		stored = [round(float(x), precision) for x in exact]
 		if abs(sum(stored) - 100) > 10**-precision / 2:
 			notes.append(f"percentages total {sum(stored)} at the field precision ({precision} decimals)")
 			status = "Blocked"
 		for t, x, s in zip(targets, exact, stored, strict=True):
+			t_status, t_note = target_check[t]
+			if t in target_notes:  # several cost centers carry the column's name: a person confirms
+				t_status = worst(t_status, "Ambiguous")
 			alloc.append(
 				dict(
 					sheet_row=r.row,
@@ -183,8 +238,9 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 					target_cost_center=target_cc[t] or f"? {t}",
 					original_percentage=float(x),
 					allocation_percentage=s,
-					status=status if target_cc[t] else "Blocked",
-					erpnext_check=erp_note,
+					status=worst(status, t_status),
+					erpnext_source=erp_note,
+					erpnext_target=t_note,
 					notes="; ".join(notes + ([target_notes[t]] if t in target_notes else [])),
 				)
 			)
@@ -200,6 +256,7 @@ def run(path, config, company=None, out_dir=None, sheet="Maping", pct_columns=(3
 		allocation_sources=len({a["source_cost_center"] for a in alloc}),
 		allocation_rules=_count(alloc),
 		targets={t: target_cc[t] for t in targets},
+		target_checks={t: target_check[t][1] for t in targets},
 		target_notes=target_notes,
 		cost_centers_without_percentages=[r.name for r in direct],
 		percentage_precision=precision,
@@ -253,22 +310,32 @@ class _erpnext:
 			else "not checked: the company is not on this site; run on a copy of the university site"
 		)
 
+	# each check returns (status, note); without the company nothing is Ready, only Unverified
 	def account(self, name, roots):
 		if not self.company:
-			return ""
+			return "Unverified", "not checked"
 		a = frappe.db.get_value("Account", name, ["company", "root_type", "is_group", "disabled"], as_dict=1)
-		if not a or a.company != self.company:
-			return "ERROR: no such account in the company"
+		if not a:
+			return "Blocked", "ERROR: no such account"
+		if a.company != self.company:
+			return "Blocked", f"ERROR: account of {a.company}"
 		if a.root_type not in st.roots_of(roots):
-			return f"ERROR: a {a.root_type} account cannot go to this line"
-		return "group account" if a.is_group else ("disabled" if a.disabled else "ok")
+			return "Blocked", f"ERROR: a {a.root_type} account cannot go to this line"
+		if a.disabled:
+			return "Blocked", "ERROR: disabled account"
+		return "Ready", "ok (group: covers its children)" if a.is_group else "ok"
 
-	def cost_center(self, name):
+	def cost_center(self, name, role):
+		"""role: source or target of a temporary allocation; both must be enabled leaves of the company."""
 		if not self.company:
-			return ""
+			return "Unverified", "not checked"
 		c = frappe.db.get_value("Cost Center", name, ["company", "is_group", "disabled"], as_dict=1)
-		if not c or c.company != self.company:
-			return "ERROR: no such cost center in the company"
+		if not c:
+			return "Blocked", f"ERROR: no such cost center ({role})"
+		if c.company != self.company:
+			return "Blocked", f"ERROR: cost center of {c.company} ({role})"
 		if c.is_group:
-			return "ERROR: group cost center (sources must be leaves)"
-		return "ERROR: disabled" if c.disabled else "ok"
+			return "Blocked", f"ERROR: group cost center ({role} must be a leaf)"
+		if c.disabled:
+			return "Blocked", f"ERROR: disabled cost center ({role})"
+		return "Ready", "ok"

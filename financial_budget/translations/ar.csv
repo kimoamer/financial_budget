@@ -281,3 +281,7 @@ Invalid template,قالب غير صالح
 To fix before activation,يجب إصلاحه قبل التفعيل
 Incompatible templates,قوالب غير متوافقة
 P&L template {0}.,قالب قائمة الدخل {0}.
+Template {0} is {1}: {2} cannot change. Create a new version.,القالب {0} حالته {1}: لا يمكن تغيير {2}. أنشئ إصدارًا جديدًا.
+Template {0} is {1}: only a Draft can be deleted.,القالب {0} حالته {1}: لا يُحذف إلا المسودة.
+The new version must differ from {0} ({1}).,يجب أن يختلف الإصدار الجديد عن {0} ({1}).
+Outdated: the statement configuration of {0} changed while the report was running. Run it again.,قديم: تغيّر إعداد القوائم لـ {0} أثناء تشغيل التقرير. شغّله مرة أخرى.

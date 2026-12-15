@@ -59,6 +59,8 @@ class Mapping:
 		# P&L structure: the mapping's template (or the one shared by a combined report)
 		self.definition = definition or statement_template.for_mapping(self.doc)
 		self.unclassified = {**templates.UNCLASSIFIED, **self.definition.unclassified}
+		if doc is None:  # read for a report: a prepared result is checked against it before publishing
+			statement_template.record_configuration(company, self.doc.config_hash if self.doc else None)
 		self.accounts = {
 			a.name: a
 			for a in frappe.get_all(

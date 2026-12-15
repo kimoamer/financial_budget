@@ -23,5 +23,5 @@ def execute():
 		doc.pl_template = st.LEGACY
 		# stored without a save: the rules are already valid for v1 and nothing else changes
 		doc.db_set({"pl_template": st.LEGACY, "config_hash": config_hash(doc)}, update_modified=False)
-	if names:  # their configuration hash changed: prepared results are not offered again
-		st.expire_prepared_reports("Outdated: P&L template selected by migration")
+		# its configuration hash changed: its prepared results are not offered again
+		st.expire_prepared_reports("Outdated: P&L template selected by migration", company=doc.company)

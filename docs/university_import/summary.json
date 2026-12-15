@@ -6,16 +6,16 @@
  "template_lines": 20,
  "template_problems": [],
  "mapping_rules": {
-  "Ready": 109,
-  "Ready (review)": 5,
-  "No rule": 1
+  "Unverified": 112,
+  "No rule": 1,
+  "Needs sign approval": 2
  },
  "allocation_sources": 117,
  "allocation_rules": {
   "Blocked": 70,
-  "Ready": 375,
-  "Ambiguous": 140,
-  "Duplicate": 5
+  "Ambiguous": 368,
+  "Unverified": 150,
+  "Duplicate": 2
  },
  "targets": {
   "Pharmacy": "1011 - Pharmacy - HUS",
@@ -23,6 +23,13 @@
   "Business & Economics": "1012 - Business & Economics - HUS",
   "Physical Therapy": "1013 - Physical Therapy - HUS",
   "Organic Agriculture": "1014 - Organic Agriculture - HUS"
+ },
+ "target_checks": {
+  "Pharmacy": "not checked",
+  "Engineering": "not checked",
+  "Business & Economics": "not checked",
+  "Physical Therapy": "not checked",
+  "Organic Agriculture": "not checked"
  },
  "target_notes": {
   "Pharmacy": "2 cost centers match 'Pharmacy': 1011 - Pharmacy - HUS, 10111 - Pharmacy store - HUS; 1011 - Pharmacy - HUS chosen (exact name, no percentages of its own): to confirm",

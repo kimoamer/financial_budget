@@ -24,6 +24,7 @@ from frappe.utils import flt
 from financial_budget.financial_budget.advanced_statements import income_statement, templates
 from financial_budget.financial_budget.advanced_statements import statement_template as st
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
+from financial_budget.financial_budget.advanced_statements import workbook_preview as wp
 from financial_budget.financial_budget.advanced_statements.mapping import compatibility, config_hash
 from financial_budget.financial_budget.advanced_statements.workbook_preview import HERE, read_lines
 from financial_budget.financial_budget.doctype.financial_statement_template.financial_statement_template import (
@@ -543,15 +544,100 @@ class TestStatementTemplates(FrappeTestCase):
 		self.remap(v2)
 		self.assertEqual(self.pl().lines["TUITION"].line, "Fees")
 
-	def prepared(self, name):
+	def test_published_version_identity_is_fixed(self):
+		for field, value in (
+			("version", "1.1"),
+			("statement_type", st.BS),
+			("based_on", st.LEGACY),
+		):
+			doc = frappe.get_doc(TPL, UNIVERSITY)
+			doc.set(field, value)
+			with self.assertRaisesRegex(frappe.ValidationError, "cannot change"):
+				doc.save()
+		doc = frappe.get_doc(TPL, UNIVERSITY)
+		doc.status = "Archived"
+		doc.description = "kept for the reports built on it"
+		doc.save()  # status and description are not the identity
+		with self.assertRaisesRegex(frappe.ValidationError, "only a Draft can be deleted"):
+			frappe.delete_doc(TPL, UNIVERSITY, force=1)
+		with self.assertRaisesRegex(frappe.ValidationError, "must differ"):
+			new_version(UNIVERSITY, "University copy (test)", "1")
+		draft = frappe.get_doc(TPL, new_version(UNIVERSITY, "University v9 (test)", "9"))
+		draft.version = "9.1"  # a Draft is still free
+		draft.save()
+		frappe.delete_doc(TPL, draft.name)
+
+	def prepared(self, name, filters=None, status="Completed"):
 		frappe.get_doc(
 			doctype="Prepared Report",
 			name=name,
 			report_name="Advanced Profit and Loss",
-			status="Completed",
-			filters="{}",
+			status=status,
+			filters=frappe.as_json(filters or {}),
 		).db_insert()
 		return name
+
+	def test_prepared_reports_of_other_companies_are_kept(self):
+		mine = self.prepared("fb-tpl-mine", {"company": UNI, "fiscal_year": fx.FY})
+		combined = self.prepared(
+			"fb-tpl-combined", {"scope": frappe.as_json([{"company": TEX}, {"company": UNI}])}
+		)
+		other = self.prepared("fb-tpl-other", {"company": TEX, "fiscal_year": fx.FY})
+		v2 = self.version(
+			"University v2 (test)", lambda lines: self.replace(lines, "TUITION", line_label="Fees")
+		)
+		self.remap(v2)
+		status = dict(
+			frappe.get_all("Prepared Report", {"name": ("like", "fb-tpl-%")}, ["name", "status"], as_list=1)
+		)
+		self.assertEqual((status[mine], status[combined], status[other]), ("Error", "Error", "Completed"))
+
+	def test_a_result_read_before_a_change_is_not_published(self):
+		self.assertIn(
+			"financial_budget.financial_budget.advanced_statements.statement_template.guard_prepared_report",
+			frappe.get_hooks("doc_events")["Prepared Report"]["validate"],
+		)
+
+		def finish(name):  # what the job does once the report has run
+			doc = frappe.get_doc("Prepared Report", name)
+			doc.status = "Completed"
+			doc.save(ignore_permissions=True)
+			return frappe.db.get_value("Prepared Report", name, ["status", "error_message"])
+
+		filters = {"company": UNI, "fiscal_year": fx.FY}
+		self.pl()  # the report reads the mapping, nothing changes: published
+		self.assertEqual(finish(self.prepared("fb-tpl-run1", filters, "Started"))[0], "Completed")
+		self.pl()  # read with the old configuration ...
+		v2 = self.version(
+			"University v2 (test)", lambda lines: self.replace(lines, "TUITION", line_label="Fees")
+		)
+		self.remap(v2)  # ... the mapping changes while the job runs
+		status, message = finish(self.prepared("fb-tpl-run2", filters, "Started"))
+		self.assertEqual(status, "Error")
+		self.assertIn("changed while the report was running", message)
+		self.pl()  # run again: the new configuration is published
+		self.assertEqual(finish(self.prepared("fb-tpl-run3", filters, "Started"))[0], "Completed")
+
+	def test_workbook_preview_checks_cost_centers_and_contra_signs(self):
+		erp = wp._erpnext(UNI)
+		leaf = frappe.get_value("Cost Center", {"company": UNI, "is_group": 0, "disabled": 0}, "name")
+		group = frappe.get_value("Cost Center", {"company": UNI, "is_group": 1}, "name")
+		foreign = frappe.get_value("Cost Center", {"company": TEX, "is_group": 0}, "name")
+		for role in ("source", "target"):
+			self.assertEqual(erp.cost_center(leaf, role), ("Ready", "ok"))
+			self.assertEqual(erp.cost_center(group, role)[0], "Blocked")
+			self.assertIn(f"{role} must be a leaf", erp.cost_center(group, role)[1])
+			self.assertEqual(erp.cost_center(foreign, role)[0], "Blocked")
+			self.assertEqual(erp.cost_center("No Such CC", role)[0], "Blocked")
+		frappe.db.set_value("Cost Center", leaf, "disabled", 1)
+		self.assertIn("disabled", erp.cost_center(leaf, "target")[1])
+		# without the company on the site nothing is Ready
+		self.assertEqual(wp._erpnext("No Such Company").cost_center(leaf, "target")[0], "Unverified")
+		self.assertEqual(wp.worst("Ready", "Unverified", "Ready (review)"), "Unverified")
+		lines = {r["line_code"]: r for r in read_lines(os.path.join(HERE, "university_v1.csv"))}
+		self.assertTrue(wp.contra_reasons("Scholarship  Discount", lines["SCHOLARSHIP"]))
+		self.assertTrue(wp.contra_reasons("61200 - Student Discounts", lines["TUITION"]))
+		self.assertEqual(wp.contra_reasons("41100 - Tuition Fees", lines["TUITION"]), [])
 
 	def test_configuration_hash_and_prepared_reports(self):
 		old = frappe.get_doc("Financial Statement Mapping", {"company": UNI}).config_hash

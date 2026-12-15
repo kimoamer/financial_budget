@@ -14,6 +14,13 @@ class FinancialStatementTemplate(Document):
 		self.config_hash = st.definition_hash(self.statement_type, self.lines)
 		before = self.get_doc_before_save()
 		if before and before.status != "Draft":
+			changed = [f for f in st.IDENTITY if (before.get(f) or "") != (self.get(f) or "")]
+			if changed:
+				frappe.throw(
+					_("Template {0} is {1}: {2} cannot change. Create a new version.").format(
+						self.name, _(before.status), ", ".join(_(self.meta.get_label(f)) for f in changed)
+					)
+				)
 			if self.status == "Draft":
 				frappe.throw(_("A published version cannot go back to Draft. Create a new version."))
 			if before.config_hash != self.config_hash:
@@ -36,6 +43,10 @@ class FinancialStatementTemplate(Document):
 	def on_trash(self):
 		if self.name == st.LEGACY:
 			frappe.throw(_("{0} is the built-in template of existing mappings.").format(self.name))
+		if self.status != "Draft":  # a published version is evidence of the reports built on it
+			frappe.throw(
+				_("Template {0} is {1}: only a Draft can be deleted.").format(self.name, _(self.status))
+			)
 
 
 def _doc(name, perm="read"):
@@ -63,6 +74,8 @@ def new_version(name, template_name, version):
 	"""A Draft copy of a template, to change it without touching the published version."""
 	source = _doc(name)
 	frappe.has_permission("Financial Statement Template", "create", throw=True)
+	if (version or "").strip() == (source.version or "").strip():
+		frappe.throw(_("The new version must differ from {0} ({1}).").format(source.version, source.name))
 	doc = frappe.copy_doc(source)
 	doc.update(dict(template_name=template_name, version=version, status="Draft", based_on=source.name))
 	doc.insert()
