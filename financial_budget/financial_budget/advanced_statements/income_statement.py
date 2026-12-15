@@ -78,7 +78,7 @@ def build(filters):
 
 	books = {}  # group key -> Book; None = the combined total
 	labels = {}
-	ctx_mapping, ctx_sign, checks = [], [], []
+	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
 	review_accounts, plan_flags = set(), {}
 	show_plan = f.get("show_plan")
 	if show_plan:  # Budget is read directly: every company of the scope must be fully readable
@@ -171,7 +171,8 @@ def build(filters):
 			plan_flags.update(flags)
 			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
 		if a:
-			notes.extend(ta.note(a, currency))
+			notes.extend(ta.note(a, s, currency))
+			windows[s.company] = (a.from_date, a.to_date)
 		if f.get("check_native"):  # the GL as posted: shares are not entries ERPNext could show
 			checks.append(_native_check(s, from_date, to_date, src_filters, _in_scope(posted, s)))
 
@@ -181,7 +182,9 @@ def build(filters):
 	def plan_flag(d):
 		"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
 		the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
-		cc, nodes = d.get("allocated_from") or d.cost_center, trees[d.company].nodes
+		if d.get("allocated_from"):  # a share has a plan status only from a budget share
+			return plan_flags.get((d.account, d.cost_center, d.allocated_from))
+		cc, nodes = d.cost_center, trees[d.company].nodes
 		while cc:
 			if (d.account, cc) in plan_flags:
 				return plan_flags[(d.account, cc)]
@@ -202,6 +205,9 @@ def build(filters):
 	for r in rows:
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
+			if r.get("allocated_from"):  # the source entries that were split: inside the allocation dates
+				lo, hi = windows[r.company]
+				r.from_date, r.to_date = str(max(getdate(from_date), lo)), str(min(getdate(to_date), hi))
 	ctx = frappe._dict(
 		company=slices[0].company if len(slices) == 1 else ", ".join(s.company for s in slices),
 		companies=[s.company for s in slices],
@@ -215,6 +221,7 @@ def build(filters):
 		fiscal_year=f.fiscal_year,
 		mapping_hash=_per_company(ctx_mapping),
 		sign_mode=_per_company(ctx_sign),
+		allocated=bool(windows),
 	)
 	check = _merge_checks(checks)
 	coverage = set(plan_flags.values()) | {d.plan_status for d in total.details.values() if d.plan_status}
@@ -445,8 +452,11 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 		if not acc or acc.root_type not in ("Income", "Expense"):
 			continue
 		at = (r.account, r.dimension or OUTSIDE)
+		# a source read only for the shares of in-scope targets
+		only_shares = members is not None and r.dimension and r.dimension not in members
 		if r.status == COVERED_BY_PARENT:
-			_flag(flags, at, COVERED_BY_PARENT)
+			if not only_shares:
+				_flag(flags, at, COVERED_BY_PARENT)
 			continue
 		_explicit, conflict = mapping.explicit_sign(r.account)
 		info = resolver.describe(acc)
@@ -455,9 +465,9 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 			info["source"] == "Root Type"
 			and flt(actual_by_account.get(r.account)) * (1 if acc.root_type == "Income" else -1) < -TOLERANCE
 		)
-		if conflict or flt(r.budget_amount) < 0 or negative_actual:
-			# unresolved candidate: the accountant sets an explicit Plan Sign Policy; never inferred
-			_flag(flags, at, "Needs Sign Review")
+		# unresolved candidate: the accountant sets an explicit Plan Sign Policy; never inferred
+		review = conflict or flt(r.budget_amount) < 0 or negative_actual
+		receivers = set() if a else {at}  # flag keys of the cost centers this plan is reported on
 		code = mapping.resolve(r.account, r.dimension).code
 		unallocated = False
 		if r.dimension in cc_groups:
@@ -470,7 +480,7 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 				key = (r.account, r.dimension, code, unallocated, i, ())
 				out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
 				continue
-			parts = ta.budget_parts(r.segments, start, end, r.dimension, a)
+			parts = ta.budget_parts(r.segments, start, end, r.dimension, a, signed_plan(1, acc, contra))
 			inside = signed_plan(sum(amount for _cc, amount, share in parts if share), acc, contra)
 			for cc, amount, share in parts:
 				if members is not None and cc not in members:
@@ -478,9 +488,14 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 				res_code = mapping.resolve(r.account, cc).code if share else code
 				key = (r.account, cc, res_code, unallocated, i, share or ())
 				out[key] = out.get(key, 0.0) + signed_plan(amount, acc, contra)
+				# a share is flagged on its own (account, target, source): never by the source's budget
+				receivers.add((r.account, cc, share[0]) if share else at)
 				if share:
 					source[key] = source.get(key, 0.0) + inside
-		_flag(flags, at, PLANNED)
+		for k in receivers:
+			if review:
+				_flag(flags, k, "Needs Sign Review")
+			_flag(flags, k, PLANNED)
 	return out, flags, source
 
 

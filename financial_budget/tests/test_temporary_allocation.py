@@ -174,7 +174,9 @@ class TestTemporaryAllocation(FrappeTestCase):
 		note = "".join(after.notes)
 		self.assertIn("Temporary Allocation: Active for FS Uni", note)
 		self.assertIn("2 source cost center(s)", note)
-		self.assertIn("reconciliation difference", note)
+		self.assertIn(
+			"Actual £ or ج.م -60,000.00 before and after (all cost centers of FS Uni)", note
+		)  # Sales 50,000 - Marketing 100,000 - Salary 10,000, read and reported
 		self.assertEqual(after.summary.actual_match, "Matched")  # the check compares the posted GL
 		# drill-down: the share names its source, percentage and source amount, never as posted on it
 		share = next(
@@ -202,7 +204,8 @@ class TestTemporaryAllocation(FrappeTestCase):
 		self.allocate(actual=0)
 		r = self.pl()
 		self.assertAlmostEqual(r.at("IT"), 100000)
-		self.assertAlmostEqual(r.at("Pharmacy", measure="plan"), it_plan * 0.4944, 2)
+		# each month is split once at the currency: within a cent a month of the exact percentage
+		self.assertAlmostEqual(r.at("Pharmacy", measure="plan"), it_plan * 0.4944, delta=0.06)
 		self.assertAlmostEqual(flt(r.at("IT", measure="plan")), 0, 6)
 		self.allocate()
 		r = self.pl()
@@ -260,13 +263,49 @@ class TestTemporaryAllocation(FrappeTestCase):
 
 	def test_rounding_is_deterministic_and_exact(self):
 		targets = [(uni(t), pct) for t, pct in FACULTIES.items()]
-		shares = ta.split(333.33, targets, 2)
-		self.assertEqual([s for _t, s, _p in shares[:-1]], [164.8, 28.77, 19.3, 78.93])
-		self.assertAlmostEqual(sum(s for _t, s, _p in shares), 333.33, 9)
-		self.assertEqual(shares, ta.split(333.33, targets, 2))
+		shares = {t: share for t, share, _p in ta.split(333.33, targets, 2)}
+		# largest remainder: floors 164.79, 28.76, 19.29, 78.93, 41.53; the three cents left go to the
+		# largest remainders (Business .9807, Pharmacy .8352, Engineering .6379)
+		expected = {"Pharmacy": 164.8, "Engineering": 28.77, "Business": 19.3}
+		expected.update({"Physical Therapy": 78.93, "Organic Agriculture": 41.53})
+		self.assertEqual(shares, {uni(t): v for t, v in expected.items()})
+		for amount in (333.33, -333.33, 0.01, -0.01, 0.03, 0.04, 100000, -0.07, 1234567.89):
+			with self.subTest(amount):
+				got = ta.split(amount, targets, 2)
+				self.assertEqual(got, ta.split(amount, list(reversed(targets)), 2))  # order never matters
+				self.assertEqual(flt(sum(v for _t, v, _p in got), 2), amount)  # exact at the currency
+				self.assertTrue(all(v * amount >= 0 for _t, v, _p in got))  # the sign of the amount
+				self.assertTrue(all(v == flt(v, 2) for _t, v, _p in got))  # whole currency units
+		small = {t: v for t, v, _p in ta.split(0.01, targets, 2)}
+		self.assertEqual(small[uni("Pharmacy")], 0.01)  # the one cent goes to the largest remainder
+		even = ta.split(0.01, [(uni("Pharmacy"), 50), (uni("Engineering"), 50)], 2)
+		self.assertEqual([v for _t, v, _p in even], [0.01, 0.0])  # a tie goes by name, not row order
+		budget = ta.split(16666.666666, targets, 2)  # a budget day share keeps its fraction once
+		self.assertAlmostEqual(sum(v for _t, v, _p in budget), 16666.666666, 9)
 		fs.post(UNI, "2026-09-01", [("Marketing Expenses", "IT", -333.33)])
 		self.allocate()
 		self.assert_same_totals(self.pl(allocated=False), self.pl())
+
+	def test_row_order_does_not_change_results(self):
+		self.allocate()
+		first = self.pl(month=12)
+		self.allocate(list(reversed(it_rules() + library_rules())))
+		self.assertEqual(self.pl(month=12).rows, first.rows)
+
+	def test_budget_shares_agree_by_month_quarter_and_year(self):
+		self.allocate(from_date="2026-08-10", to_date="2027-02-14")  # cuts two months
+		scope = [fs.entry(UNI, ["Pharmacy"])]
+		ytd = self.pl(scope, month=12, group_by="Combined").lines["OPEX_SELL"].plan
+		for periodicity in ("Monthly", "Quarterly"):
+			r = self.pl(scope, month=12, group_by="Period", periodicity=periodicity)
+			cols = [flt(r.lines["OPEX_SELL"].get(f"g{i}_plan")) for i in range(len(r.labels))]
+			self.assertAlmostEqual(sum(cols), ytd, 9, periodicity)
+			self.assertAlmostEqual(r.lines["OPEX_SELL"].plan, ytd, 9, periodicity)
+		whole = self.pl(month=12)
+		self.assertAlmostEqual(whole.at("Pharmacy", measure="plan"), ytd, 9)
+		self.assertAlmostEqual(
+			sum(flt(whole.at(cc, measure="plan")) for cc in ["IT", *FACULTIES]), 200000, 6
+		)  # the days outside the allocation stay on IT; together the year's budget
 
 	# validation
 	def test_validation(self):
@@ -432,3 +471,131 @@ class TestTemporaryAllocation(FrappeTestCase):
 		self.pl()
 		self.pl(month=12, group_by="Period")
 		self.assertEqual(snapshot(), before)
+
+	# plan coverage of shares
+	def status(self, result, cc, source=None):
+		return {
+			d.account: d.plan_status
+			for d in result.details
+			if d.cost_center == uni(cc) and d.get("allocated_from") == (uni(source) if source else None)
+		}.get(uni("Marketing Expenses"))
+
+	def test_coverage_follows_the_budget_share(self):
+		self.allocate(budget=0)  # actual only: the budget stays on IT
+		for result in (self.pl(), self.pl([fs.entry(UNI, ["Pharmacy"])])):
+			self.assertEqual(self.status(result, "Pharmacy", "IT"), "No Plan")  # never IT's Planned
+		self.assertEqual(self.status(self.pl(), "IT"), "Planned")
+		self.allocate(actual=0)  # budget only: the actual stays on IT, its budget days are shared
+		whole, part = self.pl(), self.pl([fs.entry(UNI, ["Pharmacy"])])
+		self.assertEqual(self.status(whole, "IT"), "No Plan")
+		self.assertEqual(self.status(whole, "Pharmacy", "IT"), "Planned")
+		self.assertEqual(self.status(part, "Pharmacy", "IT"), "Planned")
+		self.allocate()
+		whole, part = self.pl(), self.pl([fs.entry(UNI, ["Pharmacy"])])
+		self.assertEqual(self.status(whole, "Pharmacy", "IT"), "Planned")
+		self.assertEqual(self.status(part, "Pharmacy", "IT"), "Planned")
+		self.assertEqual(
+			part.summary.plan_coverage, self.pl([fs.entry(UNI, ["Pharmacy"])]).summary.plan_coverage
+		)
+
+	# drill-down of a share: the source entries inside the allocation dates, as displayed
+	def test_share_drill_down_matches_the_source_amount(self):
+		from erpnext.accounts.report.general_ledger.general_ledger import execute as general_ledger
+
+		fs.post(UNI, "2027-01-20", [("Marketing Expenses", "IT", -7000)])  # after the end date
+		self.allocate()
+		r = self.pl(month=12)  # Jul 2026 - Jun 2027
+		share = next(
+			d
+			for d in r.details
+			if d.get("allocated_from") == uni("IT")
+			and d.cost_center == uni("Pharmacy")
+			and d.account == uni("Marketing Expenses")
+		)
+		self.assertEqual((share.from_date, share.to_date), ("2026-07-01", "2026-12-31"))
+		gl = general_ledger(
+			frappe._dict(
+				company=UNI,
+				account=[share.account],
+				cost_center=[share.allocated_from],
+				from_date=share.from_date,
+				to_date=share.to_date,
+				group_by="Group by Voucher (Consolidated)",
+				include_default_book_entries=1,
+			)
+		)[1]
+		total = next(row for row in gl if row.get("account") == "'Total'")
+		self.assertAlmostEqual(flt(total.debit) - flt(total.credit), share.source_actual)  # 100,000
+		self.assertAlmostEqual(share.source_actual, 100000)
+		plain = next(d for d in r.details if d.cost_center == uni("IT") and d.account == share.account)
+		self.assertEqual((plain.from_date, plain.to_date), ("2026-07-01", "2027-06-30"))
+		self.assertAlmostEqual(plain.actual, 27000)  # 20,000 + 7,000 after the end date
+
+	# reconciliation
+	def test_reconciliation_is_independent_and_labelled(self):
+		self.allocate()
+		after = self.pl(month=12)
+		gl = frappe.db.sql(
+			"""select sum(g.credit - g.debit) from `tabGL Entry` g join `tabAccount` a on a.name = g.account
+			where g.company = %s and g.is_cancelled = 0 and a.root_type in ('Income', 'Expense')
+			and g.posting_date between '2026-07-01' and '2027-06-30'""",
+			UNI,
+		)[0][0]
+		self.assertAlmostEqual(after.lines["NET_PROFIT"].actual, flt(gl))  # straight from the GL
+		self.assertAlmostEqual(
+			sum(flt(d.actual) * (-1 if d.account != uni("Sales") else 1) for d in after.details), flt(gl)
+		)
+		self.assert_same_totals(self.pl(allocated=False, month=12), after)
+		note = "".join(after.notes)
+		# every budget read, as profit contribution: Sales 12,000 - Marketing 200,000
+		self.assertIn("Plan £ or ج.م -188,000.00 before and after (all cost centers of FS Uni)", note)
+		part = "".join(self.pl([fs.entry(UNI, ["Pharmacy"])]).notes)
+		self.assertIn("(the cost centers read for this report)", part)  # never called company-wide
+		self.assertNotIn("Plan £ or ج.م -188,000.00 before and after (all cost centers", part)
+		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", check_native=1)
+		labels = {
+			view: run("Advanced Profit and Loss", filters=frappe.as_json(dict(f, allocation_view=view)))[
+				"report_summary"
+			][0]["label"]
+			for view in (ta.ORIGINAL, ta.ALLOCATED)
+		}
+		self.assertEqual(labels[ta.ALLOCATED], "Posted GL vs ERPNext P&L")
+		self.assertEqual(labels[ta.ORIGINAL], "Actual vs ERPNext P&L")
+
+	def test_invalid_configuration_is_refused(self):
+		self.allocate()
+		frappe.db.set_value("Cost Center", uni("Business"), "disabled", 1)  # after saving the rules
+		with self.assertRaisesRegex(frappe.ValidationError, "is disabled"):
+			self.pl()
+		self.pl(allocated=False)  # the original view still works
+
+	def test_xlsx_export(self):
+		from io import BytesIO
+
+		from openpyxl import load_workbook
+
+		self.allocate()
+		params = frappe._dict(
+			report_name="Advanced Profit and Loss",
+			file_format_type="Excel",
+			filters=dict(
+				company=UNI, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_detail=1,
+				group_by="Cost Center", allocation_view=ta.ALLOCATED,
+			),
+			visible_idx=[],
+			include_indentation=0,
+		)  # fmt: skip
+		_name, ext, content = _export_query(params, {}, populate_response=False)
+		self.assertEqual(ext, "xlsx")
+		sheet = load_workbook(BytesIO(content)).active
+		header = [c.value for c in sheet[1]]
+		rows = [dict(zip(header, (c.value for c in row), strict=False)) for row in sheet.iter_rows(min_row=2)]
+		share = next(
+			x
+			for x in rows
+			if x.get("Allocated From") == uni("IT")
+			and (x.get("Line") or "").startswith(uni("Marketing Expenses") + " / " + uni("Pharmacy"))
+		)
+		self.assertEqual(flt(share["Total: Actual"]), 49440)
+		self.assertEqual(flt(share["Allocation %"]), 49.44)
+		self.assertEqual(flt(share["Source Actual"]), 100000)

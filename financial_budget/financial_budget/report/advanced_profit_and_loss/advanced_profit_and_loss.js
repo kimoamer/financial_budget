@@ -58,7 +58,8 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 			const args = { company: data.company || f.company, account: [data.account], from_date: data.from_date, to_date: data.to_date,
 				// an allocated share opens the entries posted on its source cost center
 				cost_center: (data.allocated_from || data.cost_center) ? [data.allocated_from || data.cost_center] : undefined,
-				categorize_by: "Categorize by Voucher (Consolidated)" };
+				categorize_by: "Categorize by Voucher (Consolidated)",
+				finance_book: f.finance_book || undefined, include_default_book_entries: f.include_default_book_entries ? 1 : 0 };
 			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
 		}
 		return out;

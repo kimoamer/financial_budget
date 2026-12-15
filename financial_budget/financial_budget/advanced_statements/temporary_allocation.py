@@ -11,9 +11,11 @@ module, its calls in income_statement and the P&L report, the mapping fields and
 Statement Allocation Rule doctype.
 """
 
+from fractions import Fraction
+
 import frappe
 from frappe import _
-from frappe.utils import flt, fmt_money, getdate
+from frappe.utils import add_days, date_diff, flt, fmt_money, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers
 from financial_budget.financial_budget.budget_periods import allocate
@@ -160,6 +162,12 @@ def prepare(s, view, notes):
 			)
 		)
 		return None
+	errors = problems(doc)  # e.g. a cost center disabled after saving: no allocated figures
+	if errors:
+		frappe.throw(
+			"<br>".join(errors) + "<br>" + _("Correct the allocation rules, or use Original Cost Centers."),
+			title=_("Temporary Cost Center Allocation"),
+		)
 	conflicts = standard_conflicts(doc)
 	if conflicts:
 		frappe.throw("<br>".join(_conflict_message(c) for c in conflicts), title=_("Double allocation"))
@@ -185,30 +193,45 @@ def prepare(s, view, notes):
 		actual=bool(doc.allocate_actual),
 		budget=bool(doc.allocate_budget),
 		rules=rules,
-		warnings=problems(doc),
 		precision=frappe.get_precision("GL Entry", "debit") or 2,
 		sources=set(),
 		moved=dict.fromkeys(FIELDS, 0.0),
-		difference=dict.fromkeys(FIELDS, 0.0),
+		before=dict.fromkeys(FIELDS, 0.0),
+		after=dict.fromkeys(FIELDS, 0.0),
 	)
 
 
 def split(amount, targets, precision):
-	"""[(target, share, percentage)] adding up to `amount`: shares are rounded to the currency in rule
-	order and the last target takes the rounding difference."""
-	out, left = [], amount
-	for target, pct in targets[:-1]:
-		share = flt(amount * pct / 100, precision)
-		out.append((target, share, pct))
-		left -= share
-	out.append((targets[-1][0], left, targets[-1][1]))
-	return out
+	"""[(target, share, percentage)] in target order, adding up to `amount` exactly.
+
+	Largest remainder in currency units: each target gets the floor of its exact quota, the units
+	left go to the largest remainders (ties: target name), so the rule order never matters and every
+	share has the sign of `amount`. An amount finer than the currency (a budget day share) keeps that
+	fraction on the largest share."""
+	scale = 10**precision
+	units = round(flt(amount, precision) * scale)
+	total = sum(Fraction(str(pct)) for _t, pct in targets)
+	quota = {t: abs(units) * Fraction(str(pct)) / total for t, pct in targets}
+	got = {t: int(q) for t, q in quota.items()}
+	for t in sorted(quota, key=lambda t: (got[t] - quota[t], t))[: abs(units) - sum(got.values())]:
+		got[t] += 1
+	shares = {t: (1 if units >= 0 else -1) * got[t] / scale for t in got}
+	rest = amount - units / scale
+	if abs(rest) > 1e-12:
+		largest = max(sorted(shares), key=lambda t: abs(shares[t]))
+		shares[largest] += rest
+	return [(t, shares[t], pct) for t, pct in sorted(targets)]
 
 
-def _count(a, field, source, amount, shares):
-	a.sources.add(source)
-	a.moved[field] += abs(amount)
-	a.difference[field] += amount - sum(s for _t, s, _p in shares)
+def _tally(a, field, source, before, parts, sign=1):
+	"""Count what was split and both sides of the reconciliation: what was read, what is reported.
+	sign turns a budget amount into a profit contribution, like Actual."""
+	a.before[field] += sign * before
+	a.after[field] += sign * sum(amount for _cc, amount, _via in parts)
+	moved = sum(amount for _cc, amount, via in parts if via)
+	if moved:
+		a.sources.add(source)
+		a.moved[field] += abs(moved)
 
 
 def allocate_rows(rows, a, keep_date, field):
@@ -220,11 +243,10 @@ def allocate_rows(rows, a, keep_date, field):
 	for (account, cc, day), amount in rows.items():
 		targets = rules.get(cc) if a.from_date <= getdate(day) <= a.to_date else None
 		if targets:
-			shares = split(amount, targets, a.precision)
-			_count(a, field, cc, amount, shares)
-			parts = [(t, share, (cc, pct)) for t, share, pct in shares]
+			parts = [(t, share, (cc, pct)) for t, share, pct in split(amount, targets, a.precision)]
 		else:
 			parts = [(cc, amount, None)]
+		_tally(a, field, cc, amount, parts)
 		for target, share, via in parts:
 			key = (account, target, *((day,) if keep_date else ()), via)
 			out[key] = out.get(key, 0.0) + share
@@ -233,43 +255,71 @@ def allocate_rows(rows, a, keep_date, field):
 	return out, source
 
 
-def budget_parts(segments, start, end, cost_center, a):
-	"""[(cost center, amount, via)] of one budget row's amount in [start, end] (budget sign): the
-	days inside the allocation dates go to the targets, the rest stays on the cost center."""
+def budget_parts(segments, start, end, cost_center, a, sign=1):
+	"""[(cost center, amount, via)] of one budget row's amount in [start, end] (budget sign).
+
+	Each month segment is split once: its days inside the allocation dates go to the targets, the
+	others stay on the cost center. A month, a quarter and the year to date therefore add the same
+	shares, and the parts always add up to the row."""
 	total = allocate(segments, start, end)
 	targets = a.rules.get(cost_center) if a.budget else None
-	lo, hi = max(getdate(start), a.from_date), min(getdate(end), a.to_date)
-	if not targets or lo > hi:
+	if not targets:
+		_tally(a, "plan", cost_center, total, [(cost_center, total, None)], sign)
 		return [(cost_center, total, None)]
-	inside = allocate(segments, lo, hi)
-	shares = split(inside, targets, a.precision)
-	_count(a, "plan", cost_center, inside, shares)
-	rest = total - inside
-	return ([(cost_center, rest, None)] if abs(rest) > 1e-9 else []) + [
-		(t, share, (cost_center, pct)) for t, share, pct in shares
+	kept, shared = [], {}
+	for s, e, amount in segments:
+		lo, hi = max(getdate(s), a.from_date), min(getdate(e), a.to_date)
+		if lo > hi:
+			kept.append((s, e, amount))
+			continue
+		days = date_diff(e, s) + 1
+		if lo > getdate(s):
+			kept.append((s, add_days(lo, -1), amount * date_diff(lo, s) / days))
+		if hi < getdate(e):
+			kept.append((add_days(hi, 1), e, amount * date_diff(e, hi) / days))
+		inside = amount * (date_diff(hi, lo) + 1) / days
+		for t, share, pct in split(inside, targets, a.precision):
+			shared.setdefault((t, pct), []).append((lo, hi, share))
+	parts = [(cost_center, allocate(kept, start, end), None)] + [
+		(t, allocate(pieces, start, end), (cost_center, pct)) for (t, pct), pieces in shared.items()
 	]
+	_tally(a, "plan", cost_center, total, parts, sign)
+	return [p for p in parts if p[2] or abs(p[1]) > 1e-9]
 
 
-def note(a, currency):
-	"""Report note: what was moved and the reconciliation, company-wide before the scope is applied."""
+def note(a, s, currency):
+	"""Report notes: what was split, and the reconciliation of what was read with what is reported,
+	before the scope. Refused when they differ at the currency precision."""
 	money = lambda v: fmt_money(v, currency=currency)  # noqa: E731
-	moved = "; ".join(
-		f"{label} {money(a.moved[k])}"
-		for k, label in (("actual", _("Actual")), ("plan", _("Plan")), ("ly", _("Last Year")))
-		if a.moved[k]
+	labels = (("actual", _("Actual")), ("plan", _("Plan")), ("ly", _("Last Year")))
+	wrong = [label for k, label in labels if flt(a.before[k] - a.after[k], a.precision)]
+	if wrong:
+		frappe.throw(
+			_(
+				"Temporary Allocation of {0} does not reconcile for {1}; the allocated view is refused."
+			).format(a.company, ", ".join(wrong))
+		)
+	# the GL is read for every cost center unless the user is restricted; budgets for the scope
+	# and the sources of its targets only
+	whole = _("all cost centers of {0}").format(a.company)
+	part = _("the cost centers read for this report")
+	read = {"actual": whole if not s.restricted else part, "ly": whole if not s.restricted else part}
+	read["plan"] = whole if s.cost_centers is None else part
+	totals = "; ".join(
+		_("{0} {1} before and after ({2})").format(label, money(a.before[k]), read[k])
+		for k, label in labels
+		if a.before[k] or a.moved[k]
 	)
-	diff = max(abs(flt(v, a.precision)) for v in a.difference.values())
-	out = [
+	moved = "; ".join(f"{label} {money(a.moved[k])}" for k, label in labels if a.moved[k])
+	return [
 		_(
-			"Temporary Allocation: Active for {0}, {1} ({2}); {3} source cost center(s) allocated; amount moved: {4}; reconciliation difference {5}. Shares are reporting allocations, not posted entries."
+			"Temporary Allocation: Active for {0}, {1} ({2}); {3} source cost center(s) allocated; amount moved: {4}. Shares are reporting allocations, not posted entries."
 		).format(
 			a.company,
 			a.period,
 			", ".join(t for on, t in ((a.actual, _("Actual and Last Year")), (a.budget, _("Budget"))) if on),
 			len(a.sources),
 			moved or money(0),
-			money(diff),
-		)
+		),
+		_("Temporary Allocation reconciliation, before the scope: {0}.").format(totals or money(0)),
 	]
-	out += [_("Temporary Allocation warning: {0}").format(w) for w in a.warnings]
-	return out

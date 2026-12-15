@@ -264,3 +264,4 @@ Nothing selected,لم يتم اختيار شيء
 "A checked company or cost center includes everything below it; uncheck a branch to exclude it. Companies are combined, not consolidated, and must share one currency.",الشركة أو مركز التكلفة المحدد يشمل كل ما تحته؛ ألغِ تحديد فرع لاستبعاده. الشركات تُجمع ولا تُوحَّد، ويجب أن تكون بعملة واحدة.
 Selection,الاختيار
 Select at least one company or cost center.,اختر شركة أو مركز تكلفة واحداً على الأقل.
+Posted GL vs ERPNext P&L,القيود المرحّلة مقابل قائمة الدخل في ERPNext
