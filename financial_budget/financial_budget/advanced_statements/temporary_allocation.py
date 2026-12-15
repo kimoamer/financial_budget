@@ -280,11 +280,30 @@ def budget_parts(segments, start, end, cost_center, a, sign=1):
 		inside = amount * (date_diff(hi, lo) + 1) / days
 		for t, share, pct in split(inside, targets, a.precision):
 			shared.setdefault((t, pct), []).append((lo, hi, share))
-	parts = [(cost_center, allocate(kept, start, end), None)] + [
-		(t, allocate(pieces, start, end), (cost_center, pct)) for (t, pct), pieces in shared.items()
+	start, end = getdate(start), getdate(end)
+
+	def meets(pieces):  # budget days in the range: a zero budget there is a plan of 0, no days is no plan
+		return any(getdate(lo) <= end and getdate(hi) >= start for lo, hi, _amount in pieces)
+
+	parts = [(cost_center, allocate(kept, start, end), None)] if meets(kept) else []
+	parts += [
+		(t, allocate(pieces, start, end), (cost_center, pct))
+		for (t, pct), pieces in shared.items()
+		if meets(pieces)
 	]
 	_tally(a, "plan", cost_center, total, parts, sign)
-	return [p for p in parts if p[2] or abs(p[1]) > 1e-9]
+	return parts
+
+
+def retained_ranges(start, end, a):
+	"""The parts of [start, end] outside the allocation dates, where a source keeps its own entries."""
+	start, end = getdate(start), getdate(end)
+	out = []
+	if start < a.from_date:
+		out.append((start, min(end, add_days(a.from_date, -1))))
+	if end > a.to_date:
+		out.append((max(start, add_days(a.to_date, 1)), end))
+	return out
 
 
 def note(a, s, currency):

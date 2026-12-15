@@ -473,12 +473,12 @@ class TestTemporaryAllocation(FrappeTestCase):
 		self.assertEqual(snapshot(), before)
 
 	# plan coverage of shares
-	def status(self, result, cc, source=None):
+	def status(self, result, cc, source=None, account=None):
 		return {
 			d.account: d.plan_status
 			for d in result.details
 			if d.cost_center == uni(cc) and d.get("allocated_from") == (uni(source) if source else None)
-		}.get(uni("Marketing Expenses"))
+		}.get(account or uni("Marketing Expenses"))
 
 	def test_coverage_follows_the_budget_share(self):
 		self.allocate(budget=0)  # actual only: the budget stays on IT
@@ -500,8 +500,6 @@ class TestTemporaryAllocation(FrappeTestCase):
 
 	# drill-down of a share: the source entries inside the allocation dates, as displayed
 	def test_share_drill_down_matches_the_source_amount(self):
-		from erpnext.accounts.report.general_ledger.general_ledger import execute as general_ledger
-
 		fs.post(UNI, "2027-01-20", [("Marketing Expenses", "IT", -7000)])  # after the end date
 		self.allocate()
 		r = self.pl(month=12)  # Jul 2026 - Jun 2027
@@ -513,23 +511,79 @@ class TestTemporaryAllocation(FrappeTestCase):
 			and d.account == uni("Marketing Expenses")
 		)
 		self.assertEqual((share.from_date, share.to_date), ("2026-07-01", "2026-12-31"))
+		self.assertAlmostEqual(self.gl_total(share, share.allocated_from), share.source_actual)  # 100,000
+		self.assertAlmostEqual(share.source_actual, 100000)
+		# what IT keeps: the entries after the end date only, and its drill-down lists exactly those
+		plain = next(d for d in r.details if d.cost_center == uni("IT") and d.account == share.account)
+		self.assertEqual((plain.from_date, plain.to_date), ("2027-01-01", "2027-06-30"))
+		self.assertAlmostEqual(plain.actual, 27000)  # 20,000 + 7,000 after the end date
+		self.assertAlmostEqual(self.gl_total(plain, plain.cost_center), plain.actual)
+
+	def gl_total(self, row, cost_center):
+		"""Debit - credit of ERPNext's General Ledger for a detail row's drill-down filters."""
+		from erpnext.accounts.report.general_ledger.general_ledger import execute as general_ledger
+
 		gl = general_ledger(
 			frappe._dict(
 				company=UNI,
-				account=[share.account],
-				cost_center=[share.allocated_from],
-				from_date=share.from_date,
-				to_date=share.to_date,
+				account=[row.account],
+				cost_center=[cost_center],
+				from_date=row.from_date,
+				to_date=row.to_date,
 				group_by="Group by Voucher (Consolidated)",
 				include_default_book_entries=1,
 			)
 		)[1]
-		total = next(row for row in gl if row.get("account") == "'Total'")
-		self.assertAlmostEqual(flt(total.debit) - flt(total.credit), share.source_actual)  # 100,000
-		self.assertAlmostEqual(share.source_actual, 100000)
-		plain = next(d for d in r.details if d.cost_center == uni("IT") and d.account == share.account)
-		self.assertEqual((plain.from_date, plain.to_date), ("2026-07-01", "2027-06-30"))
-		self.assertAlmostEqual(plain.actual, 27000)  # 20,000 + 7,000 after the end date
+		total = next(x for x in gl if x.get("account") == "'Total'")
+		return flt(total.debit) - flt(total.credit)
+
+	def test_retained_source_drill_down_across_the_cutover(self):
+		fs.post(UNI, "2026-07-20", [("Marketing Expenses", "IT", -5000)])  # before the allocation
+		self.allocate(from_date="2026-08-10", to_date="2026-09-15")  # inside the report year
+		r = self.pl(month=12)
+		plain = next(
+			d for d in r.details if d.cost_center == uni("IT") and d.account == uni("Marketing Expenses")
+		)
+		self.assertAlmostEqual(plain.actual, 25000)  # July 5,000 + February 20,000; August is shared
+		# two kept ranges around the allocation: one link cannot leave out the middle, so it says so
+		self.assertIn("also lists the entries of 2026-08-10 to 2026-09-15", plain.status)
+		self.assertAlmostEqual(self.gl_total(plain, plain.cost_center), 125000)
+		self.allocate(from_date="2026-07-01", to_date="2026-09-15")  # one kept range: exact
+		plain = next(
+			d
+			for d in self.pl(month=12).details
+			if d.cost_center == uni("IT") and d.account == uni("Marketing Expenses")
+		)
+		self.assertEqual((plain.from_date, plain.to_date), ("2026-09-16", "2027-06-30"))
+		self.assertFalse(plain.status)
+		self.assertAlmostEqual(self.gl_total(plain, plain.cost_center), plain.actual)  # 20,000
+
+	def test_no_budget_share_outside_the_allocation_dates(self):
+		self.allocate(from_date="2026-08-10", to_date="2026-09-15")
+		scope = [fs.entry(UNI, ["Pharmacy"])]
+		monthly = self.pl(scope, month=12, group_by="Period", periodicity="Monthly")
+		plans = [monthly.lines["OPEX_SELL"].get(f"g{i}_plan") for i in range(len(monthly.labels))]
+		# only the months of the allocation get a column: no zero share is made for the others
+		self.assertEqual(monthly.labels, ["Aug 2026", "Sep 2026"])
+		self.assertTrue(all(p for p in plans))
+		october = self.pl(scope, month=4, view="Month")
+		self.assertIsNone(october.lines["OPEX_SELL"].plan)  # no allocation that month: no plan, not 0
+		self.assertFalse([d for d in october.details if d.get("allocated_from")])
+		original = self.pl(scope, month=4, view="Month", allocated=False)
+		# the allocation adds nothing in a month it does not cover (the Sales flag is the Faculties budget)
+		self.assertEqual(
+			(october.summary.plan_coverage, october.summary.plan_flags),
+			(original.summary.plan_coverage, original.summary.plan_flags),
+		)
+
+	def test_zero_budget_share_is_a_plan_of_zero(self):
+		fx.budget([(uni("Salary"), 0)], cost_center=uni("Library"), company=UNI)
+		self.allocate(from_date="2026-08-10", to_date="2026-09-15")
+		r = self.pl([fs.entry(UNI, ["Pharmacy"])], month=2, view="Month")  # August
+		self.assertEqual(r.lines["OPEX_ADMIN"].plan, 0)  # an allocated zero budget, not "no plan"
+		self.assertEqual(self.status(r, "Pharmacy", "Library", uni("Salary")), "Planned")
+		october = self.pl([fs.entry(UNI, ["Pharmacy"])], month=4, view="Month")
+		self.assertIsNone(october.lines["OPEX_ADMIN"].plan)
 
 	# reconciliation
 	def test_reconciliation_is_independent_and_labelled(self):
