@@ -6,7 +6,9 @@ column aggregates the cost centers of its rows after any temporary allocation. I
 again, and a cost center belongs to one column only, so nothing is counted twice.
 
 Reporting View filter:
-	Default View   the company's default columns and scope (include_by_default rows + unassigned)
+	Default View   the company's default columns and scope (include_by_default rows + unassigned);
+	               Reference Only columns are shown beside them with their own original amounts,
+	               never added to the Total (see build in income_statement)
 	Custom Scope   the Reporting Scope selection; configured columns are used for their members
 	Full Scope     every cost center of the company the user may read
 	(empty)        the report as before this feature
@@ -17,7 +19,7 @@ import re
 import frappe
 from frappe import _
 
-from financial_budget.financial_budget.advanced_statements import readers, scope
+from financial_budget.financial_budget.advanced_statements import readers, scope, temporary_allocation
 
 DEFAULT, CUSTOM, FULL = "Default View", "Custom Scope", "Full Scope"
 VIEWS = (DEFAULT, CUSTOM, FULL)
@@ -43,6 +45,7 @@ def config(doc):
 				int(r.include_descendants or 0),
 				int(r.include_by_default or 0),
 			]
+			+ ([1] if r.get("reference_only") else [])  # only when set: other mappings keep their hash
 			for r in sorted(doc.get("reporting_columns", []), key=lambda r: r.idx)
 		],
 		"allocation_view": doc.default_allocation_view or "",
@@ -69,12 +72,24 @@ class Columns:
 					)
 				)
 				continue
-			info = (r.column_label or "", r.arabic_label or "", int(r.include_by_default or 0))
+			info = (
+				r.column_label or "",
+				r.arabic_label or "",
+				int(r.include_by_default or 0),
+				int(r.get("reference_only") or 0),
+			)
 			if code in self.info and self.info[code] != info:
 				self.errors.append(
 					_(
-						"{0}: column {1} is already defined with another label, Arabic label or Include by Default; rows of one column must agree."
+						"{0}: column {1} is already defined with another label, Arabic label, Include by Default or Reference Only; rows of one column must agree."
 					).format(where, code)
+				)
+				continue
+			if info[2] and info[3]:
+				self.errors.append(
+					_(
+						"{0}: a Reference Only column is never in the Default View scope or its Total; clear Include by Default."
+					).format(where)
 				)
 				continue
 			c = frappe.db.get_value("Cost Center", cc, ["company", "disabled", "is_group"], as_dict=1)
@@ -107,13 +122,31 @@ class Columns:
 			self.roots.setdefault(code, []).append(cc)
 			owner.update(dict.fromkeys(members, code))
 		self.owner = owner
+		if temporary_allocation.enabled(doc):  # a reference column shows original amounts only
+			shared = {r.source_cost_center for r in doc.allocation_rules} | {
+				r.target_cost_center for r in doc.allocation_rules
+			}
+			for code in self.reference_codes():
+				clash = sorted(self.members[code] & shared)
+				if clash:
+					self.errors.append(
+						_(
+							"Reference column {0} contains {1}, which the temporary allocation splits or receives; a reference column is never allocated."
+						).format(code, ", ".join(clash))
+					)
 
 	def label(self, code):
-		text, arabic, _default = self.info[code]
+		text, arabic, _default, _reference = self.info[code]
 		return arabic if arabic and (frappe.local.lang or "").startswith("ar") else text
 
 	def default_codes(self):
 		return [c for c in self.order if self.info[c][2]]
+
+	def reference_codes(self):
+		return [c for c in self.order if self.info[c][3]]
+
+	def reference_members(self):
+		return set().union(*(self.members[c] for c in self.reference_codes()))
 
 	def default_members(self):
 		return set().union(*(self.members[c] for c in self.default_codes())) if self.order else set()
@@ -190,6 +223,9 @@ def effective_filters(f, doc):
 	f.scope = frappe.as_json([scope_entry(cols.tree, members, doc, allowed)])
 	f.allocation_view = f.get("allocation_view") or doc.default_allocation_view
 	f.default_members = members  # a cost center without its descendants is that cost center only
+	reference = cols.reference_members()
+	# exact and permission-checked: an empty permitted set stays empty
+	f.reference_members = reference & allowed if allowed is not None else reference
 	f.view_notes = notes
 	return f
 
@@ -214,12 +250,14 @@ def narrow(slices, f):
 		return []
 	s = slices[0]
 	s.cost_centers = set(s.tree.nodes if s.cost_centers is None else s.cost_centers) & f.default_members
+	s.reference = set(f.get("reference_members") or ())  # outside the scope: shown, never totalled
 	return list(f.get("view_notes") or [])
 
 
 class _Shown:
-	def __init__(self, cols, keys):
+	def __init__(self, cols, keys, reference=()):
 		self.cols, self.keys = cols, keys
+		self.reference = set(reference)  # group keys of the reference columns
 
 	def key(self, cc):
 		return self.keys.get(self.cols.owner.get(cc)) if cc else None
@@ -247,9 +285,11 @@ def for_report(slices, dimension, labels, notes):
 		)
 	cols = load(doc, s.tree)
 	in_scope = set(s.tree.nodes) if s.cost_centers is None else s.cost_centers
-	keys = {}
+	keys, reference = {}, set()
 	for i, code in enumerate(cols.order):
-		members = cols.members[code] & in_scope
+		# Default View only: Full and Custom Scope keep every column as before, inside the Total
+		is_reference = code in cols.reference_codes() and s.get("reference") is not None
+		members = cols.members[code] & (s.reference if is_reference else in_scope)
 		if not members:
 			continue
 		keys[code] = ("column", code)
@@ -261,10 +301,13 @@ def for_report(slices, dimension, labels, notes):
 					cols.label(code), len(members), len(cols.members[code])
 				)
 			)
+		if is_reference:
+			text = _("{0} (reference, not in Total)").format(text)
+			reference.add(keys[code])
 		labels[keys[code]] = ((0, -1, i), text)
 	if s.unassigned and doc.include_unassigned:  # same key and label as the Cost Center view uses
 		labels[(s.company, scope.UNASSIGNED)] = ((0, 1, 10**12), _("Unassigned Cost Center"))
-	return _Shown(cols, keys)
+	return _Shown(cols, keys, reference)
 
 
 def disclosure_row(ctx):
@@ -309,7 +352,10 @@ def get_default_view(company):
 		"enabled": 1,
 		"valid": 0 if cols.errors else 1,
 		"allocation_view": doc.default_allocation_view,
-		"columns": [{"code": c, "label": cols.label(c)} for c in cols.order],
+		"columns": [
+			{"code": c, "label": cols.label(c), "reference": int(c in cols.reference_codes())}
+			for c in cols.order
+		],
 		# the same scope the Default View runs on, so the dialog opens on exactly its members
 		"scope": [scope_entry(cols.tree, members, doc, allowed)],
 	}

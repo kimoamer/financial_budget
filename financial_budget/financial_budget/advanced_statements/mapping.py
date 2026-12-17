@@ -21,6 +21,7 @@ from financial_budget.financial_budget.advanced_statements import (
 )
 
 MAPPED, UNMAPPED, CONFLICT = "Mapped", "Unmapped", "Conflict"
+TARGET, SOURCE = "Target", "Source"  # Allocation Mapping Basis
 NO_RULE_WIDTH = 10**12  # a rule without cost center ranks after every cost center rule
 
 
@@ -43,6 +44,8 @@ def config_hash(doc):
 	if doc.get("pl_template"):  # only when selected: a mapping on the built-in v1 keeps its hash
 		definition = statement_template.for_mapping(doc)
 		payload["pl_template"] = [definition.name, definition.version, definition.hash]
+	if doc.get("allocation_mapping_basis") == SOURCE:  # only when not the default Target
+		payload["allocation_mapping_basis"] = SOURCE
 	allocation = temporary_allocation.config(doc)
 	if allocation:  # only when enabled: every other mapping keeps its hash
 		payload["allocation"] = allocation
@@ -105,6 +108,8 @@ class Mapping:
 		]
 		self.hash = config_hash(self.doc)
 		self._cache = {}
+		# Allocation Mapping Basis: which cost center classifies a temporary allocation share
+		self.source_basis = bool(self.doc and self.doc.get("allocation_mapping_basis") == SOURCE)
 
 	def _width(self, tree, name):
 		node = tree.get(name)
@@ -149,6 +154,11 @@ class Mapping:
 				res.update(code=top[0].report_line, status=MAPPED, rule=top[0].idx)
 		self._cache[key] = res
 		return res
+
+	def resolve_share(self, account, cost_center, source=None):
+		"""Resolution of an amount on `cost_center`. A temporary allocation share from `source` is
+		classified on the source's rules under the Source basis; it still belongs to `cost_center`."""
+		return self.resolve(account, source if source and self.source_basis else cost_center)
 
 	def describe(self, res):
 		"""Preview fields for a resolution: the winning rule and the rules it shadows."""

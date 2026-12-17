@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-15 12:00:00.000000",
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-17 10:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -120,6 +120,14 @@
    "label": "Hide If Zero"
   },
   {
+   "default": "0",
+   "depends_on": "eval:doc.line_type=='Mapped'",
+   "description": "Hidden in the summary and its export; its amounts still count in the formulas, ratios and drill-down.",
+   "fieldname": "detail_only",
+   "fieldtype": "Check",
+   "label": "Detail Only"
+  },
+  {
    "fieldname": "highlight",
    "fieldtype": "Check",
    "label": "Highlight"
@@ -141,6 +149,7 @@
   "ratio_label",
   "indent",
   "hide_if_zero",
+  "detail_only",
   "highlight"
  ]
 }

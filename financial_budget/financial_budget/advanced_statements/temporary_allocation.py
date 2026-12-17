@@ -193,6 +193,7 @@ def prepare(s, view, notes):
 		actual=bool(doc.allocate_actual),
 		budget=bool(doc.allocate_budget),
 		rules=rules,
+		basis=doc.get("allocation_mapping_basis") or "Target",
 		precision=frappe.get_precision("GL Entry", "debit") or 2,
 		sources=set(),
 		moved=dict.fromkeys(FIELDS, 0.0),
@@ -330,7 +331,17 @@ def note(a, s, currency):
 		if a.before[k] or a.moved[k]
 	)
 	moved = "; ".join(f"{label} {money(a.moved[k])}" for k, label in labels if a.moved[k])
+	basis = (
+		[
+			_(
+				"Temporary Allocation: shares are classified by the mapping rules of their source cost center (Allocation Mapping Basis: Source); each share is still shown on its target."
+			)
+		]
+		if a.basis == "Source"
+		else []
+	)
 	return [
+		*basis,
 		_(
 			"Temporary Allocation: Active for {0}, {1} ({2}); {3} source cost center(s) allocated; amount moved: {4}. Shares are reporting allocations, not posted entries."
 		).format(

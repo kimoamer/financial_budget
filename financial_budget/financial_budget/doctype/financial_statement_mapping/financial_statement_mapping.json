@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-17 10:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -152,6 +152,15 @@
    "depends_on": "eval:doc.enable_temporary_allocation"
   },
   {
+   "default": "Target",
+   "depends_on": "eval:doc.enable_temporary_allocation",
+   "description": "Which cost center classifies an allocated share. Target: the receiving cost center's rules. Source: the shared cost center's rules (the share is still shown and scoped on the target).",
+   "fieldname": "allocation_mapping_basis",
+   "fieldtype": "Select",
+   "label": "Allocation Mapping Basis",
+   "options": "Target\nSource"
+  },
+  {
    "fieldname": "allocation_rules_section",
    "fieldtype": "Section Break",
    "depends_on": "eval:doc.enable_temporary_allocation"
@@ -233,6 +242,7 @@
   "column_break_allocation",
   "allocate_actual",
   "allocate_budget",
+  "allocation_mapping_basis",
   "allocation_rules_section",
   "allocation_rules",
   "reporting_view_section",
@@ -257,7 +267,8 @@
    "print": 1,
    "report": 1,
    "share": 1,
-   "email": 1
+   "email": 1,
+   "import": 1
   },
   {
    "role": "Accounts Manager",
@@ -295,5 +306,6 @@
    "share": 0,
    "email": 1
   }
- ]
+ ],
+ "allow_import": 1
 }

@@ -57,7 +57,7 @@ function import_dialog(frm) {
 				fieldtype: "Code",
 				label: __("CSV"),
 				reqd: 1,
-				description: __("First row: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight (any subset; line_code required)."),
+				description: __("First row: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (any subset; line_code required)."),
 			},
 			{ fieldname: "replace", fieldtype: "Check", label: __("Replace the current lines") },
 		],

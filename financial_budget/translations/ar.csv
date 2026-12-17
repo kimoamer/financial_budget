@@ -336,7 +336,6 @@ Unknown Reporting View {0},عرض تقرير غير معروف {0}
 "{0}: Cost Center {1} belongs to {2}, not {3}.",{0}: مركز التكلفة {1} يتبع {2} وليس {3}.
 {0}: Cost Center {1} does not exist.,{0}: مركز التكلفة {1} غير موجود.
 {0}: Cost Center {1} is disabled.,{0}: مركز التكلفة {1} معطّل.
-"{0}: column {1} is already defined with another label, Arabic label or Include by Default; rows of one column must agree.","{0}: العمود {1} مُعرّف بالفعل باسم أو اسم عربي أو إعداد ""مُضمّن افتراضيًا"" مختلف؛ يجب أن تتطابق صفوف العمود الواحد."
 "{0}: {1} overlaps column {2}: a cost center can belong to one column only, or its amounts would be shown twice.",{0}: {1} يتداخل مع العمود {2}: ينتمي مركز التكلفة إلى عمود واحد فقط، وإلا ظهرت مبالغه مرتين.
 Amounts in Thousands,المبالغ بالآلاف
 Line (in thousands),البند (بالآلاف)
@@ -350,3 +349,24 @@ Custom Scope: the selected cost centers replace the {0}.,نطاق مخصص: مر
 own entries included,تشمل قيوده
 Line ({0} '000),البند (بآلاف {0})
 Amounts in {0} '000,المبالغ بآلاف {0}
+Detail Only,تفصيلي فقط
+Allocation Mapping Basis,أساس تصنيف التوزيع
+Reference Only,مرجعي فقط
+"Hidden in the summary and its export; its amounts still count in the formulas, ratios and drill-down.",مخفي من الملخص وتصديره؛ مبالغه تظل محسوبة في المعادلات والنسب والتفاصيل.
+"A reference column: shown in the Default View with its own original amounts, never added to the Total and never allocated. Include by Default must be off.",عمود مرجعي: يظهر في العرض الافتراضي بمبالغه الأصلية، ولا يُضاف إلى الإجمالي ولا يدخل في التوزيع. يجب إلغاء مُضمّن افتراضيًا.
+Which cost center classifies an allocated share. Target: the receiving cost center's rules. Source: the shared cost center's rules (the share is still shown and scoped on the target).,أي مركز تكلفة يحدد تصنيف الحصة الموزعة. المستلم: قواعد المركز المستلم. المصدر: قواعد المركز المشترك (تظل الحصة معروضة على المستلم وضمن نطاقه).
+{0}: only a Mapped line can be Detail Only.,{0}: السطر المربوط بالحسابات فقط يمكن أن يكون تفصيليًا فقط.
+"{0}: column {1} is already defined with another label, Arabic label, Include by Default or Reference Only; rows of one column must agree.",{0}: العمود {1} مُعرّف بالفعل باسم أو اسم عربي أو إعداد مُضمّن افتراضيًا أو مرجعي فقط مختلف؛ يجب أن تتطابق صفوف العمود الواحد.
+{0}: a Reference Only column is never in the Default View scope or its Total; clear Include by Default.,{0}: العمود المرجعي لا يدخل نطاق العرض الافتراضي ولا إجماليه؛ ألغِ مُضمّن افتراضيًا.
+"Reference column {0} contains {1}, which the temporary allocation splits or receives; a reference column is never allocated.",العمود المرجعي {0} يحتوي {1} الذي يوزعه التوزيع المؤقت أو يستلم منه؛ العمود المرجعي لا يدخل في التوزيع.
+"{0} (reference, not in Total)",{0} (مرجعي، خارج الإجمالي)
+Reference column: not in the Total,عمود مرجعي: خارج الإجمالي
+Temporary Allocation: shares are classified by the mapping rules of their source cost center (Allocation Mapping Basis: Source); each share is still shown on its target.,التوزيع المؤقت: تُصنَّف الحصص بقواعد ربط مركز التكلفة المصدر (أساس تصنيف التوزيع: المصدر)؛ وتظل كل حصة معروضة على المركز المستلم.
+Allocation Mapping Basis must be Target or Source.,يجب أن يكون أساس تصنيف التوزيع: المستلم أو المصدر.
+{0}: row ID {1} belongs to another document; leave the ID empty to add a new row.,{0}: معرّف الصف {1} يخص مستندًا آخر؛ اترك المعرّف فارغًا لإضافة صف جديد.
+Rules: Account {0} does not exist.,القواعد: الحساب {0} غير موجود.
+"Rules: row ID {0} was a {1} rule and is now supplied with a {2} account; import both kinds in one file to replace it, or use a new row.",القواعد: معرّف الصف {0} كان قاعدة {1} ويأتي الآن بحساب {2}؛ استورد النوعين في ملف واحد لاستبداله، أو استخدم صفًا جديدًا.
+Rules: {0} {1} rule(s) not in the file were kept.,القواعد: تم الإبقاء على {0} من قواعد {1} غير الموجودة في الملف.
+An import updates the mapping of its own company only.,الاستيراد يحدّث ربط شركته فقط.
+Preview is for {0} and {1} imports.,المعاينة متاحة لاستيراد {0} و{1} فقط.
+{0} {1} does not exist; an update never creates it.,{0} {1} غير موجود؛ التحديث لا ينشئه.

@@ -44,7 +44,10 @@ FIELDS = (  # the definition: what the hash covers and what an import file may s
 	"indent",
 	"hide_if_zero",
 	"highlight",
+	"detail_only",
 )
+# hashed only when set, so every definition without them keeps its hash
+OPTIONAL = ("detail_only",)
 # prepared reports built on a mapping or template that changed are not offered again
 REPORTS = ("Advanced Profit and Loss", "Advanced Balance Sheet", "Financial Statement Policy Impact")
 
@@ -63,7 +66,11 @@ def formula_codes(value):
 
 
 def definition_hash(statement_type, lines):
-	payload = [statement_type] + [[str(line.get(f) or "") for f in FIELDS] for line in lines]
+	payload = [statement_type] + [
+		[str(line.get(f) or "") for f in FIELDS if f not in OPTIONAL]
+		+ [f"{f}={cint(line.get(f))}" for f in OPTIONAL if cint(line.get(f))]
+		for line in lines
+	]
 	return hashlib.sha256(json.dumps(payload).encode()).hexdigest()[:16]
 
 
@@ -145,6 +152,8 @@ def problems(statement_type, lines):
 				)
 		elif roots:
 			out.append(_("{0}: only Mapped lines take Allowed Account Roots.").format(where))
+		if cint(r.detail_only) and r.line_type != MAPPED:  # totals, system and net rows stay shown
+			out.append(_("{0}: only a Mapped line can be Detail Only.").format(where))
 		if r.line_type == TOTAL and not (r.formula or "").strip():
 			out.append(_("{0}: a Total needs a Formula.").format(where))
 		if r.line_type != TOTAL and (r.formula or "").strip():
@@ -293,6 +302,7 @@ class Definition:
 			r.display = -1 if r.display_sign == "Reversed" else 1
 			r.roots = tuple(roots_of(r.allowed_account_roots))
 			r.indent, r.hide_if_zero, r.highlight = cint(r.indent), cint(r.hide_if_zero), cint(r.highlight)
+			r.detail_only = cint(r.detail_only)
 			self.rows.append(r)
 		self.by_code = {r.line_code: r for r in self.rows}
 		parts = {r.line_code: formula_codes(r.formula) for r in self.rows if r.line_type == TOTAL}

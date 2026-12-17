@@ -4,6 +4,7 @@ from frappe.model.document import Document
 from frappe.utils import now_datetime
 
 from financial_budget.financial_budget.advanced_statements import (
+	import_guard,
 	reporting_view,
 	statement_template,
 	temporary_allocation,
@@ -19,6 +20,7 @@ from financial_budget.financial_budget.advanced_statements.mapping import (
 
 class FinancialStatementMapping(Document):
 	def validate(self):
+		import_guard.protect(self)  # a P&L-only or Balance-Sheet-only Rules import keeps the other kind
 		before = self.get_doc_before_save()
 		if self.pl_template and self.pl_template != (before.pl_template if before else None):
 			status, kind = frappe.db.get_value(
@@ -29,6 +31,8 @@ class FinancialStatementMapping(Document):
 					_("P&L Template {0} must be an Active Profit and Loss template.").format(self.pl_template)
 				)
 		validate_rules(self)
+		if (self.allocation_mapping_basis or "Target") not in ("Target", "Source"):
+			frappe.throw(_("Allocation Mapping Basis must be Target or Source."))
 		temporary_allocation.validate(self)
 		reporting_view.validate(self)
 		old = (before.sign_policy_mode, before.overlap_policy_mode) if before else ("Legacy", "Legacy")

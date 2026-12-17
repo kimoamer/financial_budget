@@ -91,7 +91,7 @@ def build(filters):
 	for key in labels:  # configured columns are shown even without amounts, in their order
 		books.book(key)
 	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
-	review_accounts, plan_flags = set(), {}
+	review_accounts, plan_flags, reference_flags = set(), {}, {}
 	show_plan = f.get("show_plan")
 	if show_plan:  # Budget is read directly: every company of the scope must be fully readable
 		reasons = [
@@ -119,9 +119,11 @@ def build(filters):
 			actual = _in_scope(actual, s)
 		else:
 			actual = _in_scope(posted, s)
-		ly = None
+		ly, ly_posted = None, {}
 		if ly_range:
-			ly = readers.pl_actuals(s.company, *ly_range, src_filters, by_date=periodic or bool(a))
+			ly = ly_posted = readers.pl_actuals(
+				s.company, *ly_range, src_filters, by_date=periodic or bool(a)
+			)
 			if a:
 				ly, ly_source = ta.allocate_rows(ly, a, periodic, "ly")
 				source.update({("ly", *k): v for k, v in ly_source.items()})
@@ -166,7 +168,8 @@ def build(filters):
 			plan, flags, plan_source = _plan(s, ranges, mapping, resolver, notes, by_account, a)
 			for key, amount in plan.items():
 				account, cc, code, unallocated, bucket, share = key
-				res = mapping.resolve(account, cc)
+				# a share is classified like in _plan: on its source under the Source basis
+				res = mapping.resolve_share(account, cc, share[0] if share else None)
 				if code != res.code:
 					res = frappe._dict(res, code=code, status="Unallocated Plan")
 				_put(
@@ -184,6 +187,23 @@ def build(filters):
 				)
 			plan_flags.update(flags)
 			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
+		reference = s.get("reference") if columns else None
+		if reference:  # Default View: reference columns from the entries as posted, never in the Total
+			reference_flags.update(
+				_reference(
+					books,
+					s,
+					reference,
+					group,
+					mapping,
+					resolver,
+					posted,
+					ly_posted,
+					show_plan,
+					from_date,
+					to_date,
+				)
+			)
 		if a:
 			notes.extend(ta.note(a, s, currency))
 			windows[s.company] = a
@@ -193,20 +213,25 @@ def build(filters):
 	books.book(None)
 	trees = {s.company: s.tree for s in slices}
 
-	def plan_flag(d):
-		"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
-		the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
-		if d.get("allocated_from"):  # a share has a plan status only from a budget share
-			return plan_flags.get((d.account, d.cost_center, d.allocated_from))
-		cc, nodes = d.cost_center, trees[d.company].nodes
-		while cc:
-			if (d.account, cc) in plan_flags:
-				return plan_flags[(d.account, cc)]
-			cc = nodes[cc].parent_cost_center if cc in nodes else None
-		return plan_flags.get((d.account, OUTSIDE))
+	def flag_in(flags):
+		def plan_flag(d):
+			"""Flag of the detail's own (account, cost center), else of its nearest budgeted ancestor in
+			the scope (held there as Unallocated Plan), else the account's budget outside the scope."""
+			if d.get("allocated_from"):  # a share has a plan status only from a budget share
+				return flags.get((d.account, d.cost_center, d.allocated_from))
+			cc, nodes = d.cost_center, trees[d.company].nodes
+			while cc:
+				if (d.account, cc) in flags:
+					return flags[(d.account, cc)]
+				cc = nodes[cc].parent_cost_center if cc in nodes else None
+			return flags.get((d.account, OUTSIDE))
 
-	for book in books.values():
-		_line_plan_status(book.lines, book.details, plan_flag if show_plan else None)
+		return plan_flag
+
+	reference_keys = columns.reference if columns else set()
+	for key, book in books.items():
+		flags = reference_flags if key in reference_keys else plan_flags
+		_line_plan_status(book.lines, book.details, flag_in(flags) if show_plan else None)
 		_totals(book.lines, definition)
 		_check_net(book, definition)
 	total = books[None]
@@ -216,7 +241,9 @@ def build(filters):
 		if dimension == "Combined"
 		else sorted((k for k in books if k is not None), key=lambda k: labels[k][0])
 	)
-	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition)
+	rows = _rows(
+		books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition, reference_keys
+	)
 	for r in rows:
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
@@ -298,12 +325,26 @@ class Book:
 		self.unclassified = {"actual": 0.0, "plan": 0.0, "ly": 0.0, "conflict": 0.0}
 
 
-def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, unallocated=False, via=None):
+def _put(
+	books,
+	group_key,
+	mapping,
+	account,
+	cc,
+	field,
+	amount,
+	s,
+	res=None,
+	unallocated=False,
+	via=None,
+	total=True,
+):
 	"""Add one amount to its group and to the combined total: every amount is counted once in each.
 	via: (source cost center, percentage, source amount) of a temporary allocation share, which keeps
-	its own detail row so it is never shown as an entry posted on `cc`."""
-	res = res or mapping.resolve(account, cc)
-	for key in {None, group_key}:
+	its own detail row so it is never shown as an entry posted on `cc`. total False: a reference
+	column's amount, kept in its own group only."""
+	res = res or mapping.resolve_share(account, cc, via[0] if via else None)
+	for key in {None, group_key} if total else {group_key}:
 		book = books.book(key)
 		line = book.lines[res.code]
 		line[field] = flt(line[field]) + amount
@@ -323,6 +364,31 @@ def _put(books, group_key, mapping, account, cc, field, amount, s, res=None, una
 			book.unclassified[field] += abs(amount)
 			if res.status == CONFLICT:
 				book.unclassified["conflict"] += abs(amount)
+
+
+def _reference(books, s, members, group, mapping, resolver, posted, ly_posted, show_plan, from_date, to_date):
+	"""Reference columns: their members' own amounts as posted (never allocated: validation keeps
+	them out of the temporary allocation) in their own groups only. The regular scope, totals, plan
+	flags and checks are computed without them. Returns their plan flags."""
+	by_account = {}
+	for field, rows in (("actual", posted), ("ly", ly_posted)):
+		for key, amount in rows.items():
+			account, cc = key[0], key[1]
+			if cc not in members:
+				continue
+			if field == "actual":
+				by_account[account] = by_account.get(account, 0.0) + amount
+			_put(books, group(cc, 0), mapping, account, cc, field, amount, s, total=False)
+	if not show_plan:
+		return {}
+	part = scope.Slice(s, cost_centers=set(members), unassigned=False)
+	plan, flags, _source = _plan(part, [(from_date, to_date)], mapping, resolver, [], by_account)
+	for (account, cc, code, unallocated, bucket, _share), amount in plan.items():
+		res = mapping.resolve(account, cc)
+		if code != res.code:
+			res = frappe._dict(res, code=code, status="Unallocated Plan")
+		_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated, total=False)
+	return flags
 
 
 def _in_scope(actual, s):
@@ -558,7 +624,7 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 			for cc, amount, share in parts:
 				if members is not None and cc not in members:
 					continue  # the share of a target outside the scope, or a source read only for its shares
-				res_code = mapping.resolve(r.account, cc).code if share else code
+				res_code = mapping.resolve_share(r.account, cc, share[0]).code if share else code
 				key = (r.account, cc, res_code, unallocated, i, share or ())
 				out[key] = out.get(key, 0.0) + signed_plan(amount, acc, contra)
 				# a share is flagged on its own (account, target, source): never by the source's budget
@@ -706,8 +772,10 @@ def _ratio_row(r, books, groups, definition, has_plan, has_ly):
 	return row
 
 
-def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
+def _rows(books, groups, f, margins_open, has_plan, has_ly, definition, reference=()):
 	total = books[None]
+	# drill-down of the reference columns: their own details, with nothing in the Total columns
+	reference_details = [x for g in groups if g in reference for x in books[g].details.items()]
 	out = []
 	for r in definition.rows:
 		code, kind, display = r.line_code, r.kind, r.display
@@ -754,19 +822,20 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
 			for k in ("actual", "plan", "ly")
 		):
 			continue
-		out.append(
-			_with_groups(
-				row,
-				books,
-				groups,
-				lambda b, c=code: b.lines[c],
-				display,
-				has_plan,
-				has_ly,
-				base_of if den else None,
+		if not r.detail_only:  # a Detail Only line still counts in its formulas and shows its details
+			out.append(
+				_with_groups(
+					row,
+					books,
+					groups,
+					lambda b, c=code: b.lines[c],
+					display,
+					has_plan,
+					has_ly,
+					base_of if den else None,
+				)
 			)
-		)
-		if line.get("unallocated_plan"):
+		if line.get("unallocated_plan") and not r.detail_only:
 			disclosure = frappe._dict(
 				line=_("of which Unallocated Plan (parent cost center budget)"),
 				line_code=code,
@@ -780,9 +849,11 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
 					disclosure[f"g{i}_plan"] = display * flt(books[g].lines[code].unallocated_plan)
 			out.append(disclosure)
 		if f.get("show_detail") and kind != "total":
-			for key, d in sorted(total.details.items(), key=lambda x: (x[0][1], x[0][2] or "", x[0][3:])):
+			items = [*total.details.items(), *reference_details]
+			for key, d in sorted(items, key=lambda x: (x[0][1], x[0][2] or "", x[0][3:])):
 				if key[0] != code:
 					continue
+				in_total = key in total.details
 				share = (
 					_(" (allocated {0}% from {1})").format(flt(d.allocation_pct), d.allocated_from)
 					if d.get("allocated_from")
@@ -797,10 +868,12 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
 					cost_center=d.cost_center,
 					company=d.company,
 					plan_status=d.get("plan_status"),
-					status=d.status if d.status != MAPPED else None,
+					status=(d.status if d.status != MAPPED else None)
+					if in_total
+					else _("Reference column: not in the Total"),
 					mapping_rule=d.mapping_rule,
 					shadowed_rules=d.shadowed_rules,
-					**_measures(d, display, has_plan, has_ly),
+					**(_measures(d, display, has_plan, has_ly) if in_total else {}),
 				)
 				if d.get("allocated_from"):  # drill-down of a share: its source and the amount split
 					detail.update(

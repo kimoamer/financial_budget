@@ -6,11 +6,13 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, escape_html
 
+from financial_budget.financial_budget.advanced_statements import import_guard
 from financial_budget.financial_budget.advanced_statements import statement_template as st
 
 
 class FinancialStatementTemplate(Document):
 	def validate(self):
+		import_guard.check_children(self)  # an imported row ID of another template is never moved here
 		self.config_hash = st.definition_hash(self.statement_type, self.lines)
 		before = self.get_doc_before_save()
 		if before and before.status != "Draft":
@@ -100,7 +102,7 @@ def import_lines(name, text, replace=0):
 	rows = []
 	for row in reader:
 		line = {k.strip(): (v or "").strip() for k, v in row.items() if k}
-		for k in ("indent", "hide_if_zero", "highlight"):
+		for k in ("indent", "hide_if_zero", "highlight", "detail_only"):
 			line[k] = cint(line.get(k))
 		line["line_type"] = line.get("line_type") or st.MAPPED
 		line["display_sign"] = line.get("display_sign") or "Natural"
@@ -129,6 +131,8 @@ def preview(name):
 			rule = _("accounts: {0}").format(line.allowed_account_roots or "-")
 		elif line.line_type == st.SYSTEM:
 			rule = _(line.system_role or "")
+		if cint(line.detail_only):
+			rule += " · " + _("Detail Only")
 		if line.denominator_line and line.line_type != st.RATIO:
 			rule += f" · {line.ratio_label or '%'}: / {line.denominator_line}"
 		label = escape_html(line.line_label or "")
