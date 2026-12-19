@@ -3,6 +3,18 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.3.0 - 2026-12-19
+
+An approved plan becomes ERPNext's limits, and drafts can be prepared after each closing.
+
+### Added
+- **Plan Release**: checks an approved Plan Version, shows the Budgets it becomes, and on submit replaces the limits
+  of the company and year with them. Cancelling it puts the limits before it back. Both happen in one database
+  transaction; a failure changes nothing and is noted in the comments.
+- **Planning Schedule**, for each company: a rolling forecast after each month is closed, and a draft plan for next
+  year. Off until someone creates it. Drafts still need review and approval, and a forecast never changes limits.
+- A plan made from another one lists the closed months that changed since.
+
 ## 0.2.0 - 2026-12-19
 
 The lines of the balance sheet are configuration, as those of the profit and loss already were.

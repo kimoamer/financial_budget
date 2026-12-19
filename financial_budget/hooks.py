@@ -85,10 +85,12 @@ app_license = "mit"
 # before_install = "financial_budget.install.before_install"
 # # a plan shows the figures of the whole company
 has_permission = {
-	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission"
+	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
+	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
 }
 permission_query_conditions = {
-	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions"
+	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
+	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
 }
 
 after_install = "financial_budget.install.after_install"
@@ -273,6 +275,11 @@ doc_events = {
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+
+scheduler_events = {
+	# drafts after a month is closed, for companies with a Planning Schedule
+	"daily": ["financial_budget.financial_budget.doctype.planning_schedule.planning_schedule.run_daily"]
+}
 
 required_apps = ["frappe", "erpnext"]
 

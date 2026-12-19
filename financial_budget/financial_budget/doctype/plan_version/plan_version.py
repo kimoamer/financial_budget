@@ -8,6 +8,7 @@ from financial_budget.financial_budget import planning
 from financial_budget.financial_budget.advanced_statements import readers
 
 LINE = "Plan Line Item"
+BATCH = 5000
 IDENTITY = ("company", "fiscal_year", "plan_type", "scenario")
 LEAF_ONLY = ("Monthly Amount", "Total Amount", "Quantity and Rate")
 
@@ -225,10 +226,10 @@ class PlanVersion(Document):
 		if not self.lines:
 			return
 		user, now, values = frappe.session.user, frappe.utils.now(), list(self.lines[0])
-		frappe.db.bulk_insert(
-			LINE,
-			["name", "owner", "creation", "modified", "modified_by", "company", "plan_version", *values],
-			(
+		columns = ["name", "owner", "creation", "modified", "modified_by", "company", "plan_version", *values]
+		one = f"({', '.join(['%s'] * len(columns))})"
+		for start in range(0, len(self.lines), BATCH):  # frappe.db.bulk_insert takes twice as long here
+			rows = [
 				(
 					f"{self.name}-{i}",
 					user,
@@ -239,9 +240,12 @@ class PlanVersion(Document):
 					self.name,
 					*(line[f] for f in values),
 				)
-				for i, line in enumerate(self.lines, 1)
-			),
-		)
+				for i, line in enumerate(self.lines[start : start + BATCH], start + 1)
+			]
+			frappe.db.sql(
+				f"insert into `tab{LINE}` (`{'`, `'.join(columns)}`) values {', '.join([one] * len(rows))}",
+				[value for row in rows for value in row],
+			)
 
 	def on_cancel(self):
 		self.db_set("status", "Cancelled")

@@ -31,6 +31,34 @@ Amounts are in the natural sign of the section: income is credit less debit, exp
 - A plan shows company totals, so a user limited to some cost centers cannot open one. *Plan Comparison* shows them
   their own part, in the plan and in the ledger alike.
 
+## Release
+
+`release.py` turns an approved plan of type Budget into ERPNext Budgets, because that is the only place where
+ERPNext checks a limit.
+
+- One Budget holds the accounts of one cost center whose months have the same shares, to a hundredth of the currency.
+  *Year Only* makes one Budget for each cost center, without monthly limits.
+- What a Budget cannot hold is listed under *Not Released* and waits for a reason: an amount without a cost center,
+  months that add up to zero, and a negative expense limit, which would stop every expense. ERPNext does not check a
+  limit of zero, so those accounts are listed too.
+- ERPNext Budgets are positive. A deduction is entered positive when the company's sign policy reads it as one.
+- The release stops when: the plan is not approved or a newer version is; the closed months changed since the
+  approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
+- The saved Budgets are read back and compared with the plan month by month before anything takes effect.
+- There is one active release for each company and year. Its Budgets cannot be cancelled on their own.
+- Over 200 Budgets are written by a background job.
+
+## Planning Schedule
+
+Runs daily. The last closed month is the latest month end covered by the frozen date in Accounts Settings, an
+Accounting Period or a Period Closing Voucher.
+
+- *Rolling forecast*: once for each closed month, from the last forecast of the year, or else from its approved or
+  latest plan, with its assumptions and adjustments. Rows that ended before the closing are dropped.
+- *Next year*: once, in the months before the year starts. It takes the baseline that came closer to the last three
+  closed months.
+- A failure in one company is kept in *Last Result* and the error log, and does not stop the others.
+
 ## Variance
 
 Actual less plan, as in the Advanced Profit and Loss. *Effect* says whether it helps or hurts profit. A line
@@ -38,6 +66,10 @@ without a plan says *No Plan*; a plan of zero shows zero.
 
 ## Limits
 
-- The calculation runs inside the request: 115,000 lines took 27 seconds on the test machine.
+- The calculation runs inside the request: 115,200 lines took 14 seconds on the test machine, and an unchanged save
+  10 seconds.
+- Writing a Budget takes about 21 milliseconds: 1,200 of them took 26 seconds, and 43 seconds when they replaced
+  1,200 others. When every account has its own monthly shares, every account needs its own Budget.
+- The release writes to Budget only. Cash Budget is not written yet.
 - Profit and loss accounts by cost center. Projects and other dimensions are not planned.
 - Units of a quantity are not converted; the rate is for the unit the quantity is written in.

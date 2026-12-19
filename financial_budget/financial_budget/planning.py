@@ -65,6 +65,21 @@ def by_month(amounts, months):
 	return out
 
 
+def books_closed(company, date):
+	if (frozen := frappe.db.get_single_value("Accounts Settings", "acc_frozen_upto")) and getdate(
+		frozen
+	) >= date:
+		return True
+	return bool(
+		frappe.db.exists(
+			"Period Closing Voucher", {"company": company, "period_end_date": (">=", date), "docstatus": 1}
+		)
+		or frappe.db.exists(
+			"Accounting Period", {"company": company, "start_date": ("<=", date), "end_date": (">=", date)}
+		)
+	)
+
+
 class Plan:
 	"""One calculation: `lines`, `problems` that block approval and `gaps` someone must confirm."""
 
@@ -88,6 +103,7 @@ class Plan:
 		for row in self.doc.adjustments:
 			self.adjust(row)
 		self.check_closing()
+		self.check_parent()
 		self.lines = [
 			cell for _key, cell in sorted(self.cells.items(), key=lambda x: (x[0][0], x[0][1] or "", x[0][2]))
 		]
@@ -394,26 +410,47 @@ class Plan:
 	# checks and results
 
 	def check_closing(self):
-		frozen = frappe.db.get_single_value("Accounts Settings", "acc_frozen_upto")
-		if frozen and getdate(frozen) >= self.cutoff:
+		if not books_closed(self.company, self.cutoff):
+			self.gap(
+				["open books", str(self.cutoff)],
+				_("The books are not closed up to {0}, so these figures can still change").format(
+					formatdate(self.cutoff)
+				),
+			)
+
+	def check_parent(self):
+		"""Months that were already closed in the version this one was made from."""
+		if not self.doc.parent_version:
 			return
-		for doctype, field in (
-			("Period Closing Voucher", "period_end_date"),
-			("Accounting Period", "end_date"),
-		):
-			filters = {"company": self.company, field: (">=", self.cutoff)}
-			if doctype == "Accounting Period":
-				filters["start_date"] = ("<=", self.cutoff)
-			else:
-				filters["docstatus"] = 1
-			if frappe.db.exists(doctype, filters):
-				return
-		self.gap(
-			["open books", str(self.cutoff)],
-			_("The books are not closed up to {0}, so these figures can still change").format(
-				formatdate(self.cutoff)
-			),
-		)
+		before = {
+			(r.account, r.cost_center, getdate(r.from_date)): flt(r.amount)
+			for r in frappe.get_all(
+				"Plan Line Item",
+				filters={"plan_version": self.doc.parent_version, "kind": "Actual"},
+				fields=["account", "cost_center", "from_date", "amount"],
+				limit=0,
+			)
+		}
+		upto = getdate(frappe.db.get_value("Plan Version", self.doc.parent_version, "cutoff_date"))
+		now = {
+			(account, center, self.months[i][0]): cell["amount"]
+			for (account, center, i), cell in self.cells.items()
+			if cell["kind"] == "Actual" and self.months[i][1] <= upto
+		}
+		changes = {
+			k: flt(now.get(k, 0.0) - before.get(k, 0.0), self.digits) for k in before.keys() | now.keys()
+		}
+		changes = {k: v for k, v in changes.items() if v}
+		if changes:
+			accounts = sorted({account for account, _center, _start in changes})
+			self.gap(
+				["parent", *sorted([*map(str, k), str(v)] for k, v in changes.items())],
+				_("Closed months differ from {0} by {1} in all, without signs: {2}").format(
+					self.doc.parent_version,
+					self.money(sum(map(abs, changes.values()))),
+					", ".join(accounts[:10]),
+				),
+			)
 
 	def cell(self, account, center, i, **values):
 		start, end = self.months[i]

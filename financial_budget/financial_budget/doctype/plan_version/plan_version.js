@@ -12,6 +12,7 @@ frappe.ui.form.on("Plan Version", {
 	},
 
 	refresh(frm) {
+		frm.set_intro(""); // a save refreshes more than once
 		if (frm.is_new()) {
 			frm.set_intro(__("Choose the year and the last closed month, then save: the plan is calculated from the ledger."), "blue");
 			return;
@@ -44,6 +45,14 @@ frappe.ui.form.on("Plan Version", {
 		if (docstatus === 0 && status !== "Under Review") frm.page.clear_primary_action();
 		if (docstatus === 0 && frm.is_dirty()) frm.page.set_primary_action(__("Save"), () => frm.save());
 		if (docstatus === 1) {
+			frappe.db.get_value("Plan Release", { plan_version: frm.doc.name, status: "Active" }, "name").then(({ message }) => {
+				if (message?.name) frm.set_intro(__("The limits in force come from this plan: {0}.", [message.name]), "green");
+				else if (frm.doc.plan_type === "Budget" && frappe.model.can_create("Plan Release")) {
+					frm.add_custom_button(__("Release the Limits"), () => {
+						frappe.new_doc("Plan Release", { plan_version: frm.doc.name });
+					});
+				}
+			});
 			frm.add_custom_button(__("New Version"), () => {
 				frm.call({ method: "new_version", doc: frm.doc, freeze: true })
 					.then(({ message }) => frappe.set_route("Form", "Plan Version", message));

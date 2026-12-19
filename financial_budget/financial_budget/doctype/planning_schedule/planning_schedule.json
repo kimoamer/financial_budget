@@ -1,0 +1,159 @@
+{
+ "actions": [],
+ "autoname": "field:company",
+ "creation": "2026-12-19 23:58:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "assign_to",
+  "cb_main",
+  "last_run",
+  "last_result",
+  "sb_forecast",
+  "forecast",
+  "cb_forecast",
+  "forecast_scenario",
+  "sb_annual",
+  "annual",
+  "cb_annual",
+  "annual_months",
+  "annual_scenario"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "assign_to",
+   "fieldtype": "Link",
+   "label": "Assign Drafts To",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Gets a task for every draft. Drafts still need review and approval."
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_run",
+   "fieldtype": "Datetime",
+   "label": "Last Run",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_result",
+   "fieldtype": "Small Text",
+   "label": "Last Result",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_forecast",
+   "fieldtype": "Section Break",
+   "label": "Rolling Forecast"
+  },
+  {
+   "fieldname": "forecast",
+   "fieldtype": "Check",
+   "label": "Make a Forecast After Each Month Is Closed",
+   "in_list_view": 1,
+   "description": "Closed means frozen in Accounts Settings, or an Accounting Period or Period Closing Voucher to that date."
+  },
+  {
+   "fieldname": "cb_forecast",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "forecast_scenario",
+   "fieldtype": "Data",
+   "label": "Scenario",
+   "default": "Rolling",
+   "depends_on": "forecast",
+   "mandatory_depends_on": "forecast"
+  },
+  {
+   "fieldname": "sb_annual",
+   "fieldtype": "Section Break",
+   "label": "Next Year's Plan"
+  },
+  {
+   "fieldname": "annual",
+   "fieldtype": "Check",
+   "label": "Make a Draft Plan for Next Year",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cb_annual",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "annual_months",
+   "fieldtype": "Int",
+   "label": "Months Before the Year Starts",
+   "default": "3",
+   "depends_on": "annual",
+   "mandatory_depends_on": "annual",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "annual_scenario",
+   "fieldtype": "Data",
+   "label": "Scenario",
+   "default": "Base",
+   "depends_on": "annual",
+   "mandatory_depends_on": "annual"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-19 23:58:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Planning Schedule",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

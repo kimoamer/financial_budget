@@ -338,9 +338,13 @@
   {
    "link_doctype": "Plan Line Item",
    "link_fieldname": "plan_version"
+  },
+  {
+   "link_doctype": "Plan Release",
+   "link_fieldname": "plan_version"
   }
  ],
- "modified": "2026-12-19 23:10:00.000000",
+ "modified": "2026-12-19 23:55:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Version",

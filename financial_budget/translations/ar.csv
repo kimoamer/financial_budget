@@ -635,3 +635,69 @@ Cash Management not installed,إدارة النقدية غير مثبتة
 No Cash Line,لا يوجد بند نقدية
 Scope Difference,فرق في النطاق
 Matched,مطابق
+"Closed months differ from {0} by {1} in all, without signs: {2}",الشهور المقفلة تختلف عن {0} بإجمالي {1} دون اعتبار الإشارة: {2}
+ and {0} more, و{0} غيرها
+a Budget cannot hold these months,لا تستطيع الموازنة القياسية تمثيل هذه الشهور
+"Not released, {0}: {1}",لم يُنشر، {0}: {1}
+"Planned at zero, and ERPNext does not check a limit of zero: {0}",المخطط صفر، وERPNext لا يراقب حدًا قيمته صفر: {0}
+"A deduction without Balance Must Be on its account, so the reports take its sign from the actual figures: {0}",حساب خصم لم تُحدد طبيعة رصيده، فتأخذ التقارير إشارته من الفعلي: {0}
+{0} limits differ between months. ERPNext will hold their total for the year and spread it evenly,{0} حد تختلف قيمته بين الشهور. سيحفظ ERPNext إجماليها للسنة ويوزعه بالتساوي
+The plan has no amount to release,لا يوجد في الخطة مبلغ للنشر
+the months cancel out,الشهور تلغي بعضها
+a negative limit would stop every expense,حد سالب سيوقف كل مصروف
+These Budgets already limit the same accounts and cost centers. Cancel or delete them first: {0},هذه الموازنات تحد الحسابات والمراكز نفسها. ألغها أو احذفها أولًا: {0}
+"Budgets on a cost center above or below these, for the same accounts, stay in force: {0}",تبقى سارية موازنات على مركز أعلى أو أدنى للحسابات نفسها: {0}
+"The saved Budgets do not match the plan, so nothing was released: {0}",الموازنات المحفوظة لا تطابق الخطة، فلم يُنشر شيء: {0}
+Choose an approved plan and save. Nothing changes until you submit.,اختر خطة معتمدة واحفظ. لا يتغير شيء قبل الاعتماد.
+This plan cannot be released yet. See what to resolve below.,لا يمكن نشر هذه الخطة بعد. راجع المطلوب حله بالأسفل.
+Submitting replaces the limits of {0} with these.,الاعتماد يستبدل حدود {0} بهذه الحدود.
+Submitting puts these limits in force.,الاعتماد يجعل هذه الحدود سارية.
+These limits are in force. Cancelling this release puts the ones before it back.,هذه الحدود سارية. إلغاء هذا النشر يعيد الحدود السابقة.
+Plan Release,نشر الخطة
+Ready,جاهز
+Superseded,حل محله غيره
+Replaces,يحل محل
+Limits,الحدود
+ERPNext checks the expense limits on new entries as soon as this is submitted. Income limits are for the reports.,يراقب ERPNext حدود المصروف على القيود الجديدة فور الاعتماد. حدود الإيراد للتقارير.
+Limits For,الحدود على مستوى
+"Every Month: accounts with the same monthly shares go in one Budget, so there can be many. Year Only: one Budget for each cost center, and ERPNext spreads it evenly over the months.",كل شهر: تجتمع الحسابات المتفقة في نسب الشهور في موازنة واحدة، فقد يكثر العدد. السنة فقط: موازنة واحدة لكل مركز تكلفة، ويوزعها ERPNext على الشهور بالتساوي.
+Every Month,كل شهر
+Year Only,السنة فقط
+Also Check Material Requests and Purchase Orders,راقب طلبات المواد وأوامر الشراء أيضًا
+If the Year's Limit Is Passed,عند تجاوز حد السنة
+If the Limit to Date Is Passed,عند تجاوز الحد حتى تاريخه
+Check Before Release,الفحص قبل النشر
+Released Income,الإيراد المنشور
+Released Expense,المصروف المنشور
+Not Released,غير منشور
+"Plan amounts ERPNext cannot hold as a limit, without their signs",مبالغ في الخطة لا يستطيع ERPNext حفظها كحد، دون اعتبار الإشارة
+Points Fingerprint,بصمة النقاط
+Fingerprint,البصمة
+{0} is not approved,{0} غير معتمدة
+"{0} is a forecast, and a forecast does not change the limits",{0} توقع، والتوقع لا يغير الحدود
+{0} is newer than this plan and approved,{0} أحدث من هذه الخطة ومعتمدة
+{0} already released this plan; its Budgets will be replaced,سبق نشر هذه الخطة في {0}، وستُستبدل موازناته
+The closed months changed after the plan was approved. Make a new version and review it,تغيرت الشهور المقفلة بعد اعتماد الخطة. أنشئ نسخة جديدة وراجعها
+You need the right to {0} {1},تحتاج صلاحية {0} على {1}
+Not ready for release,غير جاهز للنشر
+"Release failed, and the limits did not change",فشل النشر ولم تتغير الحدود
+"Reversal failed, and the limits did not change",فشل الإلغاء ولم تتغير الحدود
+{0} Budgets are being written in the background. A failure is noted in the comments here.,جارٍ كتابة {0} موازنة في الخلفية. إن حدث فشل يُسجل في التعليقات هنا.
+Only the active release can be reversed,لا يُلغى إلا النشر الساري
+Plan Release Target,وجهة نشر الخطة
+The limits in force come from this plan: {0}.,الحدود السارية من هذه الخطة: {0}.
+Release the Limits,نشر الحدود
+Planning Schedule,جدول التخطيط الآلي
+Assign Drafts To,إسناد المسودات إلى
+Gets a task for every draft. Drafts still need review and approval.,تصله مهمة لكل مسودة. تظل المسودة بحاجة إلى مراجعة واعتماد.
+Last Run,آخر تشغيل
+Last Result,آخر نتيجة
+Rolling Forecast,التوقع المتجدد
+Make a Forecast After Each Month Is Closed,أنشئ توقعًا بعد إقفال كل شهر
+"Closed means frozen in Accounts Settings, or an Accounting Period or Period Closing Voucher to that date.",الإقفال يعني تجميد الحسابات في إعدادات الحسابات، أو فترة محاسبية أو سند إقفال حتى ذلك التاريخ.
+Next Year's Plan,خطة السنة القادمة
+Make a Draft Plan for Next Year,أنشئ مسودة خطة للسنة القادمة
+Months Before the Year Starts,عدد الشهور قبل بداية السنة
+{0} is not an enabled user,{0} ليس مستخدمًا مفعلًا
+Made {0},تم إنشاء {0}
+Failed: {0},فشل: {0}

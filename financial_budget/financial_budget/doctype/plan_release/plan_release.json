@@ -1,0 +1,323 @@
+{
+ "actions": [],
+ "autoname": "PREL-.YYYY.-.#####",
+ "creation": "2026-12-19 23:58:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_version",
+  "company",
+  "fiscal_year",
+  "cb_main",
+  "status",
+  "previous_release",
+  "currency",
+  "sb_limits",
+  "monthly_limits",
+  "orders",
+  "cb_limits",
+  "annual_action",
+  "monthly_action",
+  "sb_review",
+  "problems",
+  "gaps",
+  "gaps_accepted",
+  "gaps_reason",
+  "cb_review",
+  "budgets",
+  "income",
+  "expense",
+  "left_out",
+  "sb_targets",
+  "targets",
+  "gaps_key",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_version",
+   "fieldtype": "Link",
+   "label": "Plan Version",
+   "options": "Plan Version",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Link",
+   "label": "Fiscal Year",
+   "options": "Fiscal Year",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nBlocked\nReady\nActive\nSuperseded\nReversed",
+   "default": "Draft",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_release",
+   "fieldtype": "Link",
+   "label": "Replaces",
+   "options": "Plan Release",
+   "no_copy": 1,
+   "depends_on": "previous_release",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_limits",
+   "fieldtype": "Section Break",
+   "label": "Limits",
+   "description": "ERPNext checks the expense limits on new entries as soon as this is submitted. Income limits are for the reports."
+  },
+  {
+   "fieldname": "monthly_limits",
+   "fieldtype": "Select",
+   "label": "Limits For",
+   "options": "Every Month\nYear Only",
+   "default": "Every Month",
+   "reqd": 1,
+   "description": "Every Month: accounts with the same monthly shares go in one Budget, so there can be many. Year Only: one Budget for each cost center, and ERPNext spreads it evenly over the months."
+  },
+  {
+   "fieldname": "orders",
+   "fieldtype": "Check",
+   "label": "Also Check Material Requests and Purchase Orders"
+  },
+  {
+   "fieldname": "cb_limits",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "annual_action",
+   "fieldtype": "Select",
+   "label": "If the Year's Limit Is Passed",
+   "options": "Warn\nStop\nIgnore",
+   "default": "Warn",
+   "reqd": 1
+  },
+  {
+   "fieldname": "monthly_action",
+   "fieldtype": "Select",
+   "label": "If the Limit to Date Is Passed",
+   "options": "Warn\nStop\nIgnore",
+   "default": "Warn",
+   "reqd": 1,
+   "depends_on": "eval:doc.monthly_limits=='Every Month'"
+  },
+  {
+   "fieldname": "sb_review",
+   "fieldtype": "Section Break",
+   "label": "Check Before Release"
+  },
+  {
+   "fieldname": "problems",
+   "fieldtype": "Small Text",
+   "label": "To Resolve",
+   "no_copy": 1,
+   "depends_on": "problems",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps",
+   "fieldtype": "Small Text",
+   "label": "To Confirm",
+   "no_copy": 1,
+   "depends_on": "gaps",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_accepted",
+   "fieldtype": "Check",
+   "label": "These Points Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps"
+  },
+  {
+   "fieldname": "gaps_reason",
+   "fieldtype": "Small Text",
+   "label": "Why They Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps_accepted",
+   "mandatory_depends_on": "gaps_accepted"
+  },
+  {
+   "fieldname": "cb_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "budgets",
+   "fieldtype": "Int",
+   "label": "Budgets",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "income",
+   "fieldtype": "Currency",
+   "label": "Released Income",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "expense",
+   "fieldtype": "Currency",
+   "label": "Released Expense",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "left_out",
+   "fieldtype": "Currency",
+   "label": "Not Released",
+   "options": "currency",
+   "no_copy": 1,
+   "description": "Plan amounts ERPNext cannot hold as a limit, without their signs",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_targets",
+   "fieldtype": "Section Break",
+   "label": "Budgets"
+  },
+  {
+   "fieldname": "targets",
+   "fieldtype": "Table",
+   "options": "Plan Release Target",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_key",
+   "fieldtype": "Data",
+   "label": "Points Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Plan Release",
+   "no_copy": 1,
+   "hidden": 1,
+   "print_hide": 1,
+   "search_index": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-19 23:58:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Plan Release",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "search_fields": "plan_version,company,fiscal_year",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Orange",
+   "title": "Blocked"
+  },
+  {
+   "color": "Blue",
+   "title": "Ready"
+  },
+  {
+   "color": "Green",
+   "title": "Active"
+  },
+  {
+   "color": "Gray",
+   "title": "Superseded"
+  },
+  {
+   "color": "Red",
+   "title": "Reversed"
+  }
+ ],
+ "track_changes": 1
+}
