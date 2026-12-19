@@ -14,7 +14,7 @@ frappe.query_reports["Advanced Balance Sheet"] = {
 	],
 	formatter(value, row, column, data, default_formatter) {
 		let out = default_formatter(value, row, column, data);
-		if (data && data.row_kind === "total") out = `<b>${out}</b>`;
+		if (data && data.bold) out = `<b>${out}</b>`;
 		if (data && column.fieldname === "actual" && data.row_kind === "detail" && data.account) {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: f.company, account: [data.account], to_date: f.date, from_date: f.date,

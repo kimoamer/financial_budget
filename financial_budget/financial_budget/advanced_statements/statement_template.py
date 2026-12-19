@@ -17,7 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from financial_budget.financial_budget.advanced_statements import templates
+from financial_budget.financial_budget.advanced_statements import balance_template, templates
 
 LEGACY = "Manufacturing v1"
 IDENTITY = ("template_name", "statement_type", "version", "based_on")  # fixed once published
@@ -105,31 +105,39 @@ def legacy_lines():
 	return out
 
 
-def problems(statement_type, lines):
-	"""Every reason the lines cannot be activated: [message], each naming the row and line code."""
-	out = []
-	if statement_type != PL:
-		return [_("Only Profit and Loss templates can be activated in this version.")]
+def read_codes(lines):
+	"""([problem], {line code: row}) of the rows whose code is usable."""
+	out, by_code = [], {}
 	rows = [
 		frappe._dict({f: line.get(f) for f in FIELDS}, idx=line.get("idx") or i + 1)
 		for i, line in enumerate(lines)
 	]
 	if not rows:
-		return [_("Add the statement lines.")]
-	by_code = {}
+		return [_("Add the statement lines.")], {}
 	for r in rows:
 		where = _("Row {0} ({1})").format(r.idx, r.line_code or _("no code"))
 		if not r.line_code or not CODE.match(r.line_code):
 			out.append(
 				_("{0}: the Line Code must be capitals, digits and _ and start with a letter.").format(where)
 			)
-			continue
-		if r.line_code in by_code:
+		elif r.line_code in by_code:
 			out.append(_("{0}: duplicate Line Code; also row {1}.").format(where, by_code[r.line_code].idx))
-			continue
+		else:
+			by_code[r.line_code] = r
+	return out, by_code
+
+
+def problems(statement_type, lines):
+	"""Every reason the lines cannot be activated: [message], each naming the row and line code."""
+	if statement_type == BS:
+		return balance_template.problems(lines)
+	out, by_code = read_codes(lines)
+	if not by_code:
+		return out
+	for r in by_code.values():
 		if r.line_code in {c for c, *_x in templates.BS_ROWS}:
+			where = _("Row {0} ({1})").format(r.idx, r.line_code)
 			out.append(_("{0}: the code is reserved for the Balance Sheet.").format(where))
-		by_code[r.line_code] = r
 	for r in by_code.values():
 		where = _("Row {0} ({1})").format(r.idx, r.line_code)
 		roots = roots_of(r.allowed_account_roots)
@@ -162,6 +170,8 @@ def problems(statement_type, lines):
 			out.append(_("{0}: a System line is Unclassified Income or Unclassified Expense.").format(where))
 		if r.system_role == NET_RESULT and r.line_type != TOTAL:
 			out.append(_("{0}: the Net Result is a Total.").format(where))
+		if r.system_role and r.system_role not in (NET_RESULT, UNCL_INCOME, UNCL_EXPENSE):
+			out.append(_("{0}: {1} is for Balance Sheet templates.").format(where, _(r.system_role)))
 		if r.system_role in (UNCL_INCOME, UNCL_EXPENSE) and r.line_type != SYSTEM:
 			out.append(_("{0}: {1} is a System line.").format(where, _(r.system_role)))
 		if r.parent_line:
@@ -195,11 +205,23 @@ def problems(statement_type, lines):
 		found = [r for r in by_code.values() if r.system_role == role]
 		if len(found) != 1:
 			out.append(_("The template needs exactly one {0} line; it has {1}.").format(_(role), len(found)))
-	out += _formula_problems(by_code)
+	more, leaves = formula_leaves(by_code)
+	out += more
+	net = [r for r in by_code.values() if r.system_role == NET_RESULT]
+	if net and net[0].line_code in leaves:
+		got = leaves[net[0].line_code]
+		missing = [c for c, r in by_code.items() if r.line_type in (MAPPED, SYSTEM) and c not in got]
+		if missing:
+			out.append(
+				_("Row {0} ({1}): the Net Result leaves out {2}; every amount must reach it once.").format(
+					net[0].idx, net[0].line_code, ", ".join(missing)
+				)
+			)
 	return out
 
 
-def _formula_problems(by_code):
+def formula_leaves(by_code):
+	"""([problem], {total: {mapped or system line: times counted}}), totals in dependency order."""
 	out = []
 	parts = {}
 	for r in by_code.values():
@@ -232,7 +254,7 @@ def _formula_problems(by_code):
 		parts[r.line_code] = codes
 	order, cycle = _order(parts)
 	if cycle:
-		return [*out, _("Circular formulas: {0}.").format(" → ".join(cycle))]
+		return [*out, _("Circular formulas: {0}.").format(" → ".join(cycle))], {}
 	leaves = {}
 	for code in order:  # how many times each mapped/system line is counted in each total
 		count = {}
@@ -247,17 +269,7 @@ def _formula_problems(by_code):
 					by_code[code].idx, code, ", ".join(twice)
 				)
 			)
-	net = [r for r in by_code.values() if r.system_role == NET_RESULT]
-	if net and net[0].line_code in leaves:
-		got = leaves[net[0].line_code]
-		missing = [c for c, r in by_code.items() if r.line_type in (MAPPED, SYSTEM) and c not in got]
-		if missing:
-			out.append(
-				_("Row {0} ({1}): the Net Result leaves out {2}; every amount must reach it once.").format(
-					net[0].idx, net[0].line_code, ", ".join(missing)
-				)
-			)
-	return out
+	return out, leaves
 
 
 def _order(parts):

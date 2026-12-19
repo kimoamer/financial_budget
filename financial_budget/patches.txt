@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 financial_budget.patches.v15.seed_statement_templates
 financial_budget.patches.v15.separate_plan_approver
+financial_budget.patches.v15.seed_balance_template

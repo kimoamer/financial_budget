@@ -532,3 +532,106 @@ Closed Months,الشهور المقفلة
 Management,الإدارة
 Ledger,الأستاذ
 Variance,الانحراف
+Template change: compatibility,تغيير القالب: مدى التوافق
+Compatible P&L rules: {0}. Compatible Balance Sheet rules: {1}.,قواعد قائمة الدخل المتوافقة: {0}. قواعد الميزانية العمومية المتوافقة: {1}.
+Rules requiring remapping before saving:,قواعد تحتاج إعادة ربط قبل الحفظ:
+(line not in the template),(البند غير موجود في القالب)
+({0} account not allowed),(حساب من نوع {0} غير مسموح)
+Manufacturing v1,قالب التصنيع، الإصدار 1
+Structure of the Advanced P&L. Empty: the built-in Manufacturing v1.,هيكل قائمة الدخل المتقدمة. عند تركه فارغًا يُستخدم قالب التصنيع المدمج.
+"Structure of the Advanced Balance Sheet. Empty: the built-in structure, the same as Balance Sheet v1.",هيكل الميزانية العمومية المتقدمة. عند تركه فارغًا يُستخدم الهيكل المدمج، وهو نفسه Balance Sheet v1.
+P&L Template {0} must be an Active Profit and Loss template.,قالب قائمة الدخل {0} يجب أن يكون قالب أرباح وخسائر ساريًا.
+Balance Sheet Template {0} must be an Active Balance Sheet template.,قالب الميزانية العمومية {0} يجب أن يكون قالب ميزانية عمومية ساريًا.
+"A Mapped line of the P&L Template, or a Balance Sheet line.",بند مربوط من قالب قائمة الدخل أو من قالب الميزانية العمومية.
+No problems,لا توجد مشكلات
+Preview: {0},معاينة: {0}
+"Once active, the lines of this version are fixed. Activate?",بعد التفعيل تثبت بنود هذا الإصدار. هل تريد التفعيل؟
+New version of {0},إصدار جديد من {0}
+Replace the current lines,استبدال البنود الحالية
+{0} lines imported,تم استيراد {0} بند
+Statement Type,نوع القائمة
+Lines can change only in Draft. An Active or Archived version is fixed: change it through a new version.,تتغير البنود في المسودة فقط. الإصدار الساري أو المؤرشف ثابت، ويكون تغييره بإصدار جديد.
+Row order is the report order.,ترتيب الصفوف هو ترتيب التقرير.
+A published version cannot go back to Draft. Create a new version.,لا يعود الإصدار المنشور إلى مسودة. أنشئ إصدارًا جديدًا.
+"Template {0} is {1}: its lines are fixed, so reports and mappings using it never change silently. Create a new version to change it.",القالب {0} حالته {1}، وبنوده ثابتة حتى لا تتغير التقارير والخرائط المرتبطة به دون علم. أنشئ إصدارًا جديدًا لتغييره.
+The template cannot be activated:,لا يمكن تفعيل القالب:
+{0} is the built-in template of existing mappings.,{0} هو القالب المدمج للخرائط الموجودة.
+Lines can be imported into a Draft template only.,تُستورد البنود في قالب مسودة فقط.
+The first row must name the columns: {0}. Unknown: {1},الصف الأول يجب أن يحمل أسماء الأعمدة: {0}. غير معروف: {1}
+accounts: {0},الحسابات: {0}
+"Stable identifier, e.g. TUITION. Mapping rules and formulas use it; renaming the label never changes it.",رمز ثابت مثل TUITION. تستخدمه قواعد الربط والمعادلات، ولا يغيّره تعديل المسمى.
+Line Label,مسمى البند
+Line Type,نوع البند
+Mapped,مربوط
+Ratio,نسبة
+System Role,دور النظام
+"Protected lines. Profit and Loss: the final result and the lines of unmapped accounts. Balance Sheet: the two totals, the profit lines, the difference, the lines of unmapped accounts, and optionally the cash line.",بنود محمية. في قائمة الدخل: صافي النتيجة وبنود الحسابات غير المربوطة. في الميزانية العمومية: الإجماليان وبنود الربح والفرق وبنود الحسابات غير المربوطة، وبند النقدية اختياري.
+Net Result,صافي النتيجة
+Profit for the Year,ربح السنة
+Unclosed Prior Profit,أرباح سابقة غير مقفلة
+Unclassified Asset,أصول غير مصنفة
+Unclassified Liability,التزامات غير مصنفة
+Balance Difference,فرق التوازن
+Cash Line,بند النقدية
+Parent Line,البند الأب
+Code of a Heading above it (presentation only: amounts are never rolled up to a heading).,رمز عنوان يعلوه. للعرض فقط، ولا تُجمع المبالغ في العنوان.
+Allowed Account Roots,جذور الحسابات المسموحة
+"Income, Expense, or for a Balance Sheet: Asset, Liability, Equity (comma separated).",Income أو Expense، وفي الميزانية العمومية Asset أو Liability أو Equity، مفصولة بفاصلة.
+Display Sign,إشارة العرض
+Presentation only. Reversed shows a cost or deduction as a positive number.,للعرض فقط. «معكوسة» تُظهر التكلفة أو الخصم رقمًا موجبًا.
+Reversed,معكوسة
+Formula,المعادلة
+"Line codes joined by +, e.g. TOTAL_REVENUE + SCHOLARSHIP. Amounts carry their sign: a cost is already negative.",رموز بنود بينها علامة +، مثل TOTAL_REVENUE + SCHOLARSHIP. المبالغ تحمل إشارتها، والتكلفة سالبة أصلًا.
+Numerator Line,بند البسط
+Denominator Line,بند المقام
+On a Ratio line: the denominator. On another line: the base of its % column.,في بند النسبة: المقام. في غيره: أساس عمود النسبة المئوية.
+Ratio Label,مسمى النسبة
+Indent,المسافة البادئة
+Hide If Zero,إخفاء عند الصفر
+Plan is hidden: {0}.,الخطة مخفية: {0}.
+Row {0} ({1}),الصف {0} ({1})
+{0}: the code of a Balance Sheet line starts with {1}.,{0}: رمز بند الميزانية العمومية يبدأ بـ {1}.
+{0}: the Line Label is missing.,{0}: مسمى البند ناقص.
+{0}: a Balance Sheet has no {1} lines.,{0}: لا يوجد في الميزانية العمومية بند من نوع {1}.
+{0}: a Mapped line needs its Allowed Account Roots.,{0}: البند المربوط يحتاج جذور الحسابات المسموحة.
+{0}: {1} cannot be shown in a Balance Sheet; use {2}.,{0}: لا يظهر {1} في الميزانية العمومية. استخدم {2}.
+{0}: only Mapped lines take Allowed Account Roots.,{0}: جذور الحسابات للبنود المربوطة فقط.
+{0}: a Total needs a Formula.,{0}: الإجمالي يحتاج معادلة.
+{0}: only Total lines take a Formula.,{0}: المعادلة لبنود الإجمالي فقط.
+{0}: {1} does not fit a {2} line here.,{0}: الدور {1} لا يناسب بندًا من نوع {2} هنا.
+{0}: a System line needs its System Role.,{0}: بند النظام يحتاج دور النظام.
+"{0}: Reversed, ratios and Detail Only are for Profit and Loss templates.",{0}: الإشارة المعكوسة والنسب و«تفصيلي فقط» لقوالب قائمة الدخل.
+{0}: Parent Line {1} must be another Heading.,{0}: البند الأب {1} يجب أن يكون عنوانًا آخر.
+The template needs exactly one {0} line; it has {1}.,يحتاج القالب بندًا واحدًا بالضبط بدور {0}، والموجود {1}.
+Row {0} ({1}): the Balance Difference belongs to no total.,الصف {0} ({1}): فرق التوازن لا يدخل في أي إجمالي.
+"Row {0} ({1}): the line must reach either {2} or {3}, once; it reaches {4}.",الصف {0} ({1}): يجب أن يصل البند إلى {2} أو {3} مرة واحدة. وصوله الحالي: {4}.
+both,الاثنان
+neither,لا يصل لأي منهما
+Template {0} cannot be used:,لا يمكن استخدام القالب {0}:
+Both templates use the line codes {0}. Choose templates whose codes differ.,القالبان يستخدمان رموز البنود نفسها: {0}. اختر قالبين رموزهما مختلفة.
+These rules do not fit P&L template {0} and Balance Sheet template {1}; remap them:,هذه القواعد لا تناسب قالب قائمة الدخل {0} وقالب الميزانية العمومية {1}. أعد ربطها:
+Row {0}: {1} → {2} is not a line of the template,الصف {0}: {1} ← {2} ليس بندًا في القالب
+Add the statement lines.,أضف بنود القائمة.
+no code,بدون رمز
+"{0}: the Line Code must be capitals, digits and _ and start with a letter.",{0}: رمز البند حروف إنجليزية كبيرة وأرقام و_ ويبدأ بحرف.
+{0}: duplicate Line Code; also row {1}.,{0}: رمز البند مكرر في الصف {1}.
+{0}: the code is reserved for the Balance Sheet.,{0}: الرمز محجوز للميزانية العمومية.
+{0}: {1} is for Balance Sheet templates.,{0}: الدور {1} لقوالب الميزانية العمومية.
+{0}: the Formula must be line codes joined by +; amounts already carry their sign (a cost is negative).,{0}: المعادلة رموز بنود بينها علامة +، والمبالغ تحمل إشارتها (التكلفة سالبة).
+{0}: the Formula refers to the line itself.,{0}: المعادلة تشير إلى البند نفسه.
+"{0}: the Formula refers to {1}, which is not a line with amounts.",{0}: المعادلة تشير إلى {1} وهو ليس بندًا له مبالغ.
+{0}: the Formula names {1} more than once.,{0}: المعادلة تذكر {1} أكثر من مرة.
+Circular formulas: {0}.,معادلات دائرية: {0}.
+Row {0} ({1}): {2} is counted more than once in this total.,الصف {0} ({1}): البند {2} محسوب أكثر من مرة في هذا الإجمالي.
+Row {0} ({1}): the Net Result leaves out {2}; every amount must reach it once.,الصف {0} ({1}): صافي النتيجة لا يشمل {2}. يجب أن يصل إليه كل مبلغ مرة واحدة.
+Balance at {0}; template {1}; mapping {2}; plan: Budgeted Balance Sheet scenario Base.,الأرصدة في {0}. القالب {1}. بصمة الربط {2}. الخطة: الميزانية العمومية المخططة، السيناريو الأساسي.
+Not requested,غير مطلوب
+No problems: the template can be activated.,لا توجد مشكلات: يمكن تفعيل القالب.
+Formula / Accounts,المعادلة / الحسابات
+Former Balance Sheet Structure,هيكل الميزانية العمومية السابق
+Incomplete,غير مكتمل
+Complete,مكتمل
+Cash Management not installed,إدارة النقدية غير مثبتة
+No Cash Line,لا يوجد بند نقدية
+Scope Difference,فرق في النطاق
+Matched,مطابق

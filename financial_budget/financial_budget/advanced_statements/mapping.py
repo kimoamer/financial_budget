@@ -14,6 +14,7 @@ import frappe
 from frappe import _
 
 from financial_budget.financial_budget.advanced_statements import (
+	balance_template,
 	reporting_view,
 	statement_template,
 	templates,
@@ -44,6 +45,9 @@ def config_hash(doc):
 	if doc.get("pl_template"):  # only when selected: a mapping on the built-in v1 keeps its hash
 		definition = statement_template.for_mapping(doc)
 		payload["pl_template"] = [definition.name, definition.version, definition.hash]
+	if doc.get("bs_template"):  # likewise
+		balance = balance_template.for_mapping(doc)
+		payload["bs_template"] = [balance.name, balance.version, balance.hash]
 	if doc.get("allocation_mapping_basis") == SOURCE:  # only when not the default Target
 		payload["allocation_mapping_basis"] = SOURCE
 	allocation = temporary_allocation.config(doc)
@@ -65,7 +69,8 @@ class Mapping:
 		self.doc = doc if doc is not None else get_mapping_doc(company)
 		# P&L structure: the mapping's template (or the one shared by a combined report)
 		self.definition = definition or statement_template.for_mapping(self.doc)
-		self.unclassified = {**templates.UNCLASSIFIED, **self.definition.unclassified}
+		self.balance = balance_template.for_mapping(self.doc)
+		self.unclassified = {**self.balance.unclassified, **self.definition.unclassified}
 		if doc is None:  # read for a report: a prepared result is checked against it before publishing
 			statement_template.record_configuration(company, self.doc.config_hash if self.doc else None)
 		self.accounts = {
@@ -201,21 +206,23 @@ class Mapping:
 		return {c for c in codes if c != own}
 
 
-def line_codes(definition):
-	"""Codes a rule may target with their allowed roots: the template's Mapped lines and the
-	Balance Sheet lines (the Balance Sheet keeps the fixed v1 structure)."""
-	bs = {code: roots for code, _l, kind, _d, roots in templates.BS_ROWS if kind == "line"}
-	return {**bs, **definition.mappable}
+def line_codes(definition, balance=None):
+	"""Codes a rule may target with their allowed roots: the Mapped lines of the P&L template and those
+	of the Balance Sheet template (the built-in one when none is given)."""
+	return {**(balance or balance_template.built_in()).mappable, **definition.mappable}
 
 
-def line_label(definition, code):
-	return definition.label(code) if code in definition.by_code else templates.label(code)
+def line_label(definition, code, balance=None):
+	if code in definition.by_code:
+		return definition.label(code)
+	return (balance or balance_template.built_in()).label(code)
 
 
-def compatibility(doc, definition):
+def compatibility(doc, definition, balance=None):
 	"""How the rules of `doc` fit `definition`: compatible, missing line, invalid account root.
 	Nothing is changed: rules that do not fit must be remapped by the user."""
-	codes = line_codes(definition)
+	balance = balance or balance_template.for_mapping(doc)
+	codes = line_codes(definition, balance)
 	accounts = dict(
 		frappe.get_all("Account", filters={"company": doc.company}, fields=["name", "root_type"], as_list=1)
 	)
@@ -238,13 +245,24 @@ def compatibility(doc, definition):
 def validate_rules(doc):
 	"""Server-side checks for the mapping document (company, root, CC, sign consistency)."""
 	mapping = Mapping(doc.company, doc=doc)
-	definition = mapping.definition
-	codes = line_codes(definition)
-	fit = compatibility(doc, definition)
+	definition, balance = mapping.definition, mapping.balance
+	shared = sorted(set(definition.by_code) & set(balance.by_code))
+	if shared:
+		frappe.throw(
+			_("Both templates use the line codes {0}. Choose templates whose codes differ.").format(
+				", ".join(shared)
+			)
+		)
+	codes = line_codes(definition, balance)
+	fit = compatibility(doc, definition, balance)
 	if fit.missing or fit.invalid_root:  # every row that does not fit, never only the first
 		frappe.throw(
 			"<br>".join(
-				[_("These rules do not fit P&L template {0}; remap them:").format(definition.name)]
+				[
+					_(
+						"These rules do not fit P&L template {0} and Balance Sheet template {1}; remap them:"
+					).format(definition.name, balance.name)
+				]
 				+ [
 					_("Row {0}: {1} → {2} is not a line of the template").format(
 						r.idx, r.account, r.report_line
@@ -255,7 +273,7 @@ def validate_rules(doc):
 					_("Row {0}: a {1} account cannot be shown in {2} (allowed: {3})").format(
 						r.idx,
 						_(r.root_type or "?"),
-						line_label(definition, r.report_line),
+						line_label(definition, r.report_line, balance),
 						", ".join(_(x) for x in codes[r.report_line]),
 					)
 					for r in fit.invalid_root
@@ -288,7 +306,7 @@ def validate_rules(doc):
 				)
 		if row.sign_policy and not is_pl:
 			frappe.throw(_("Row {0}: Plan Sign Policy only applies to P&L accounts").format(row.idx))
-		row.line_label = line_label(definition, row.report_line)
+		row.line_label = line_label(definition, row.report_line, balance)
 		key = (row.account, row.cost_center or "")
 		if key in seen and seen[key].report_line != row.report_line:
 			frappe.throw(
@@ -296,7 +314,7 @@ def validate_rules(doc):
 					row.idx,
 					row.account,
 					row.cost_center or "",
-					line_label(definition, seen[key].report_line),
+					line_label(definition, seen[key].report_line, balance),
 					seen[key].idx,
 				)
 			)

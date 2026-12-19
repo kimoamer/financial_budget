@@ -147,7 +147,7 @@ def preview(name):
 	head = "".join(
 		f"<th>{_(h)}</th>" for h in ("Line", "Code", "Line Type", "Display Sign", "Formula / Accounts")
 	)
-	table = f"<table class='table table-bordered table-sm'><thead><tr>{head}</tr></thead><tbody>{''.join(cells)}</tbody></table>"
+	table = f"<div style='overflow-x:auto'><table class='table table-bordered table-sm'><thead><tr>{head}</tr></thead><tbody>{''.join(cells)}</tbody></table></div>"
 	if issues:
 		box = "".join(f"<li>{escape_html(i)}</li>" for i in issues)
 		status = f"<div class='alert alert-warning'><b>{_('Problems')}</b><ul>{box}</ul></div>"
