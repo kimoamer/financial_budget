@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "creation": "2026-12-20 00:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "date",
+  "direction",
+  "category",
+  "cb_item",
+  "amount",
+  "account",
+  "section",
+  "reason"
+ ],
+ "fields": [
+  {
+   "fieldname": "date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "label": "Direction",
+   "options": "Cash In\nCash Out",
+   "default": "Cash Out",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Autocomplete",
+   "label": "Cash Category",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "cb_item",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount",
+   "options": "parent.currency",
+   "reqd": 1,
+   "non_negative": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "label": "Balance Sheet Account",
+   "options": "Account",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "What the money changes: the loan, the capital, the asset"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Select",
+   "label": "Cash Flow Section",
+   "options": "\nOperations\nInvesting\nFinancing",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Data",
+   "label": "Reason",
+   "reqd": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-20 00:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Cash Plan Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

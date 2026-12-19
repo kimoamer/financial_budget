@@ -14,7 +14,9 @@ class CashFlowPlanningAdjustment(Document):
 		if self.account:
 			acc = frappe.get_cached_value("Account", self.account, ["company", "account_type"], as_dict=True)
 			if acc.company != self.company:
-				frappe.throw(_("Account {0} does not belong to company {1}").format(self.account, self.company))
+				frappe.throw(
+					_("Account {0} does not belong to company {1}").format(self.account, self.company)
+				)
 			if acc.account_type in (*DERIVED_TYPES, *CASH_TYPES):
 				frappe.throw(
 					_(

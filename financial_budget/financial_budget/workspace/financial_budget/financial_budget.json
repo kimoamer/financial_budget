@@ -128,9 +128,31 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Cash Flow Planning",
-   "link_count": 1,
+   "link_count": 3,
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Cash Plan",
+   "link_count": 0,
+   "link_to": "Cash Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Cash Timing",
+   "link_count": 0,
+   "link_to": "Cash Timing",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   },
   {
    "dependencies": "",
@@ -267,7 +289,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-19 23:55:00.000000",
+ "modified": "2026-12-20 00:10:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Financial Budget",

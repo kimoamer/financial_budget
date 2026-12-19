@@ -59,6 +59,38 @@ Accounting Period or a Period Closing Voucher.
   closed months.
 - A failure in one company is kept in *Last Result* and the error log, and does not stop the others.
 
+## Cash Plan
+
+**Cash Timing**, one for each company, says when income and expense become cash. Each row names an account or a group;
+the account's own row applies, or else the nearest group above it.
+
+| In a row | Meaning |
+| --- | --- |
+| Percentages `60, 40` | 60% in the month itself and 40% in the next. They add up to 100. |
+| Tax % | Added to what is received or paid. The net tax is paid after the months set. |
+| No Cash | Another balance changes instead of cash: accumulated depreciation, a provision, stock. |
+
+A **Cash Plan** takes a Plan Version and starts from the ledger at its last closed month:
+
+1. Planned income and expense raise what customers owe and what is owed to suppliers, and the percentages settle them.
+2. Invoices already open follow the due date of each instalment. Overdue amounts follow their own percentages; the rest
+   stays open and is listed as a point to confirm.
+3. Taxes due, then loans, capital and purchases of assets entered in the plan.
+
+Every amount changes two accounts, so the planned balance sheet balances. What falls after the year stays in the
+balances and is shown as *Due After the Year*. Cost of goods sold can be *Cash*, which means stock is bought again as it
+is sold, or *No Cash* against stock, and then the purchases must be entered. A stock that would go below zero is listed.
+
+On submit the figures become a **Budgeted Balance Sheet** with its Cash Flow Planning Adjustments: the plan column of the
+Balance Sheet and Cash Flow reports, under the plan's scenario. With *Also Set the Cash Budget*, and Cash Management
+installed, the first plan creates a **Cash Budget** and a later one creates a **Cash Budget Revision**, which keeps what
+was already spent. Categories must be Liquidity Categories of the same direction. Cancelling a cash plan puts the one
+before it back. Documents made by hand for the same year and scenario are never replaced: they are listed, to be
+cancelled first. A forecast shows its cash and cannot be submitted.
+
+The Cash Flow report adds depreciation back from ERPNext's Budget, so release the plan first; otherwise the report shows
+the depreciation as a difference.
+
 ## Variance
 
 Actual less plan, as in the Advanced Profit and Loss. *Effect* says whether it helps or hurts profit. A line
@@ -70,6 +102,10 @@ without a plan says *No Plan*; a plan of zero shows zero.
   10 seconds.
 - Writing a Budget takes about 21 milliseconds: 1,200 of them took 26 seconds, and 43 seconds when they replaced
   1,200 others. When every account has its own monthly shares, every account needs its own Budget.
-- The release writes to Budget only. Cash Budget is not written yet.
+- A cash plan of 115,200 plan lines took 13 seconds to calculate and 12 to submit, most of it to check that the
+  closed months did not change.
+- The cash plan is in the company's currency and at company level, not by cost center. Tax is one account and one
+  payment delay. Purchases of stock and assets are entered, not derived from quantities.
+- Service and production capacity is not checked: that needs planned quantities by item or service.
 - Profit and loss accounts by cost center. Projects and other dimensions are not planned.
 - Units of a quantity are not converted; the rate is for the unit the quantity is written in.

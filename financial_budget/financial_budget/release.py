@@ -8,6 +8,7 @@ ones are never in force together, and a failure leaves the old ones as they were
 
 import frappe
 from frappe import _
+from frappe.model.document import Document
 from frappe.utils import flt, getdate
 
 from financial_budget.financial_budget import planning
@@ -188,6 +189,64 @@ class Limits:
 					"Budgets on a cost center above or below these, for the same accounts, stay in force: {0}"
 				).format(listed(near)),
 			)
+
+
+class Reviewed(Document):
+	"""A document that replaces what is in force: its problems stop it, and its points need a reason."""
+
+	def review(self, result):
+		self.problems, self.gaps = "\n".join(result.problems), "\n".join(result.gaps)
+		before, key = self.get_doc_before_save(), planning.digest(result.gap_keys)
+		if not self.gaps or not before or before.gaps_key != key:
+			self.gaps_accepted = 0  # only points already seen can be accepted
+		self.gaps_key = key
+		self.status = "Blocked" if self.problems else "Ready"
+		if self._action == "submit":
+			self.check_ready()
+			self.status = "Active"
+
+	def check_ready(self):
+		if self.problems:
+			frappe.throw(self.problems.replace("\n", "<br>"), title=_("Not ready for release"))
+		if self.gaps and not (self.gaps_accepted and self.gaps_reason):
+			frappe.throw(
+				"<br>".join(
+					[*self.gaps.split("\n"), _("Accept these points with a reason, or resolve them.")]
+				),
+				title=_("Points to confirm"),
+			)
+
+	def check_plan(self, plan, result):
+		if plan.docstatus != 1:
+			result.problems.append(_("{0} is not approved").format(plan.name))
+		identity = {f: plan.get(f) for f in ("company", "fiscal_year", "plan_type", "scenario")}
+		newer = frappe.db.get_value(
+			"Plan Version", {**identity, "docstatus": 1, "revision": (">", plan.revision)}
+		)
+		if newer:
+			result.problems.append(_("{0} is newer than this plan and approved").format(newer))
+		if plan.docstatus == 1 and planning.Plan(plan).run().fingerprint() != plan.fingerprint:
+			result.problems.append(
+				_("The closed months changed after the plan was approved. Make a new version and review it")
+			)
+
+	def noting_failure(self, action, failed):
+		try:
+			return getattr(self, f"_{action}")()
+		except Exception as error:
+			self.note_failure(f"{failed}: {error}")
+			raise
+
+	def note_failure(self, text):
+		"""Kept after the request takes everything else back."""
+		doctype, name = self.doctype, self.name
+
+		def note():
+			if frappe.db.exists(doctype, name):
+				frappe.get_doc(doctype, name).add_comment("Comment", text)
+				frappe.db.commit()
+
+		frappe.db.after_rollback.add(note)
 
 
 def active_release(company, fiscal_year):

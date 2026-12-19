@@ -295,7 +295,7 @@ def _append_reconciliation(layer, recon, data):
 			if any(x is None for x in v.values()):
 				status = _("Plan Incomplete")
 			else:
-				status = _("Reconciled") if all(abs(x) < 0.005 for x in v.values()) else _("Unreconciled")
+				status = _("Reconciled", context="Planned cash") if all(abs(x) < 0.005 for x in v.values()) else _("Unreconciled", context="Planned cash")
 		layer.inserted.append(
 			(
 				None,

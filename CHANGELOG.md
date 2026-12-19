@@ -3,6 +3,19 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.4.0 - 2026-12-19
+
+The cash and the balance sheet that follow from a plan.
+
+### Added
+- **Cash Timing**, for each company: when each income and expense account is received or paid, taxes, overdue amounts,
+  and accounts that change another balance instead of cash.
+- **Cash Plan**: cash by month from a Plan Version, the invoices open at the last closed month, taxes, and loans or
+  purchases entered by hand. On submit it makes the Budgeted Balance Sheet and its Cash Flow Planning Adjustments, and
+  if chosen the Cash Budget of ERPNext Cash Management. Cancelling it puts the cash plan before it back.
+- Cash Flow Planning Adjustment shows the Budgeted Balance Sheet it was made with.
+- Arabic for the planned rows of the Cash Flow report.
+
 ## 0.3.0 - 2026-12-19
 
 An approved plan becomes ERPNext's limits, and drafts can be prepared after each closing.

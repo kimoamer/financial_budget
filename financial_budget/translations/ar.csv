@@ -701,3 +701,128 @@ Months Before the Year Starts,عدد الشهور قبل بداية السنة
 {0} is not an enabled user,{0} ليس مستخدمًا مفعلًا
 Made {0},تم إنشاء {0}
 Failed: {0},فشل: {0}
+{0}: choose a balance sheet account,{0}: اختر حسابًا من الميزانية العمومية
+{0}: {1} does not fit. Choose a balance sheet account of {2} that is not a group,{0}: الحساب {1} غير مناسب. اختر حساب ميزانية عمومية من شركة {2} وليس مجموعة
+"Every month of {0} is closed, so there is no cash left to plan",كل شهور {0} مقفلة، فلا توجد سيولة متبقية للتخطيط
+"The months between {0} and the start of the year are not in the plan, so the opening balances leave them out",الشهور بين {0} وبداية السنة ليست في الخطة، فأرصدة أول السنة لا تشملها
+"Profit of earlier years, {0}, is not closed. Close it with a Period Closing Voucher, or choose an account for it in Cash Timing",ربح السنوات السابقة، {0}، غير مُقفل. أقفله بقيد إقفال الفترة، أو اختر له حسابًا في توقيت السيولة
+Cash Timing has no row for: {0},لا يوجد سطر في توقيت السيولة للحسابات: {0}
+Overdue from customers and not expected this year: {0},متأخرات على العملاء لا يُنتظر تحصيلها هذه السنة: {0}
+Overdue to suppliers and not paid this year: {0},متأخرات للموردين لن تُدفع هذه السنة: {0}
+"Advances from customers not set against their invoices, so collection may be less: {0}",دفعات مقدمة من العملاء لم تُخصم من فواتيرهم، فقد يقل التحصيل: {0}
+"Advances to suppliers not set against their invoices, so payment may be less: {0}",دفعات مقدمة للموردين لم تُخصم من فواتيرهم، فقد يقل السداد: {0}
+Cash Timing has tax percentages but no Tax Account,توقيت السيولة به نسب ضريبة وليس به حساب ضريبة
+"Other receipts and payments, row {0}: the date is not in an open month",المقبوضات والمدفوعات الأخرى، سطر {0}: التاريخ ليس في شهر مفتوح
+Cash is short of the least to keep: {0},السيولة أقل من الحد الأدنى المطلوب: {0}
+"The balance sheet of {0} is out by {1}. The ledger changed since the plan, or does not balance",ميزانية {0} بها فرق {1}. تغيّر الأستاذ بعد إعداد الخطة، أو أنه غير متوازن
+Cash Flow Section,قسم التدفق النقدي
+Planned Date,تاريخ الخطة
+Cash Effect,الأثر على النقدية
+"Positive = cash inflow, negative = cash outflow.",الموجب نقدية داخلة، والسالب نقدية خارجة.
+Related Account,الحساب المرتبط
+Set when a Cash Plan made this adjustment,يظهر عندما تُنشئ خطة السيولة هذه التسوية
+Cash Effect cannot be zero,الأثر على النقدية لا يكون صفرًا
+Account {0} does not belong to company {1},الحساب {0} لا يخص الشركة {1}
+Choose a plan and save to see its cash by month. Nothing changes until you submit.,اختر خطة واحفظ لترى سيولتها شهرًا بشهر. لا يتغير شيء قبل الاعتماد.
+These figures cannot be put in force yet. See what to resolve below.,لا يمكن تفعيل هذه الأرقام الآن. راجع المطلوب حله بالأسفل.
+Submitting replaces the figures of {0} with these.,الاعتماد يستبدل أرقام {0} بهذه الأرقام.
+Submitting puts these figures in the plan column of the balance sheet and cash flow.,الاعتماد يضع هذه الأرقام في عمود الخطة بالميزانية العمومية والتدفق النقدي.
+These figures are in force. Cancelling this cash plan puts the ones before it back.,هذه الأرقام سارية. إلغاء خطة السيولة يعيد الأرقام التي قبلها.
+Cash Budget,موازنة التدفقات النقدية
+Cash Plan,خطة السيولة
+Other Receipts and Payments,مقبوضات ومدفوعات أخرى
+"What is not income or expense: loans, capital, purchase of assets, deposits. Income and expense come from the plan.",ما ليس إيرادًا ولا مصروفًا: القروض ورأس المال وشراء الأصول والودائع. الإيرادات والمصروفات تأتي من الخطة.
+Cash by Month,السيولة شهرًا بشهر
+Lowest Month-End Cash,أقل رصيد في نهاية شهر
+Cash at Year End,السيولة في نهاية السنة
+"Due After the Year, Net",صافي المستحق بعد السنة
+Planned receipts less payments that fall after the year,المقبوضات المخططة ناقص المدفوعات التي تقع بعد نهاية السنة
+Where It Goes on Submit,أين تذهب عند الاعتماد
+Made on submit. It fills the plan column of the balance sheet and cash flow.,تُنشأ عند الاعتماد، وتملأ عمود الخطة في الميزانية العمومية والتدفق النقدي.
+Also Set the Cash Budget,حدّد موازنة التدفقات النقدية أيضًا
+"In Cash Management, where payments are checked against it",في إدارة النقدية، حيث تُراجع المدفوعات عليها
+If the Cash Budget Is Passed,عند تجاوز موازنة التدفقات النقدية
+Allow with Reason,السماح مع ذكر السبب
+Cash Budget Set,موازنة التدفقات النقدية المحددة
+Cash Budget Revision,طلب تعديل الموازنة النقدية
+Set up Cash Timing for {0} first,جهّز توقيت السيولة لشركة {0} أولًا
+"Row {0}: choose what the money changes, not a cash account",سطر {0}: اختر الحساب الذي يتغير بسبب المبلغ، وليس حساب نقدية
+"{0} set the Cash Budget {1}. Choose to set it here too, or it would stay as it is",{0} حددت موازنة التدفقات النقدية {1}. اختر تحديدها هنا أيضًا، وإلا بقيت كما هي
+"The figures changed since the last save. Save, review them, then submit",تغيّرت الأرقام منذ آخر حفظ. احفظ وراجعها ثم اعتمد
+"{0} is a forecast. Its cash is shown here, and it does not replace the budget",{0} توقع. تظهر سيولته هنا، ولا يحل محل الموازنة
+{0} is in force and was not made by a Cash Plan. Cancel it first,{0} سارية ولم تُنشئها خطة سيولة. ألغها أولًا
+Cash Flow Planning Adjustments entered by hand would count twice. Cancel them first: {0},تسويات التدفق النقدي المُدخلة يدويًا ستُحسب مرتين. ألغها أولًا: {0}
+The Cash Budget needs the app ERPNext Cash Management on this site,موازنة التدفقات النقدية تحتاج تطبيق إدارة النقدية على هذا الموقع
+The Cash Budget has no scenario {0},لا يوجد في موازنة التدفقات النقدية سيناريو باسم {0}
+Not an enabled Liquidity Category of the same direction: {0},ليس فئة سيولة مفعّلة بنفس الاتجاه: {0}
+{0} covers these months and was not made by a Cash Plan. Cancel it first,{0} تغطي هذه الشهور ولم تُنشئها خطة سيولة. ألغها أولًا
+{0} starts after the first open month,{0} تبدأ بعد أول شهر مفتوح
+Cash Plan {0},خطة السيولة {0}
+The Cash Budget does not hold the plan: {0},موازنة التدفقات النقدية لا تطابق الخطة: {0}
+"The cash plan failed, and nothing changed",تعذر تفعيل خطة السيولة، ولم يتغير شيء
+"Reversal failed, and nothing changed",تعذر التراجع، ولم يتغير شيء
+Only the active cash plan can be reversed,يمكن التراجع عن خطة السيولة السارية فقط
+Cash Plan Item,بند خطة السيولة
+Direction,الاتجاه
+Cash Category,فئة السيولة
+Balance Sheet Account,حساب الميزانية العمومية
+"What the money changes: the loan, the capital, the asset",ما يتغير بسبب المبلغ: القرض أو رأس المال أو الأصل
+Cash Plan Line,سطر خطة السيولة
+Month End,نهاية الشهر
+Open Balances,الأرصدة المفتوحة
+Cash Plan Month,شهر خطة السيولة
+Receipts,المقبوضات
+Closing,رصيد آخر الشهر
+Cash Timing,توقيت السيولة
+Cash Account of the Plan,حساب النقدية في الخطة
+Planned receipts and payments go through this account. Other cash accounts keep their last balance.,تمر المقبوضات والمدفوعات المخططة بهذا الحساب. حسابات النقدية الأخرى تحتفظ بآخر رصيد.
+Least Cash to Keep,الحد الأدنى للسيولة
+Account for Earlier Profit Not Closed,حساب أرباح السنوات السابقة غير المُقفلة
+Needed only when earlier years were not closed with a Period Closing Voucher.,مطلوب فقط إذا لم تُقفل السنوات السابقة بقيد إقفال الفترة.
+For what customers owe at the last closed month,لما على العملاء في آخر شهر مقفل
+Collection of Overdue Amounts,تحصيل المتأخرات
+Percentages by month from the first open month. What is left out of 100 stays uncollected.,نسب شهرية بدءًا من أول شهر مفتوح. الباقي من 100 يظل غير محصّل.
+For what is owed to suppliers at the last closed month,لما يستحقه الموردون في آخر شهر مقفل
+Payment of Overdue Amounts,سداد المتأخرات
+Percentages by month from the first open month. What is left out of 100 stays unpaid.,نسب شهرية بدءًا من أول شهر مفتوح. الباقي من 100 يظل غير مدفوع.
+Taxes on Sales and Purchases,ضرائب المبيعات والمشتريات
+Needed when a row below has a tax percentage.,مطلوب إذا كان لأحد السطور بالأسفل نسبة ضريبة.
+Paid After (Months),تُدفع بعد (شهور)
+Income and Expense,الإيرادات والمصروفات
+"The row of the account itself applies, or else the nearest group above it.",يُطبق سطر الحساب نفسه، وإلا فأقرب مجموعة فوقه.
+{0}: {1} is not an income or expense account of {2},{0}: الحساب {1} ليس حساب إيراد أو مصروف في شركة {2}
+{0}: {1} is listed twice,{0}: الحساب {1} مكرر
+{0}: choose the Tax Account first,{0}: اختر حساب الضريبة أولًا
+"{0}: write percentages that add up to 100, such as 60, 40","{0}: اكتب نسبًا مجموعها 100، مثل 60, 40"
+"{0}: write percentages up to 100 in all, such as 50, 30","{0}: اكتب نسبًا لا يزيد مجموعها على 100، مثل 50, 30"
+Cash Timing Rule,سطر توقيت السيولة
+Treatment,المعاملة
+No Cash,بدون نقدية
+"Percentages by month, from the month itself on: 60, 40 means 60% in the same month and 40% in the next.","نسب شهرية بدءًا من الشهر نفسه: 60, 40 تعني 60% في نفس الشهر و40% في التالي."
+Tax %,الضريبة %
+"What changes instead of cash, such as accumulated depreciation, a provision or stock",ما يتغير بدلًا من النقدية، مثل مجمع الإهلاك أو مخصص أو مخزون
+Investing,الاستثمار
+Financing,التمويل
+"Goes below zero, so a purchase or another movement is missing: {0}",رصيده يصبح أقل من الصفر، فهناك شراء أو حركة أخرى ناقصة: {0}
+Reconciled,مطابق,Planned cash
+Unreconciled,به فرق,Planned cash
+Cash In,نقدية داخلة
+Cash Out,نقدية خارجة
+Percentages by Month,النسب شهريًا
+Balance Sheet plan,خطة الميزانية العمومية
+Budget Net Change in Cash,صافي التغير المخطط في النقدية
+Budget Only (Cash Flow Planning Adjustment),في الخطة فقط (تسوية تخطيط التدفق النقدي)
+Budget is not shown: the cash flow plan is company-level and cannot be filtered by {0}.,لا تظهر الخطة: خطة التدفق النقدي على مستوى الشركة ولا تُصفّى حسب {0}.
+Budget via Cash Flow Planning Adjustments,الخطة من تسويات تخطيط التدفق النقدي
+Not Planned,غير مخطط
+Plan Incomplete for {0}: no Budgeted Balance Sheet balances (scenario {1}) at {2}.,الخطة غير مكتملة لفترة {0}: لا توجد أرصدة في الميزانية التقديرية (سيناريو {1}) في {2}.
+Plan Incomplete,الخطة غير مكتملة
+Plan Incomplete: {0},الخطة غير مكتملة: {0}
+Planned Adjustments,تسويات مخططة
+Planned Cash Reconciliation,مطابقة النقدية المخططة
+Planned Cash per Balance Sheet Plan,النقدية حسب خطة الميزانية العمومية
+Planned Closing Cash (Opening + Net Change),رصيد آخر المدة المخطط (أول المدة + صافي التغير)
+Planned Net Change in Cash,صافي التغير المخطط في النقدية
+Planned Opening Cash (Balance Sheet Plan),رصيد أول المدة المخطط (خطة الميزانية العمومية)
+Planned Profit/Loss,الربح أو الخسارة المخططة
+Unreconciled Difference,فرق غير مطابق
