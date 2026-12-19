@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-12-20 01:20:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "group_line",
+  "company",
+  "counterpart",
+  "amount"
+ ],
+ "fields": [
+  {
+   "fieldname": "group_line",
+   "fieldtype": "Data",
+   "label": "Line of the Group",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "counterpart",
+   "fieldtype": "Link",
+   "label": "With Company",
+   "options": "Company",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Change in the Line",
+   "options": "parent.currency",
+   "in_list_view": 1,
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-20 01:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Intercompany Matching Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

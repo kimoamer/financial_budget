@@ -3,6 +3,18 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.5.0 - 2026-12-19
+
+Several companies under one set of lines and one currency.
+
+### Added
+- **Reporting Group**: companies, presentation currency, the group's templates, a dictionary from each company's lines
+  to the group's, and the accounts used between companies.
+- **Intercompany Matching**: what each company shows with the other, the part both agree on, and the differences, for
+  approval. Nothing is posted.
+- Report **Group Statement**: profit and loss or balance sheet by company, their sum, the approved eliminations, and the
+  result after them. See [docs/GROUP_REPORTING.md](docs/GROUP_REPORTING.md).
+
 ## 0.4.0 - 2026-12-19
 
 The cash and the balance sheet that follow from a plan.

@@ -1,6 +1,10 @@
-# Consolidation Roadmap (not built)
+# Consolidation Roadmap
 
-The Advanced P&L can now **combine** several companies, business units and cost centers into one report. Combining is not consolidating. This document states what the report does today, what a real consolidation would need, and where it would plug in. Nothing here is implemented.
+Since 0.5.0 the **Group Statement** does the part described in [GROUP_REPORTING.md](GROUP_REPORTING.md): a group record, a
+line dictionary, a presentation currency, matching and eliminations. What is left here: ownership, minority interest,
+goodwill, historical rates for equity, and group fiscal calendars. The Advanced P&L itself is unchanged.
+
+The Advanced P&L can now **combine** several companies, business units and cost centers into one report. Combining is not consolidating. This document states what the report does today, what a real consolidation would need, and where it would plug in. It was written before the Group Statement.
 
 ## 1. What "Combined" means today
 

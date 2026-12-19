@@ -826,3 +826,95 @@ Planned Net Change in Cash,صافي التغير المخطط في النقدي�
 Planned Opening Cash (Balance Sheet Plan),رصيد أول المدة المخطط (خطة الميزانية العمومية)
 Planned Profit/Loss,الربح أو الخسارة المخططة
 Unreconciled Difference,فرق غير مطابق
+You do not have access to a company of this group,ليس لك صلاحية على أي شركة في هذه المجموعة
+No Currency Exchange from {0} to {1} up to {2},لا يوجد سعر صرف من {0} إلى {1} حتى {2}
+Exchange rate missing,سعر الصرف ناقص
+Group figures cover whole companies; your access is limited by {0},أرقام المجموعة تشمل الشركات كاملة، وصلاحيتك محدودة حسب {0}
+List Missing Lines,أضف البنود الناقصة
+{0} lines added. Choose the line of the group where it is empty.,أُضيف {0} بند. اختر بند المجموعة حيث الخانة فارغة.
+Every line is listed or the same as in the group.,كل البنود مدرجة أو مطابقة لبنود المجموعة.
+Group Statement,قائمة المجموعة
+A company is listed twice,شركة مدرجة مرتين
+Choose an equity line for translation differences: {0} uses another currency,اختر بندًا من حقوق الملكية لفروق الترجمة: عملة {0} مختلفة
+The line for translation differences must be an equity line,بند فروق الترجمة لازم يكون من حقوق الملكية
+{0} is not a template of type {1},{0} ليس قالبًا من نوع {1}
+"Line Dictionary, row {0}",قاموس البنود، سطر {0}
+{0}: {1} is not in the group,{0}: {1} ليست في المجموعة
+{0}: {1} has no line {2},{0}: لا يوجد في {1} بند {2}
+{0}: the line is listed twice,{0}: البند مدرج مرتين
+{0}: {1} cannot hold the accounts of {2},{0}: البند {1} لا يقبل حسابات {2}
+"Accounts Between Companies, row {0}",حسابات بين الشركات، سطر {0}
+{0}: choose an account of {1} that is not a group,{0}: اختر حسابًا تفصيليًا من شركة {1}
+{0}: choose two different companies of the group,{0}: اختر شركتين مختلفتين من المجموعة
+{0}: the account is listed twice,{0}: الحساب مدرج مرتين
+Matching needs access to every company of the group,المطابقة تحتاج صلاحية على كل شركات المجموعة
+Lines missing from the group's dictionary: {0},بنود ناقصة من قاموس المجموعة: {0}
+{0} is approved for the same date. Cancel it first,{0} معتمدة لنفس التاريخ. ألغها أولًا
+"{0} and {1}, {2}: a difference of {3} stays in the group's figures",{0} و{1}، {2}: يبقى فرق {3} في أرقام المجموعة
+Row {0}: {1} is not a line of the group,سطر {0}: {1} ليس من بنود المجموعة
+"Other eliminations change assets by {0} more than liabilities, equity and profit",الاستبعادات الأخرى تغيّر الأصول بمقدار {0} أكثر من الالتزامات وحقوق الملكية والربح
+Profit of the eliminations,أثر الاستبعادات على الربح
+"Choose the group and the month, and save to compare both sides. Nothing is posted.",اختر المجموعة والشهر واحفظ لمقارنة الطرفين. لا يُرحّل أي قيد.
+This matching cannot be approved yet. See what to resolve below.,لا يمكن اعتماد المطابقة الآن. راجع المطلوب حله بالأسفل.
+Submitting lets the Group Statement take these amounts off.,الاعتماد يسمح لقائمة المجموعة باستبعاد هذه المبالغ.
+The Group Statement of {0} takes these amounts off.,قائمة المجموعة في {0} تستبعد هذه المبالغ.
+Save,حفظ
+Reporting Group,مجموعة التقارير
+Statement,القائمة
+Profit and Loss,الأرباح والخسائر
+Companies,الشركات
+Figures,الأرقام
+Intercompany Matching,مطابقة الشركات
+The plan is added up as it is: nothing between the companies is eliminated from it,الخطة مجمعة كما هي، ولا يُستبعد منها ما بين الشركات
+Nothing is eliminated: no Intercompany Matching is approved for {0},لم يُستبعد شيء: لا توجد مطابقة شركات معتمدة في {0}
+Nothing is eliminated: the approved matching covers companies you may not read,لم يُستبعد شيء: المطابقة المعتمدة تشمل شركات ليست في صلاحيتك
+Eliminations from {0}. Nothing is posted.,الاستبعادات من {0}. لا يُرحّل أي قيد.
+The books changed after {0} was approved. Review it and approve a new one,تغيّرت الدفاتر بعد اعتماد {0}. راجعها واعتمد مطابقة جديدة
+Differences accepted: {0},الفروق المقبولة: {0}
+"Other eliminations are left out, because only a part of the group is shown",الاستبعادات الأخرى غير مطبقة، لأن المعروض جزء من المجموعة
+A part of the group: {0} of {1} companies,جزء من المجموعة: {0} من {1} شركات
+{0}: closing rate {1} of {2}; average of the month-end rates {3},{0}: سعر الإقفال {1} بتاريخ {2}، ومتوسط أسعار نهايات الشهور {3}
+"Not in the line dictionary, shown as unclassified: {0}",ليست في قاموس البنود، وتظهر غير مصنفة: {0}
+"A management view: no minority interest, no goodwill, and equity at the closing rate",عرض إداري: بدون حقوق أقلية أو شهرة، وحقوق الملكية بسعر الإقفال
+Sum of Companies,مجموع الشركات
+Eliminations,الاستبعادات
+After Eliminations,بعد الاستبعادات
+Reporting Group Line,بند مجموعة التقارير
+Line of the Company,بند الشركة
+Line of the Group,بند المجموعة
+Reporting Group Company,شركة في مجموعة التقارير
+Reporting Group Account,حساب في مجموعة التقارير
+With Company,مع شركة
+For income and expense accounts it has no effect,لا يؤثر في حسابات الإيرادات والمصروفات
+Balances,الأرصدة
+Investment and Capital,الاستثمار ورأس المال
+Group Name,اسم المجموعة
+Presentation Currency,عملة العرض
+Lines of the Group,بنود المجموعة
+"Left empty, the built-in Manufacturing v1",لو تُرك فارغًا يُستخدم القالب الأساسي Manufacturing v1
+"Left empty, the built-in structure",لو تُرك فارغًا يُستخدم الهيكل الأساسي
+Line for Translation Differences,بند فروق الترجمة
+An equity line of the balance sheet. Needed when a company has another currency.,بند من حقوق الملكية في الميزانية. مطلوب لو عملة إحدى الشركات مختلفة.
+Line Dictionary,قاموس البنود
+Only for a company whose template is not the one of the group. A line that is not here is shown as unclassified.,للشركة التي يختلف قالبها عن قالب المجموعة فقط. البند غير المدرج هنا يظهر غير مصنف.
+Accounts Between Companies,حسابات بين الشركات
+"Accounts used only with one other company of the group: loans, current accounts, investments, recharges. Customers and suppliers that represent a company are found without being listed.",حسابات مخصصة للتعامل مع شركة أخرى من المجموعة: قروض وحسابات جارية واستثمارات وتحميلات. العملاء والموردون الذين يمثلون شركة يُكتشفون دون إدراجهم.
+Difference Accepted Without a Reason,الفرق المقبول بدون سبب
+Intercompany Matching Pair,طرفا المطابقة
+"Seller, Lender or Owner",البائع أو المُقرض أو المالك
+"Buyer, Borrower or Owned",المشتري أو المقترض أو المملوكة
+In Its Books,في دفاترها
+In the Other's Books,في دفاتر الطرف الآخر
+Eliminated,المستبعد
+Difference,الفرق
+Intercompany Matching Line,سطر المطابقة
+Change in the Line,التغيير في البند
+Up to,حتى
+What Each Side Shows,ما يظهر عند كل طرف
+Only the part both sides agree on is eliminated.,يُستبعد الجزء الذي يتفق عليه الطرفان فقط.
+Other Eliminations,استبعادات أخرى
+"For what the ledger does not show, such as profit in stock bought from the group. What they change in assets equals what they change in liabilities, equity and profit.",لما لا يظهر في الأستاذ، مثل ربح مخزون مشترى من المجموعة. التغيير في الأصول يساوي التغيير في الالتزامات وحقوق الملكية والربح.
+Intercompany Matching Entry,قيد استبعاد آخر
+As the line is shown: a positive amount raises it,بنفس إشارة البند المعروض: المبلغ الموجب يزيده
+Group of Companies,مجموعة الشركات
+Report notes ({0}),ملاحظات التقرير ({0})

@@ -88,11 +88,13 @@ has_permission = {
 	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
 	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
 	"Cash Plan": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
+	"Intercompany Matching": "financial_budget.financial_budget.doctype.intercompany_matching.intercompany_matching.has_permission",
 }
 permission_query_conditions = {
 	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
 	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
 	"Cash Plan": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
+	"Intercompany Matching": "financial_budget.financial_budget.doctype.intercompany_matching.intercompany_matching.get_permission_query_conditions",
 }
 
 after_install = "financial_budget.install.after_install"

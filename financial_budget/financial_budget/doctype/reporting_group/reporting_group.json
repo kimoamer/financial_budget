@@ -1,0 +1,160 @@
+{
+ "actions": [],
+ "autoname": "field:group_name",
+ "creation": "2026-12-20 01:20:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "group_name",
+  "cb_main",
+  "currency",
+  "sb_templates",
+  "pl_template",
+  "cb_templates",
+  "bs_template",
+  "translation_line",
+  "sb_companies",
+  "companies",
+  "sb_lines",
+  "lines",
+  "sb_accounts",
+  "accounts",
+  "tolerance"
+ ],
+ "fields": [
+  {
+   "fieldname": "group_name",
+   "fieldtype": "Data",
+   "label": "Group Name",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Presentation Currency",
+   "options": "Currency",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sb_templates",
+   "fieldtype": "Section Break",
+   "label": "Lines of the Group"
+  },
+  {
+   "fieldname": "pl_template",
+   "fieldtype": "Link",
+   "label": "P&L Template",
+   "options": "Financial Statement Template",
+   "description": "Left empty, the built-in Manufacturing v1"
+  },
+  {
+   "fieldname": "cb_templates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bs_template",
+   "fieldtype": "Link",
+   "label": "Balance Sheet Template",
+   "options": "Financial Statement Template",
+   "description": "Left empty, the built-in structure"
+  },
+  {
+   "fieldname": "translation_line",
+   "fieldtype": "Autocomplete",
+   "label": "Line for Translation Differences",
+   "description": "An equity line of the balance sheet. Needed when a company has another currency."
+  },
+  {
+   "fieldname": "sb_companies",
+   "fieldtype": "Section Break",
+   "label": "Companies"
+  },
+  {
+   "fieldname": "companies",
+   "fieldtype": "Table",
+   "options": "Reporting Group Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sb_lines",
+   "fieldtype": "Section Break",
+   "label": "Line Dictionary",
+   "description": "Only for a company whose template is not the one of the group. A line that is not here is shown as unclassified."
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "options": "Reporting Group Line"
+  },
+  {
+   "fieldname": "sb_accounts",
+   "fieldtype": "Section Break",
+   "label": "Accounts Between Companies",
+   "description": "Accounts used only with one other company of the group: loans, current accounts, investments, recharges. Customers and suppliers that represent a company are found without being listed."
+  },
+  {
+   "fieldname": "accounts",
+   "fieldtype": "Table",
+   "options": "Reporting Group Account"
+  },
+  {
+   "fieldname": "tolerance",
+   "fieldtype": "Currency",
+   "label": "Difference Accepted Without a Reason",
+   "options": "currency",
+   "non_negative": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-20 01:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Reporting Group",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
