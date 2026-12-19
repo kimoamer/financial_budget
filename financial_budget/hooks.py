@@ -83,7 +83,15 @@ app_license = "mit"
 # ------------
 
 # before_install = "financial_budget.install.before_install"
-# after_install = "financial_budget.install.after_install"
+# # a plan shows the figures of the whole company
+has_permission = {
+	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission"
+}
+permission_query_conditions = {
+	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions"
+}
+
+after_install = "financial_budget.install.after_install"
 
 # Uninstallation
 # ------------

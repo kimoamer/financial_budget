@@ -370,3 +370,165 @@ Rules: {0} {1} rule(s) not in the file were kept.,القواعد: تم الإب�
 An import updates the mapping of its own company only.,الاستيراد يحدّث ربط شركته فقط.
 Preview is for {0} and {1} imports.,المعاينة متاحة لاستيراد {0} و{1} فقط.
 {0} {1} does not exist; an update never creates it.,{0} {1} غير موجود؛ التحديث لا ينشئه.
+No profit and loss entries in these reference months: {0},لا توجد قيود إيراد أو مصروف في شهور المرجع التالية: {0}
+{0} has no profit and loss entries in the reference months,لا توجد للمستند {0} قيود إيراد أو مصروف في شهور المرجع
+Baseline,خط الأساس
+"{0} is disabled or is now a group, and the plan gives it {1}",{0} معطّل أو أصبح مجموعة، والخطة تعطيه {1}
+"{0}, {1}: {2} in the closed months and nothing planned after them",{0}، {1}: مسجّل {2} في الشهور المقفلة ولا شيء مخطط بعدها
+no open month in its period,لا يوجد شهر مفتوح في فترته
+{0} gives nothing to the open months,{0} لا يعطي شيئًا للشهور المفتوحة
+"Assumptions {0} both cover {1}, {2} and neither is more specific",الافتراضات {0} تغطي كلها {1}، {2} ولا يوجد بينها ما هو أكثر تحديدًا
+nothing to lock,لا يوجد ما يُقفل
+no open amount in its scope,لا يوجد مبلغ مفتوح في نطاقه
+"the open amounts add up to zero, so there is nothing to divide by. Choose one account and one cost center, or add an assumption first",مجموع المبالغ المفتوحة صفر، فلا يوجد أساس للتوزيع. اختر حسابًا واحدًا ومركز تكلفة واحدًا، أو أضف افتراضًا أولًا
+"closed and locked amounts are {0}, which passes the target by {1}",المبالغ المقفلة والمثبّتة {0}، وتتجاوز المستهدف بمقدار {1}
+"the locked quantity is {0}, more than the quantity asked for",الكمية المثبّتة {0}، وهي أكبر من الكمية المطلوبة
+"The books are not closed up to {0}, so these figures can still change",الدفاتر غير مقفلة حتى {0}، فقد تتغير هذه الأرقام
+Assumption {0},الافتراض {0}
+Adjustment {0},التعديل {0}
+One-time amount {0},المبلغ غير المتكرر {0}
+Plan Adjustment,تعديل الخطة
+Adjustment,التعديل
+Target Amount,مبلغ مستهدف
+Change by Amount,تغيير بمبلغ
+Change by Percent,تغيير بنسبة
+Quantity and Rate,كمية وسعر
+Lock,تثبيت
+From Month,من شهر
+Blank: from the first open month,فارغ: من أول شهر مفتوح
+Blank: from the start of the year,فارغ: من بداية السنة
+"The period has not started, so there is nothing to compare yet.",لم تبدأ الفترة بعد، فلا يوجد ما يُقارن.
+To Month,إلى شهر
+Blank: to the end of the year,فارغ: إلى نهاية السنة
+"Target Amount covers all the months of this row, closed and locked amounts included",المبلغ المستهدف يشمل كل شهور الصف، بما فيها المقفل والمثبّت
+Closed or Locked,مقفل أو مثبّت
+Requested By,طلبه
+Requested On,تاريخ الطلب
+Plan Exclusion,استبعاد من الأساس
+Blank: the whole document,فارغ: المستند كله
+Effect on Profit,الأثر على الربح
+Plan Line Item,سطر الخطة
+Plan Version,نسخة الخطة
+Kind,النوع
+Locked,مثبّت
+One-Time Amounts,مبالغ غير متكررة
+Quantity Effect,أثر الكمية
+Price Effect,أثر السعر
+Other Assumptions,افتراضات أخرى
+Before Adjustments,قبل التعديلات
+Management Adjustment,تعديل الإدارة
+Quantity Before Adjustments,الكمية قبل التعديلات
+Rate Before Adjustments,السعر قبل التعديلات
+Plan Rule,افتراض الخطة
+Growth,نمو
+Monthly Amount,مبلغ شهري
+Total Amount,مبلغ إجمالي
+Source of the Assumption,مصدر الافتراض
+"Contract, decision or study behind this figure",العقد أو القرار أو الدراسة وراء هذا الرقم
+Quantity Change %,تغير الكمية %
+Price Change %,تغير السعر %
+For all the months of this row,لكل شهور الصف
+Blank: equal months,فارغ: شهور متساوية
+"Choose the year and the last closed month, then save: the plan is calculated from the ledger.",اختر السنة وآخر شهر مقفل ثم احفظ: تُحسب الخطة من الأستاذ.
+This plan cannot be approved yet. See what to resolve below.,لا يمكن اعتماد هذه الخطة بعد. راجع المطلوب حلّه بالأسفل.
+Every save calculates the plan again. Send it for review when it is ready.,كل حفظ يعيد حساب الخطة. أرسلها للمراجعة عندما تكتمل.
+Waiting for approval. Any change takes it back to the preparer.,في انتظار الاعتماد. أي تغيير يعيدها إلى من أعدّها.
+Plan and Actual,الخطة والفعلي
+How the Plan Was Built,كيف تكوّنت الخطة
+Months,الشهور
+Compare Versions,مقارنة نسختين
+Changes From {0},التغيير عن {0}
+Test the Baselines,اختبار خط الأساس
+Send for Review,إرسال للمراجعة
+New Version,نسخة جديدة
+Not enough closed months,شهور مقفلة غير كافية
+"Each baseline estimates {0} to {1} without seeing them. The lower the error, the closer it was.",كل أساس يقدّر الفترة من {0} إلى {1} دون أن يراها. كلما قل الخطأ كان أقرب.
+Error,الخطأ
+Of the Amounts,من المبالغ
+Plan Type,نوع الخطة
+Scenario,السيناريو
+Forecast,توقع
+Blocked,متوقفة
+Calculated,محسوبة
+Under Review,قيد المراجعة
+Approved,معتمدة
+Version Number,رقم النسخة
+Made From,مأخوذة من
+Actual Figures,الأرقام الفعلية
+Last Closed Month,آخر شهر مقفل
+Months up to this date keep their actual figures. Later months are planned.,الشهور حتى هذا التاريخ تبقى بأرقامها الفعلية، وما بعدها يُخطَّط.
+Same Months: each month from the same month of the reference year. Monthly Average: the average of the reference months.,نفس الشهور: كل شهر من نظيره في سنة المرجع. متوسط شهري: متوسط شهور المرجع.
+Same Months,نفس الشهور
+Monthly Average,متوسط شهري
+Reference From,المرجع من
+Whole closed months of one fiscal year. Blank: chosen from the two fields beside it.,شهور كاملة ومقفلة من سنة مالية واحدة. فارغ: تُحدد من الحقلين المجاورين.
+Reference To,المرجع إلى
+One-Time Amounts Left Out of the Baseline,مبالغ غير متكررة مستبعدة من الأساس
+Assumptions,الافتراضات
+"The most specific row applies to each amount, once. An amount without a row keeps its baseline.",يُطبق على كل مبلغ الصف الأكثر تحديدًا مرة واحدة. المبلغ الذي لا يغطيه صف يبقى على أساسه.
+Management Adjustments,تعديلات الإدارة
+"Applied in order, after the assumptions. Closed months and locked amounts never change.",تُطبق بالترتيب بعد الافتراضات. الشهور المقفلة والمبالغ المثبّتة لا تتغير.
+Planned Income,الإيراد المخطط
+Planned Expense,المصروف المخطط
+Profit Before Adjustments,الربح قبل التعديلات
+Planned Profit,الربح المخطط
+To Resolve,مطلوب حلّه
+To Confirm,مطلوب تأكيده
+These Points Are Accepted,هذه النقاط مقبولة
+Why They Are Accepted,سبب القبول
+Approved By,اعتمدها
+Approved On,تاريخ الاعتماد
+Software Versions,إصدارات البرامج
+"Company, year, type and scenario name this plan. Make another plan to change them.",الشركة والسنة والنوع والسيناريو هي هوية الخطة. أنشئ خطة أخرى لتغييرها.
+Last Closed Month must be the last day of a month in a fiscal year of {0},يجب أن يكون آخر شهر مقفل هو آخر يوم في شهر من سنة مالية للشركة {0}
+Last Closed Month must be over,يجب أن يكون آخر شهر مقفل قد انتهى
+"Every month of {0} is closed, so nothing is left to plan",كل شهور {0} مقفلة، فلا يوجد ما يُخطَّط
+The reference must be whole months of one fiscal year,يجب أن يكون المرجع شهورًا كاملة من سنة مالية واحدة
+The reference months must be closed: choose months up to {0},يجب أن تكون شهور المرجع مقفلة: اختر شهورًا حتى {0}
+"The reference has no single closed month for: {0}. Choose other months, or Monthly Average.",لا يوجد في المرجع شهر مقفل واحد يقابل: {0}. اختر شهورًا أخرى أو المتوسط الشهري.
+{0} has no fiscal year before {1}. Choose the reference months.,لا توجد للشركة {0} سنة مالية قبل {1}. اختر شهور المرجع.
+"{0}, row {1}",{0}، الصف {1}
+{0}: {1} does not belong to {2},{0}: {1} لا يتبع {2}
+{0}: {1} is a group; choose one under it,{0}: {1} مجموعة؛ اختر ما تحتها
+{0}: {1} is not an income or expense account,{0}: {1} ليس حساب إيراد أو مصروف
+{0}: choose an account and a cost center,{0}: اختر حسابًا ومركز تكلفة
+{0}: choose an account or a group of accounts; income and expense do not add up,{0}: اختر حسابًا أو مجموعة حسابات؛ الإيراد والمصروف لا يُجمعان
+{0} is left out twice,{0} مستبعد مرتين
+{0}: From Month must be the first day of a month of {1},{0}: «من شهر» يجب أن يكون أول يوم في شهر من {1}
+{0}: To Month must be the last day of a month of {1},{0}: «إلى شهر» يجب أن يكون آخر يوم في شهر من {1}
+{0}: From Month is after To Month,{0}: «من شهر» بعد «إلى شهر»
+Not ready for approval,غير جاهزة للاعتماد
+"Accept these points with a reason, or resolve them.",اقبل هذه النقاط مع ذكر السبب، أو عالجها.
+Points to confirm,نقاط للتأكيد
+Send the plan for review first,أرسل الخطة للمراجعة أولًا
+"You prepared this plan or asked for a change in it, so someone else must approve it. The setting Separate Plan Approver controls this.",أنت من أعدّ هذه الخطة أو طلب تعديلًا فيها، فيجب أن يعتمدها شخص آخر. يتحكم في ذلك إعداد «معتمد مستقل للخطة».
+Another approver is needed,مطلوب معتمد آخر
+The ledger or the plan changed since it was sent for review. Calculate it again and review the new figures.,تغيّر الأستاذ أو الخطة بعد إرسالها للمراجعة. أعد حسابها وراجع الأرقام الجديدة.
+The plan is out of date,الخطة غير محدّثة
+"A plan is calculated from the whole ledger of the company, and your access is limited to a part of it.",تُحسب الخطة من أستاذ الشركة كله، وصلاحيتك مقصورة على جزء منه.
+Planning,التخطيط
+Separate Plan Approver,معتمد مستقل للخطة
+"Whoever prepared a plan version, or asked for a change in it, cannot approve it",من أعدّ نسخة خطة أو طلب تعديلًا فيها لا يعتمدها
+Compare With,المقارنة مع
+Plan Comparison,مقارنة الخطة
+Choose a plan version,اختر نسخة خطة
+Choose the version to compare with,اختر النسخة التي تقارن بها
+Both versions must be of one company and one fiscal year,يجب أن تكون النسختان لشركة واحدة وسنة مالية واحدة
+Plan Version {0} does not exist,نسخة الخطة {0} غير موجودة
+"Your access is limited by {0}, which this report cannot apply to a plan.",صلاحيتك مقيدة حسب {0}، ولا يستطيع هذا التقرير تطبيق ذلك على الخطة.
+You do not have access to any of these cost centers.,ليست لك صلاحية على أي من مراكز التكلفة هذه.
+Choose dates inside fiscal year {0},اختر تواريخ داخل السنة المالية {0}
+Profit,الربح
+No Cost Center,بدون مركز تكلفة
+No Plan,لا توجد خطة
+Effect,الأثر
+(Actual),(فعلي)
+"{0}, revision {1}, {2}. {3} to {4}. Months up to {5} are actual figures.",{0}، النسخة {1}، {2}. من {3} إلى {4}. الشهور حتى {5} أرقام فعلية.
+This version is not approved.,هذه النسخة غير معتمدة.
+"The period is not over, so its actual figures are still growing.",الفترة لم تنتهِ، فأرقامها الفعلية ما زالت تزيد.
+Amounts are profit: income less expense.,المبالغ هي الربح: الإيراد ناقص المصروف.
+Only the cost centers chosen or allowed to you are included.,يشمل التقرير مراكز التكلفة المختارة أو المسموح لك بها فقط.
+Closed Months,الشهور المقفلة
+Management,الإدارة
+Ledger,الأستاذ
+Variance,الانحراف

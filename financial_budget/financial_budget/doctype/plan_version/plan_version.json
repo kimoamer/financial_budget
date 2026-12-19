@@ -1,0 +1,427 @@
+{
+ "actions": [],
+ "autoname": "PLV-.YYYY.-.#####",
+ "creation": "2026-12-19 23:10:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "fiscal_year",
+  "plan_type",
+  "scenario",
+  "cb_main",
+  "status",
+  "revision",
+  "parent_version",
+  "currency",
+  "sb_baseline",
+  "cutoff_date",
+  "method",
+  "cb_baseline",
+  "reference_from",
+  "reference_to",
+  "sb_exclusions",
+  "exclusions",
+  "sb_rules",
+  "rules",
+  "sb_adjustments",
+  "adjustments",
+  "sb_result",
+  "total_income",
+  "total_expense",
+  "cb_result",
+  "system_profit",
+  "profit",
+  "sb_review",
+  "problems",
+  "gaps",
+  "gaps_accepted",
+  "gaps_reason",
+  "cb_review",
+  "notes",
+  "approved_by",
+  "approved_on",
+  "versions",
+  "fingerprint",
+  "gaps_key",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Link",
+   "label": "Fiscal Year",
+   "options": "Fiscal Year",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "plan_type",
+   "fieldtype": "Select",
+   "label": "Plan Type",
+   "options": "Budget\nForecast",
+   "default": "Budget",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "scenario",
+   "fieldtype": "Data",
+   "label": "Scenario",
+   "default": "Base",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nBlocked\nCalculated\nUnder Review\nApproved\nCancelled",
+   "default": "Draft",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "revision",
+   "fieldtype": "Int",
+   "label": "Version Number",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "parent_version",
+   "fieldtype": "Link",
+   "label": "Made From",
+   "options": "Plan Version",
+   "no_copy": 1,
+   "depends_on": "parent_version",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_baseline",
+   "fieldtype": "Section Break",
+   "label": "Actual Figures"
+  },
+  {
+   "fieldname": "cutoff_date",
+   "fieldtype": "Date",
+   "label": "Last Closed Month",
+   "reqd": 1,
+   "description": "Months up to this date keep their actual figures. Later months are planned."
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Select",
+   "label": "Baseline",
+   "options": "Same Months\nMonthly Average",
+   "default": "Same Months",
+   "reqd": 1,
+   "description": "Same Months: each month from the same month of the reference year. Monthly Average: the average of the reference months."
+  },
+  {
+   "fieldname": "cb_baseline",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reference_from",
+   "fieldtype": "Date",
+   "label": "Reference From",
+   "description": "Whole closed months of one fiscal year. Blank: chosen from the two fields beside it."
+  },
+  {
+   "fieldname": "reference_to",
+   "fieldtype": "Date",
+   "label": "Reference To"
+  },
+  {
+   "fieldname": "sb_exclusions",
+   "fieldtype": "Section Break",
+   "label": "One-Time Amounts Left Out of the Baseline",
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:(doc.exclusions || []).length"
+  },
+  {
+   "fieldname": "exclusions",
+   "fieldtype": "Table",
+   "options": "Plan Exclusion"
+  },
+  {
+   "fieldname": "sb_rules",
+   "fieldtype": "Section Break",
+   "label": "Assumptions",
+   "description": "The most specific row applies to each amount, once. An amount without a row keeps its baseline."
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "options": "Plan Rule"
+  },
+  {
+   "fieldname": "sb_adjustments",
+   "fieldtype": "Section Break",
+   "label": "Management Adjustments",
+   "description": "Applied in order, after the assumptions. Closed months and locked amounts never change."
+  },
+  {
+   "fieldname": "adjustments",
+   "fieldtype": "Table",
+   "options": "Plan Adjustment"
+  },
+  {
+   "fieldname": "sb_result",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "fieldname": "total_income",
+   "fieldtype": "Currency",
+   "label": "Planned Income",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_expense",
+   "fieldtype": "Currency",
+   "label": "Planned Expense",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_result",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "system_profit",
+   "fieldtype": "Currency",
+   "label": "Profit Before Adjustments",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "profit",
+   "fieldtype": "Currency",
+   "label": "Planned Profit",
+   "options": "currency",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_review",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "problems",
+   "fieldtype": "Small Text",
+   "label": "To Resolve",
+   "no_copy": 1,
+   "depends_on": "problems",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps",
+   "fieldtype": "Small Text",
+   "label": "To Confirm",
+   "no_copy": 1,
+   "depends_on": "gaps",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_accepted",
+   "fieldtype": "Check",
+   "label": "These Points Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps"
+  },
+  {
+   "fieldname": "gaps_reason",
+   "fieldtype": "Small Text",
+   "label": "Why They Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps_accepted",
+   "mandatory_depends_on": "gaps_accepted"
+  },
+  {
+   "fieldname": "cb_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "no_copy": 1,
+   "depends_on": "approved_by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "no_copy": 1,
+   "depends_on": "approved_by",
+   "read_only": 1
+  },
+  {
+   "fieldname": "versions",
+   "fieldtype": "Data",
+   "label": "Software Versions",
+   "no_copy": 1,
+   "depends_on": "versions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fingerprint",
+   "fieldtype": "Data",
+   "label": "Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_key",
+   "fieldtype": "Data",
+   "label": "Points Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Plan Version",
+   "no_copy": 1,
+   "hidden": 1,
+   "print_hide": 1,
+   "search_index": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [
+  {
+   "link_doctype": "Plan Line Item",
+   "link_fieldname": "plan_version"
+  }
+ ],
+ "modified": "2026-12-19 23:10:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Plan Version",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "search_fields": "company,fiscal_year,plan_type,scenario,revision",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Orange",
+   "title": "Blocked"
+  },
+  {
+   "color": "Blue",
+   "title": "Calculated"
+  },
+  {
+   "color": "Yellow",
+   "title": "Under Review"
+  },
+  {
+   "color": "Green",
+   "title": "Approved"
+  },
+  {
+   "color": "Red",
+   "title": "Cancelled"
+  }
+ ],
+ "track_changes": 1
+}
