@@ -919,3 +919,133 @@ Group of Companies,مجموعة الشركات
 Report notes ({0}),ملاحظات التقرير ({0})
 "Cost of goods sold, valuation, stock adjustment and rounding accounts are compared with the plan but never warn or stop: sales and production post them.",حسابات تكلفة المبيعات والتقييم وتسوية المخزون والتقريب تُقارن بالخطة لكن لا تحذّر ولا تمنع، لأن البيع والإنتاج يسجلانها تلقائيًا.
 "Deductions that the reports will add to the expenses or income instead of taking off, until the ledger has a figure for them. Set Balance Must Be on the account: {0}",خصومات ستجمعها التقارير مع المصروفات أو الإيرادات بدل أن تطرحها، إلى أن يظهر لها رقم في الأستاذ. حدد «الرصيد يجب أن يكون» في الحساب: {0}
+ (allocated {0}% from {1}), (موزّع {0}% من {1})
+% of {0},% من {0}
+Actual and Last Year,الفعلي والعام السابق
+Add at least one allocation rule.,أضف قاعدة توزيع واحدة على الأقل.
+After Temporary Allocation,بعد التوزيع المؤقت
+Allocate Actual (and Last Year),توزيع الفعلي (والعام السابق)
+Allocate Budget,توزيع الموازنة
+Allocation %,نسبة التوزيع %
+Allocation From,التوزيع من
+Allocation From must be on or before Allocation To.,يجب أن يكون «التوزيع من» قبل «التوزيع إلى» أو في اليوم نفسه.
+Allocation Rules,قواعد التوزيع
+Allocation To,التوزيع إلى
+Allocation View,عرض التوزيع
+Allocation row {0},صف التوزيع {0}
+Also list budgeted accounts that ERPNext hides because their actual amount is zero.,تظهر أيضًا الحسابات التي لها موازنة ويخفيها ERPNext لأن فعليها صفر.
+Annual: one balance per account at the fiscal year end. Monthly: one balance per account per month end.,سنوي: رصيد واحد لكل حساب في نهاية السنة المالية. شهري: رصيد لكل حساب في نهاية كل شهر.
+Assets - (Liabilities + Equity + Planned Profit/Loss). Must be zero to submit.,الأصول - (الالتزامات + حقوق الملكية + الربح/الخسارة المخططة). يجب أن يكون صفرًا للاعتماد.
+Balance Check,فحص التوازن
+"Balances in natural sign: assets as debit, liabilities and equity as credit. Contra accounts (e.g. accumulated depreciation) are negative. Equity excludes the current year's planned profit, which is added from the period table (no double counting).",الأرصدة بإشارتها الطبيعية: الأصول مدينة، والالتزامات وحقوق الملكية دائنة. الحسابات المقابلة (مثل مجمع الإهلاك) سالبة. لا تشمل حقوق الملكية الربح المخطط للسنة الحالية، فهو يُضاف من جدول الفترات (منعًا للاحتساب المزدوج).
+Budget Assets,الأصول حسب الموازنة
+Budget Comparison,مقارنة الموازنة
+Budget Scenario,سيناريو الموازنة
+Budget Source,مصدر الموازنة
+Budget Source must be Cost Center or Project,يجب أن يكون مصدر الموازنة: مركز التكلفة أو المشروع
+Budget columns are hidden: you need read permission on {0}.,أعمدة الموازنة مخفية: تحتاج صلاحية قراءة {0}.
+Budget columns could not be calculated; see Error Log.,تعذر حساب أعمدة الموازنة؛ راجع سجل الأخطاء.
+Budget comparison needs Accumulated Values (balances).,مقارنة الموازنة تحتاج تفعيل «القيم المتراكمة» (الأرصدة).
+Budget is not shown: the balance sheet plan is company-level and cannot be filtered by {0}.,الموازنة غير معروضة: خطة الميزانية العمومية على مستوى الشركة ولا تُفلتر بـ {0}.
+Budgeted Balance Sheet Account,حساب الميزانية التقديرية
+Budgeted Balance Sheet Period,فترة الميزانية التقديرية
+Companies use different statement templates and cannot be combined: {0}. Run each company on its own.,الشركات تستخدم قوالب قوائم مختلفة ولا يمكن جمعها: {0}. شغّل التقرير لكل شركة على حدة.
+"Correct the allocation rules, or use Original Cost Centers.",صحّح قواعد التوزيع، أو استخدم «مراكز التكلفة الأصلية».
+"Cost Center Allocation {0} ({1}, valid from {2}) overlaps the temporary allocation: end the temporary allocation before {2} or remove its source.",توزيع مركز التكلفة {0} ({1}، سارٍ من {2}) يتداخل مع التوزيع المؤقت: أنهِ التوزيع المؤقت قبل {2} أو احذف مصدره.
+Cost Center Budgets,موازنات مراكز التكلفة
+Current fiscal year profit up to this date. Read-only when the source is ERPNext Budget.,ربح السنة المالية الحالية حتى هذا التاريخ. للقراءة فقط عندما يكون المصدر موازنة ERPNext.
+Default Budget Comparison Mode,طريقة مقارنة الموازنة الافتراضية
+Display Zero-Budget Accounts,إظهار الحسابات ذات الموازنة الصفرية
+Double allocation,توزيع مزدوج
+"Drill-down also lists the entries of {0} to {1}, which are allocated to the targets",التفاصيل تعرض أيضًا قيود {0} حتى {1}، وهي موزعة على المراكز المستلمة
+ERPNext Budget,موازنة ERPNext
+"ERPNext Budget: submitted Cost Center budgets of the company (income - expense), year to date.",موازنة ERPNext: موازنات مراكز التكلفة المعتمدة للشركة (الإيراد - المصروف)، من بداية السنة حتى تاريخه.
+Enable Balance Sheet Budget,تفعيل موازنة الميزانية العمومية
+Enable Budget Charts,تفعيل رسوم الموازنة البيانية
+Enable Cash Flow Budget,تفعيل موازنة التدفقات النقدية
+Enable Financial Budget Integration,تفعيل ربط الموازنة المالية
+Enable P&L Budget,تفعيل موازنة قائمة الدخل
+Enable Temporary Allocation,تفعيل التوزيع المؤقت
+Financial Budget,الموازنة المالية
+Financial Statement Allocation Rule,قاعدة توزيع القوائم المالية
+Financial Statement Column,عمود القوائم المالية
+"First row: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (any subset; line_code required).","الصف الأول: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (أي جزء منها؛ line_code إلزامي)."
+Integration Status,حالة الربط
+Is Balanced,متوازنة
+Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source.,مراكز التكلفة النهائية فقط. يجب أن يكون مجموع نسب كل مصدر 100%. ولا يكون المستلم مصدرًا أيضًا.
+"Master switch. When off, the three reports return exactly what ERPNext returns.",المفتاح الرئيسي. عند إيقافه تعرض التقارير الثلاثة ما يعرضه ERPNext تمامًا.
+Net Change in Other Balance Sheet Accounts,صافي التغير في حسابات الميزانية الأخرى
+No get_script override conflicts.,لا توجد تعارضات في get_script.
+Not checked,لم يُفحص
+Opening Planned Balance,الرصيد الافتتاحي المخطط
+Opening Planned Balance + Planned Movement,الرصيد الافتتاحي المخطط + الحركة المخططة
+"Optional. Cannot be an account whose movement a standard Cash Flow line already reports (Receivable, Payable, Stock, Fixed Asset, Equity, Depreciation, Accumulated Depreciation, Cash, Bank).",اختياري. لا يكون حسابًا تظهر حركته بالفعل في بند قياسي من التدفقات النقدية (مدينون، دائنون، مخزون، أصل ثابت، حقوق ملكية، إهلاك، مجمع إهلاك، نقدية، بنك).
+Original Cost Centers,مراكز التكلفة الأصلية
+Outdated: mapping of {0} changed,قديم: تغيّر ربط {0}
+Outdated: mapping of {0} deleted,قديم: حُذف ربط {0}
+Per Period,لكل فترة
+Periods,الفترات
+Plan Incomplete: no submitted Budgeted Balance Sheet (scenario {0}) for {1}.,الخطة غير مكتملة: لا توجد ميزانية تقديرية معتمدة (سيناريو {0}) لـ {1}.
+Planned Balances,الأرصدة المخططة
+Planned Closing Balance,الرصيد الختامي المخطط
+Planned Movement,الحركة المخططة
+Planned Profit/Loss (YTD),الربح/الخسارة المخططة (من بداية السنة حتى تاريخه)
+Planned Profit/Loss Source,مصدر الربح/الخسارة المخططة
+Planning Period,فترة التخطيط
+Project Budgets,موازنات المشاريع
+"Reporting only: the Advanced P&L view ""After Temporary Allocation"" shows P&L amounts of each source cost center on its targets for entries and budget days inside the date range. Nothing is posted and no budget is changed.",للتقارير فقط: عرض «بعد التوزيع المؤقت» في قائمة الدخل المتقدمة يُظهر مبالغ كل مركز تكلفة مصدر على المراكز المستلمة، للقيود وأيام الموازنة داخل المدة. لا يُرحّل أي قيد ولا تتغير أي موازنة.
+"Select Allocate Actual, Allocate Budget or both.",اختر توزيع الفعلي أو توزيع الموازنة أو كليهما.
+Select at least one cost center of {0}.,اختر مركز تكلفة واحدًا على الأقل من {0}.
+Set Allocation From and Allocation To before enabling the temporary allocation.,حدد «التوزيع من» و«التوزيع إلى» قبل تفعيل التوزيع المؤقت.
+Show Budget,إظهار الموازنة
+Show Variance,إظهار الانحراف
+Show Variance %,إظهار الانحراف %
+Show Variance Percentage by Default,إظهار نسبة الانحراف افتراضيًا
+Source Actual,فعلي المصدر
+Source Cost Center (shared),مركز التكلفة المصدر (المشترك)
+Source Last Year,العام السابق للمصدر
+Source Plan,خطة المصدر
+Target Cost Center,مركز التكلفة المستلم
+Temporary Allocation of {0} does not reconcile for {1}; the allocated view is refused.,التوزيع المؤقت لـ {0} لا يتطابق في {1}؛ لا يمكن عرض التقرير بعد التوزيع.
+"Temporary Allocation reconciliation, before the scope: {0}.",مطابقة التوزيع المؤقت قبل تطبيق النطاق: {0}.
+"Temporary Allocation: Active for {0}, {1} ({2}); {3} source cost center(s) allocated; amount moved: {4}. Shares are reporting allocations, not posted entries.",التوزيع المؤقت: سارٍ لـ {0}، {1} ({2})؛ عدد مراكز التكلفة المصدر الموزعة: {3}؛ المبلغ المنقول: {4}. الحصص توزيع للتقارير وليست قيودًا مرحّلة.
+Temporary Allocation: Inactive in this view ({0} is configured for {1}).,التوزيع المؤقت: غير سارٍ في هذا العرض ({0} معدّ لـ {1}).
+Temporary Allocation: not configured for {0}; original cost centers.,التوزيع المؤقت: غير معدّ لـ {0}؛ مراكز التكلفة الأصلية.
+Temporary Cost Center Allocation,التوزيع المؤقت لمراكز التكلفة
+"The percentages of {0} total {1}%, not 100%.",مجموع نسب {0} هو {1}% وليس 100%.
+The view After Temporary Allocation needs access to the shared cost centers {0} of {1}; use Original Cost Centers.,عرض «بعد التوزيع المؤقت» يحتاج صلاحية على مراكز التكلفة المشتركة {0} في {1}؛ استخدم «مراكز التكلفة الأصلية».
+"These apps override get_script after this app, so the budget filters will not appear:",هذه التطبيقات تستبدل get_script بعد هذا التطبيق، فلن تظهر فلاتر الموازنة:
+Total Equity,إجمالي حقوق الملكية
+Total Liabilities,إجمالي الالتزامات
+Total Only,الإجمالي فقط
+YTD Actual,الفعلي من بداية السنة
+YTD Budget,الموازنة من بداية السنة
+YTD Comparison,مقارنة من بداية السنة حتى تاريخه
+You do not have access to any cost center of {0}.,ليست لديك صلاحية على أي مركز تكلفة في {0}.
+all cost centers of {0},كل مراكز تكلفة {0}
+no read permission on {0},لا توجد صلاحية قراءة {0}
+the cost centers read for this report,مراكز التكلفة المقروءة لهذا التقرير
+your access to {0} is limited by {1},صلاحيتك على {0} مقيدة بـ {1}
+"{0} ({1}) is {2} but income minus expenses is {3}: template {4} is not reconciled, so the statement is not shown.",{0} ({1}) يساوي {2} لكن الإيرادات ناقص المصروفات تساوي {3}: القالب {4} غير متطابق، لذلك لا تُعرض القائمة.
+{0} has record-level permission rules,{0} عليه قواعد صلاحيات على مستوى السجل
+{0} is a {1} account: its movement is already in the Cash Flow plan from the Budgeted Balance Sheet. An adjustment would count it twice.,{0} حساب من نوع {1}: حركته موجودة بالفعل في خطة التدفقات النقدية من الميزانية التقديرية. التسوية ستحسبها مرتين.
+{0} is readable only by its creator,{0} لا يقرؤه إلا من أنشأه
+{0} {1} before and after ({2}),{0} {1} قبل التوزيع وبعده ({2})
+{0}: Cost Center {1} does not belong to {2}.,{0}: مركز التكلفة {1} لا يتبع {2}.
+{0}: Display Sign must be Natural or Reversed.,{0}: إشارة العرض يجب أن تكون طبيعي أو معكوسة.
+{0}: a Heading has no ratio.,{0}: العنوان ليس له نسبة.
+{0}: a Ratio needs a Numerator Line and a Denominator Line.,{0}: النسبة تحتاج بند بسط وبند مقام.
+{0}: a System line is Unclassified Income or Unclassified Expense.,{0}: بند النظام يكون إيرادًا غير مصنف أو مصروفًا غير مصنف.
+{0}: a target cannot also be a source (no cascading or circular allocation).,{0}: المستلم لا يكون مصدرًا أيضًا (لا توزيع متسلسل أو دائري).
+{0}: only Ratio lines take a Numerator Line.,{0}: بند البسط لبنود النسب فقط.
+{0}: the Net Result is a Total.,{0}: صافي النتيجة بند إجمالي.
+{0}: the numerator and the denominator are the same line.,{0}: البسط والمقام هما البند نفسه.
+{0}: the percentage must be more than 0 and at most 100.,{0}: النسبة يجب أن تكون أكبر من 0 ولا تزيد على 100.
+{0}: unknown Line Type {1}.,{0}: نوع بند غير معروف {1}.
+{0}: {1} cannot be allocated to itself.,{0}: لا يمكن توزيع {1} على نفسه.
+{0}: {1} cannot be shown in a P&L; use {2}.,{0}: لا يمكن عرض {1} في قائمة الدخل؛ استخدم {2}.
+{0}: {1} is a System line.,{0}: {1} بند نظام.
+{0}: {1} is a group; use leaf cost centers only.,{0}: {1} مجموعة؛ استخدم مراكز التكلفة النهائية فقط.
+{0}: {1} refers to the line itself.,{0}: {1} يشير إلى البند نفسه.
+{0}: {1} to {2} is listed twice.,{0}: {1} إلى {2} مكرر.
+{0}: {1} {2} is not a line with amounts in this template.,{0}: {1} {2} ليس بندًا له مبالغ في هذا القالب.

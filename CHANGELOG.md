@@ -3,6 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.5.2 - 2026-12-20
+
+### Added
+- The Arabic texts that were missing: budget filters of the standard reports, settings, temporary allocation and the
+  checks of a statement template.
+
+### Fixed
+- Tests: they passed only on a site whose fiscal years list their companies. Years open to every company are now
+  limited inside the test, and rolled back with it.
+
 ## 0.5.1 - 2026-12-20
 
 Found while running a simulated factory for five months.
