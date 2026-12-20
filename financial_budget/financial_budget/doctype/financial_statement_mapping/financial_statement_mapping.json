@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-19 23:45:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -179,7 +179,7 @@
    "options": "Financial Statement Allocation Rule",
    "label": "Allocation Rules",
    "depends_on": "eval:doc.enable_temporary_allocation",
-   "description": "Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source."
+   "description": "Leaf cost centers only. The percentages of each source must total 100% in each Allocation Scope. A target cannot also be a source. Allocation Scope decides what is shared: Expenses Only keeps the income of the source on it. Reference Only (Reporting Columns) controls presentation and the Total, not what is allocated."
   },
   {
    "fieldname": "reporting_view_section",

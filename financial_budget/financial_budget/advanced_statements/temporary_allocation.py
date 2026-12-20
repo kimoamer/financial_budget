@@ -6,26 +6,39 @@ GL rows (Actual, Last Year) by their own posting date, budgets by their days, in
 allocation dates only. Nothing is posted and no Budget changes. Every split adds up to the amount
 it splits, so company totals are the same before and after.
 
+Allocation Scope of a rule: which accounts of the source are shared (all P&L accounts, expenses, income
+or one report line of the source's mapping). Any other amount is retained on the source cost center:
+original = allocated + retained, for every account, cost center and period.
+
 Transitional: once standard Cost Center Allocation is used, disable it; to remove it, delete this
 module, its calls in income_statement and the P&L report, the mapping fields and the Financial
 Statement Allocation Rule doctype.
 """
 
 from fractions import Fraction
+from itertools import combinations
 
 import frappe
 from frappe import _
 from frappe.utils import add_days, date_diff, flt, fmt_money, getdate
 
-from financial_budget.financial_budget.advanced_statements import readers
+from financial_budget.financial_budget.advanced_statements import readers, statement_template
 from financial_budget.financial_budget.budget_periods import allocate
 
 ORIGINAL, ALLOCATED = "Original Cost Centers", "After Temporary Allocation"
 FIELDS = ("actual", "plan", "ly")
+ALL, EXPENSES, INCOME = "All P&L Accounts", "Expenses Only", "Income Only"
+LINES = "Specific Report Lines"  # one rule row per line
+ROOTS = {ALL: ("Income", "Expense"), EXPENSES: ("Expense",), INCOME: ("Income",)}
 
 
 def enabled(doc):
 	return bool(doc and doc.get("enable_temporary_allocation") and doc.get("allocation_rules"))
+
+
+def scope_of(rule):
+	"""(Allocation Scope, report line) of a rule. No scope: all P&L accounts, as before scopes existed."""
+	return rule.get("allocation_scope") or ALL, rule.get("report_line") or ""
 
 
 def config(doc):
@@ -39,6 +52,7 @@ def config(doc):
 		int(doc.allocate_budget or 0),
 		sorted(
 			(r.source_cost_center, r.target_cost_center, flt(r.allocation_percentage))
+			+ (scope_of(r) if scope_of(r) != (ALL, "") else ())  # other mappings keep their hash
 			for r in doc.allocation_rules
 		),
 	]
@@ -75,7 +89,8 @@ def problems(doc):
 			fields=["name", "company", "is_group", "disabled"],
 		)
 	}
-	out, pairs, totals = [], set(), {}
+	definition = statement_template.for_mapping(doc)
+	out, pairs, totals = [], {}, {}
 	for r in rules:
 		row = _("Allocation row {0}").format(r.idx)
 		src, tgt = r.source_cost_center, r.target_cost_center
@@ -92,15 +107,50 @@ def problems(doc):
 		pct = flt(r.allocation_percentage, r.precision("allocation_percentage"))
 		if not 0 < pct <= 100:
 			out.append(_("{0}: the percentage must be more than 0 and at most 100.").format(row))
-		if (src, tgt) in pairs:
-			out.append(_("{0}: {1} to {2} is listed twice.").format(row, src, tgt))
-		pairs.add((src, tgt))
-		totals[src] = totals.get(src, 0.0) + pct
+		scope, line = part = scope_of(r)
+		if scope == LINES:
+			if line not in definition.mappable:
+				out.append(
+					_(
+						"{0}: Applicable Report Line {1} is not a Mapped line of P&L template {2} (headings, totals and ratios hold no account)."
+					).format(row, line or _("(empty)"), definition.name)
+				)
+		elif scope not in ROOTS:
+			out.append(_("{0}: unknown Allocation Scope {1}.").format(row, scope))
+		elif line:
+			out.append(
+				_("{0}: Applicable Report Line is only for the Allocation Scope {1}.").format(row, _(LINES))
+			)
+		key = (src, tgt, part)
+		if key in pairs:
+			out.append(
+				_("{0}: {1} to {2} is listed twice.").format(row, src, tgt)
+				if pairs[key] == pct
+				else _(
+					"{0}: {1} to {2} is listed twice with conflicting percentages ({3}% and {4}%)."
+				).format(row, src, tgt, pairs[key], pct)
+			)
+		pairs[key] = pct
+		totals.setdefault(src, {}).setdefault(part, 0.0)
+		totals[src][part] += pct
 	precision = rules[0].precision("allocation_percentage")
-	for src, total in sorted(totals.items()):
-		if flt(total, precision) != 100:
-			out.append(_("The percentages of {0} total {1}%, not 100%.").format(src, flt(total, precision)))
-	cascade = sorted({t for _s, t in pairs} & set(totals))
+	for src, parts in sorted(totals.items()):
+		for part, total in sorted(parts.items()):
+			if flt(total, precision) != 100:
+				name = src if part == (ALL, "") else f"{src} ({_scope_text(part, definition)})"
+				out.append(
+					_("The percentages of {0} total {1}%, not 100%.").format(name, flt(total, precision))
+				)
+		for one, other in combinations(sorted(parts), 2):
+			if one[0] == other[0] == LINES:
+				continue  # an account of the source is mapped to one line only
+			if _roots(one, definition) & _roots(other, definition):
+				out.append(
+					_(
+						"{0}: the scopes {1} and {2} overlap: the same account would be allocated twice."
+					).format(src, _scope_text(one, definition), _scope_text(other, definition))
+				)
+	cascade = sorted({tgt for _src, tgt, _part in pairs} & set(totals))
 	if cascade:
 		out.append(
 			_("{0}: a target cannot also be a source (no cascading or circular allocation).").format(
@@ -108,6 +158,17 @@ def problems(doc):
 			)
 		)
 	return out
+
+
+def _roots(part, definition):
+	"""Account root types a (scope, line) can hold."""
+	scope, line = part
+	return set(definition.mappable.get(line, ()) if scope == LINES else ROOTS.get(scope, ()))
+
+
+def _scope_text(part, definition):
+	scope, line = part
+	return f"{_(scope)}: {definition.label(line)}" if line else _(scope)
 
 
 def standard_conflicts(doc):
@@ -140,8 +201,9 @@ def _conflict_message(c):
 	).format(c.name, c.main_cost_center, c.valid_from)
 
 
-def prepare(s, view, notes):
-	"""The allocation of slice `s` for this report, or None for the original cost centers.
+def prepare(s, view, notes, mapping):
+	"""The allocation of slice `s` for this report, or None for the original cost centers. `mapping`
+	tells which accounts of a source its rules share (root type, report line).
 
 	Refused (the original view still works) when standard allocation overlaps it, or when the user
 	may not read a source cost center: its share cannot be computed without reading all of it."""
@@ -173,7 +235,7 @@ def prepare(s, view, notes):
 		frappe.throw("<br>".join(_conflict_message(c) for c in conflicts), title=_("Double allocation"))
 	rules = {}
 	for r in sorted(doc.allocation_rules, key=lambda r: r.idx):
-		rules.setdefault(r.source_cost_center, []).append(
+		rules.setdefault(r.source_cost_center, {}).setdefault(scope_of(r), []).append(
 			(r.target_cost_center, flt(r.allocation_percentage))
 		)
 	allowed = readers.restricted_cost_centers(s.company)
@@ -192,14 +254,31 @@ def prepare(s, view, notes):
 		period=period,
 		actual=bool(doc.allocate_actual),
 		budget=bool(doc.allocate_budget),
-		rules=rules,
+		rules=rules,  # source -> {(scope, line): [(target, percentage)]}
+		mapping=mapping,
 		basis=doc.get("allocation_mapping_basis") or "Target",
 		precision=frappe.get_precision("GL Entry", "debit") or 2,
 		sources=set(),
 		moved=dict.fromkeys(FIELDS, 0.0),
 		before=dict.fromkeys(FIELDS, 0.0),
 		after=dict.fromkeys(FIELDS, 0.0),
+		allocated=dict.fromkeys(FIELDS, 0.0),
+		retained=dict.fromkeys(FIELDS, 0.0),
 	)
+
+
+def targets_of(a, account, cost_center):
+	"""[(target, percentage)] that share `account` of `cost_center`; None when it is retained there.
+
+	Decided by the account's root type or by its report line on the source cost center, never by the
+	sign of an amount. Validation keeps the scopes of one source apart: at most one applies."""
+	for (scope, line), targets in a.rules.get(cost_center, {}).items():
+		if scope == LINES:
+			if a.mapping.resolve(account, cost_center).code == line:
+				return targets
+		elif a.mapping.accounts[account].root_type in ROOTS[scope]:
+			return targets
+	return None
 
 
 def split(amount, targets, precision):
@@ -230,6 +309,9 @@ def _tally(a, field, source, before, parts, sign=1):
 	a.before[field] += sign * before
 	a.after[field] += sign * sum(amount for _cc, amount, _via in parts)
 	moved = sum(amount for _cc, amount, via in parts if via)
+	if source in a.rules:
+		a.allocated[field] += sign * moved
+		a.retained[field] += sign * sum(amount for _cc, amount, via in parts if not via)
 	if moved:
 		a.sources.add(source)
 		a.moved[field] += abs(moved)
@@ -239,10 +321,10 @@ def allocate_rows(rows, a, keep_date, field):
 	"""GL rows {(account, cc, posting date): amount} -> ({(account, cc, [date,] via): amount},
 	{key: source amount}). via = (source cost center, percentage) for a share, else None.
 	Each row is decided by its own posting date, so a range across Allocation To is split exactly."""
-	rules = a.rules if a.actual else {}
 	out, source = {}, {}
 	for (account, cc, day), amount in rows.items():
-		targets = rules.get(cc) if a.from_date <= getdate(day) <= a.to_date else None
+		inside = a.actual and a.from_date <= getdate(day) <= a.to_date
+		targets = targets_of(a, account, cc) if inside else None
 		if targets:
 			parts = [(t, share, (cc, pct)) for t, share, pct in split(amount, targets, a.precision)]
 		else:
@@ -256,14 +338,15 @@ def allocate_rows(rows, a, keep_date, field):
 	return out, source
 
 
-def budget_parts(segments, start, end, cost_center, a, sign=1):
-	"""[(cost center, amount, via)] of one budget row's amount in [start, end] (budget sign).
+def budget_parts(segments, start, end, account, cost_center, a, sign=1):
+	"""[(cost center, amount, via)] of one budget row's amount in [start, end] (budget sign). The
+	account decides whether the source's rules share it, exactly as for Actual.
 
 	Each month segment is split once: its days inside the allocation dates go to the targets, the
 	others stay on the cost center. A month, a quarter and the year to date therefore add the same
 	shares, and the parts always add up to the row."""
 	total = allocate(segments, start, end)
-	targets = a.rules.get(cost_center) if a.budget else None
+	targets = targets_of(a, account, cost_center) if a.budget else None
 	if not targets:
 		_tally(a, "plan", cost_center, total, [(cost_center, total, None)], sign)
 		return [(cost_center, total, None)]
@@ -340,6 +423,28 @@ def note(a, s, currency):
 		if a.basis == "Source"
 		else []
 	)
+	scopes = {}
+	for parts in a.rules.values():
+		for part in parts:
+			scopes[part] = scopes.get(part, 0) + 1
+	if set(scopes) != {(ALL, "")}:
+		basis.append(
+			_(
+				"Temporary Allocation scope: {0}. Amounts outside the scope of their source cost center are retained on it, not allocated."
+			).format(
+				"; ".join(
+					_("{0} ({1} source cost center(s))").format(_scope_text(part, a.mapping.definition), n)
+					for part, n in sorted(scopes.items())
+				)
+			)
+		)
+	split = "; ".join(
+		_("{0} original {1} = allocated {2} + retained {3}").format(
+			label, *(money(v) for v in (a.allocated[k] + a.retained[k], a.allocated[k], a.retained[k]))
+		)
+		for k, label in labels
+		if a.allocated[k] or a.retained[k]
+	)
 	return [
 		*basis,
 		_(
@@ -352,4 +457,5 @@ def note(a, s, currency):
 			moved or money(0),
 		),
 		_("Temporary Allocation reconciliation, before the scope: {0}.").format(totals or money(0)),
+		*([_("Source cost centers, as profit contribution: {0}.").format(split)] if split else []),
 	]

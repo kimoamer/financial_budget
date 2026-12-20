@@ -458,8 +458,8 @@ class TestConfigurableStatements(FrappeTestCase):
 		self.assertFalse([label for label in r.labels if "reference" in label])
 		with self.assertRaisesRegex(frappe.ValidationError, "clear Include by Default"):
 			self.configure(columns=[*COLUMNS[:1], ("C_BAD", "Bad", "Annex", 1, 1)])
-		with self.assertRaisesRegex(frappe.ValidationError, "never allocated"):
-			self.configure(columns=[*COLUMNS[:1], ("C_HUBREF", "Hub ref", "Hub", 0, 1)])
+		with self.assertRaisesRegex(frappe.ValidationError, "never a target"):
+			self.configure(columns=[*COLUMNS[:1], ("C_WESTREF", "West ref", "West", 0, 1)])
 		with self.assertRaisesRegex(frappe.ValidationError, "must agree"):
 			self.configure(columns=[*COLUMNS, ("C_ANNEX", "Annex", "Vault", 0, 0)])
 

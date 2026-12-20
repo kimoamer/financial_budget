@@ -92,6 +92,7 @@ def get_columns(groups=(), filters=None, total_scope=None):
 		totals += [
 			({"fieldname": "allocated_from", "label": _("Allocated From"), **cc}, ()),
 			({"fieldname": "allocation_pct", "label": _("Allocation %"), **pct}, ()),
+			({"fieldname": "source_line", "label": _("Source Line"), "fieldtype": "Data", "width": 180}, ()),
 			({"fieldname": "source_actual", "label": _("Source Actual"), **cur}, ()),
 			({"fieldname": "source_plan", "label": _("Source Plan"), **cur}, plan),
 			({"fieldname": "source_last_year", "label": _("Source Last Year"), **cur}, ly),

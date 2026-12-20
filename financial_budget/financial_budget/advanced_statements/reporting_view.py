@@ -8,7 +8,10 @@ again, and a cost center belongs to one column only, so nothing is counted twice
 Reporting View filter:
 	Default View   the company's default columns and scope (include_by_default rows + unassigned);
 	               Reference Only columns are shown beside them with their own original amounts,
-	               never added to the Total (see build in income_statement)
+	               never added to the Total (see build in income_statement). A reference cost
+	               center that the temporary allocation shares out is part of the scope: its shares
+	               are on their targets and the rest is in a "(retained, not allocated)" column, so
+	               its amounts are in the Total once, before and after the allocation
 	Custom Scope   the Reporting Scope selection; configured columns are used for their members
 	Full Scope     every cost center of the company the user may read
 	(empty)        the report as before this feature
@@ -122,18 +125,18 @@ class Columns:
 			self.roots.setdefault(code, []).append(cc)
 			owner.update(dict.fromkeys(members, code))
 		self.owner = owner
-		if temporary_allocation.enabled(doc):  # a reference column shows original amounts only
-			shared = {r.source_cost_center for r in doc.allocation_rules} | {
-				r.target_cost_center for r in doc.allocation_rules
-			}
+		self.retained = set()  # reference cost centers that are allocation sources: see scope_members
+		if temporary_allocation.enabled(doc):
+			targets = {r.target_cost_center for r in doc.allocation_rules}
 			for code in self.reference_codes():
-				clash = sorted(self.members[code] & shared)
-				if clash:
+				clash = sorted(self.members[code] & targets)
+				if clash:  # its share would be outside the Total
 					self.errors.append(
 						_(
-							"Reference column {0} contains {1}, which the temporary allocation splits or receives; a reference column is never allocated."
+							"Reference column {0} contains {1}, a target of the temporary allocation; a reference column is outside the Total, so it can hold allocation sources but never a target."
 						).format(code, ", ".join(clash))
 					)
+			self.retained = self.reference_members() & {r.source_cost_center for r in doc.allocation_rules}
 
 	def label(self, code):
 		text, arabic, _default, _reference = self.info[code]
@@ -150,6 +153,11 @@ class Columns:
 
 	def default_members(self):
 		return set().union(*(self.members[c] for c in self.default_codes())) if self.order else set()
+
+	def scope_members(self):
+		"""The Default View scope: the default columns, and the allocation sources shown as reference,
+		whose amounts are shared out to other columns or retained, each once."""
+		return self.default_members() | self.retained
 
 
 def load(doc, tree=None):
@@ -202,7 +210,7 @@ def effective_filters(f, doc):
 			_("{0} has no Default Reporting View; use Reporting Scope or Full Scope.").format(f.company)
 		)
 	cols = load(doc)
-	members = cols.default_members()
+	members = cols.scope_members()
 	notes = []
 	allowed = readers.restricted_cost_centers(f.company)
 	if allowed is not None:  # a preference, not a grant: only the permitted part, disclosed
@@ -226,6 +234,7 @@ def effective_filters(f, doc):
 	reference = cols.reference_members()
 	# exact and permission-checked: an empty permitted set stays empty
 	f.reference_members = reference & allowed if allowed is not None else reference
+	f.retained_members = cols.retained & members
 	f.view_notes = notes
 	return f
 
@@ -250,17 +259,23 @@ def narrow(slices, f):
 		return []
 	s = slices[0]
 	s.cost_centers = set(s.tree.nodes if s.cost_centers is None else s.cost_centers) & f.default_members
-	s.reference = set(f.get("reference_members") or ())  # outside the scope: shown, never totalled
+	s.reference = set(f.get("reference_members") or ())  # shown as posted, never totalled
+	s.retained = set(f.get("retained_members") or ())  # reference too, with their own amounts in the scope
 	return list(f.get("view_notes") or [])
 
 
 class _Shown:
-	def __init__(self, cols, keys, reference=()):
+	def __init__(self, cols, keys, reference=(), retained=()):
 		self.cols, self.keys = cols, keys
 		self.reference = set(reference)  # group keys of the reference columns
+		self.retained = retained  # cost centers whose own amounts go to a retained column
+
+	def column(self, cc):
+		return self.keys.get(self.cols.owner.get(cc)) if cc else None
 
 	def key(self, cc):
-		return self.keys.get(self.cols.owner.get(cc)) if cc else None
+		"""Column of an amount of the scope; a reference column takes none (see column)."""
+		return ("retained", self.cols.owner[cc]) if cc in self.retained else self.column(cc)
 
 
 def for_report(slices, dimension, labels, notes):
@@ -285,6 +300,7 @@ def for_report(slices, dimension, labels, notes):
 		)
 	cols = load(doc, s.tree)
 	in_scope = set(s.tree.nodes) if s.cost_centers is None else s.cost_centers
+	retained = s.get("retained") or set()
 	keys, reference = {}, set()
 	for i, code in enumerate(cols.order):
 		# Default View only: Full and Custom Scope keep every column as before, inside the Total
@@ -305,9 +321,21 @@ def for_report(slices, dimension, labels, notes):
 			text = _("{0} (reference, not in Total)").format(text)
 			reference.add(keys[code])
 		labels[keys[code]] = ((0, -1, i), text)
+		if is_reference and members & retained:  # beside it: what the allocation left on its sources
+			labels[("retained", code)] = (
+				(0, -1, i, 1),
+				_("{0} (retained, not allocated)").format(cols.label(code)),
+			)
+			others = sorted(n for n in members - retained if not s.tree.nodes[n].is_group)
+			if others:
+				notes.append(
+					_(
+						"Reference column {0}: {1} are not allocation sources; their amounts are reference only, outside the Total."
+					).format(cols.label(code), ", ".join(others))
+				)
 	if s.unassigned and doc.include_unassigned:  # same key and label as the Cost Center view uses
 		labels[(s.company, scope.UNASSIGNED)] = ((0, 1, 10**12), _("Unassigned Cost Center"))
-	return _Shown(cols, keys, reference)
+	return _Shown(cols, keys, reference, retained)
 
 
 def disclosure_row(ctx):
@@ -347,7 +375,7 @@ def get_default_view(company):
 		return {"enabled": 0}
 	cols = Columns(doc)
 	allowed = readers.restricted_cost_centers(company)
-	members = cols.default_members() & allowed if allowed is not None else cols.default_members()
+	members = cols.scope_members() & allowed if allowed is not None else cols.scope_members()
 	return {
 		"enabled": 1,
 		"valid": 0 if cols.errors else 1,

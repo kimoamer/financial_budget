@@ -47,6 +47,16 @@ frappe.ui.form.on("Financial Statement Mapping Rule", {
 	form_render: filter_lines,
 });
 
+frappe.ui.form.on("Financial Statement Allocation Rule", {
+	allocation_scope(frm, cdt, cdn) {
+		// the line belongs to Specific Report Lines only; the server refuses it on another scope
+		const row = locals[cdt][cdn];
+		if (row.allocation_scope !== "Specific Report Lines" && row.report_line) {
+			frappe.model.set_value(cdt, cdn, "report_line", "");
+		}
+	},
+});
+
 function load_lines(frm) {
 	frappe.call(`${FSM}.template_lines`, { template: frm.doc.pl_template || null, bs_template: frm.doc.bs_template || null }).then(({ message }) => {
 		frm._report_lines = message;
@@ -55,9 +65,11 @@ function load_lines(frm) {
 }
 
 function set_options(frm, lines) {
-	frm.fields_dict.rules.grid.update_docfield_property(
-		"report_line", "options", lines.map((l) => ({ value: l.value, label: l.label }))
-	);
+	const options = (list) => list.map((l) => ({ value: l.value, label: l.label }));
+	frm.fields_dict.rules.grid.update_docfield_property("report_line", "options", options(lines));
+	// an allocation scope names P&L lines only
+	const pl = lines.filter((l) => l.roots.some((r) => ["Income", "Expense"].includes(r)));
+	frm.fields_dict.allocation_rules.grid.update_docfield_property("report_line", "options", options(pl));
 }
 
 // only the lines that accept the row's account root, set on that row's own controls (the grid-wide
