@@ -13,7 +13,7 @@ General & Administration; Scholarship is a contra income account; Telephone has 
 
 Hand figures, Sep-Oct 2026, Expenses Only over the five faculties (49.44, 8.63, 5.79, 23.68, 12.46 %):
   allocated 1,000,000: 494,400 + 86,300 + 57,900 + 236,800 + 124,600; retained income 300,000;
-  EBT -700,000 before and after. Plan (2 months): 60,000 - 200,000 - 100,000 = -240,000. Last year -60,000.
+  EBT -700,000 before and after (Full Scope: -707,000, with Field). Plan (2 months): 60,000 - 200,000 - 100,000 = -240,000. Last year -60,000.
 """
 
 from unittest.mock import patch
@@ -108,6 +108,7 @@ class TestScopedAllocation(FrappeTestCase):
 		super().setUpClass()
 		fx.set_settings(enabled=1, enable_profit_and_loss=1)
 		fs.setup_company(UNI)
+		fx.limit_open_years(UNI)
 		for name, start, end in (
 			(FY, "2026-09-01", "2027-08-31"),
 			(LAST_FY, "2025-09-01", "2026-08-31"),
@@ -454,21 +455,68 @@ class TestScopedAllocation(FrappeTestCase):
 		self.assertIn(c("Lab"), str(entry))
 		self.assertNotIn(c("Field"), str(entry))
 		custom = self.pl(rv.CUSTOM, scope=frappe.as_json(entry))
-		self.assertEqual(custom.labels, [*FACULTIES, "Research (partial)"])  # one column: what stays on Lab
-		self.assertAlmostEqual(custom.at("Research (partial)"), 300000)
+		partial = "Research (partial) (reference, not in Total)"  # Lab only
+		self.assertEqual(custom.labels, [*FACULTIES, partial, RETAINED])
+		self.assertAlmostEqual(custom.at(partial), -700000)
+		self.assertAlmostEqual(custom.at(RETAINED), 300000)
 		for code in ("NET_REVENUE", "COSTS", "EBT"):
 			for m in MEASURES:
 				self.assertAlmostEqual(custom.total(code, m), default.total(code, m), 4)
-		full = self.pl(rv.FULL)  # the whole company: every column in the Total, no reference copy
-		self.assertEqual(full.labels, [*FACULTIES, "Research"])
-		self.assertAlmostEqual(full.at("Research"), 300000 - 7000)
+		full = self.pl(
+			rv.FULL
+		)  # the whole company: Field is in the Total too, so it is in the retained column
+		self.assertEqual(full.labels, [*FACULTIES, REFERENCE, RETAINED])
+		self.assertAlmostEqual(full.at(REFERENCE), -707000)
+		self.assertAlmostEqual(full.at(RETAINED), 300000 - 7000)
 		self.assertAlmostEqual(full.total(), -707000)
+		self.assert_reconciled(full)
+		self.assert_reconciled(self.pl(rv.FULL, allocated=False))
 		for result in (full, self.pl(rv.FULL, allocated=False), self.pl(None, allocated=False)):
 			self.assertAlmostEqual(result.total(), -707000)
 			self.assertEqual(result.summary.actual_match, "Matched")
 		# the same scope in the other breakdowns of the Default View
 		for group_by in ("Combined", "Cost Center", "Business Unit"):
 			self.assertAlmostEqual(self.pl(group_by=group_by).total(), -700000, 2, group_by)
+
+	def test_reference_column_without_sources_is_unchanged(self):
+		self.configure(shares("Hub", ta.ALL))
+		full = self.pl(rv.FULL)
+		self.assertEqual(full.labels, [*FACULTIES, "Research"])  # an ordinary column of the Total
+		self.assertAlmostEqual(full.at("Research"), -707000)
+		self.assertAlmostEqual(full.total(), -707000)
+
+	def test_scoped_source_in_no_column_keeps_its_retained_amounts(self):
+		self.post("2026-10-15", ("Marketing Expenses", "Hub", -900), ("Sales", "Hub", 100))
+		self.configure(shares("Hub"))
+		for result in (self.pl(allocated=False), r := self.pl()):
+			self.assertEqual(result.labels, [*FACULTIES, REFERENCE, c("Hub")])
+			self.assertAlmostEqual(result.total(), -800)
+		self.assertAlmostEqual(r.at(c("Hub")), 100)
+		self.assertAlmostEqual(sum(r.at(f, "COSTS") for f in FACULTIES), 900)
+
+	def test_only_operations_and_account_hierarchy(self):
+		group = frappe.db.get_value("Account", c("Marketing Expenses"), "parent_account")
+		doc = frappe.get_doc(MAP, UNI)
+		doc.set("rules", [r for r in doc.rules if r.account != c("Marketing Expenses")])
+		doc.append(
+			"rules", {"account": group, "report_line": "OPERATIONS"}
+		)  # generic; Salary has its own rule
+		doc.save()
+		self.configure(shares(scope=ta.LINES, line="OPERATIONS"))
+		for result in (self.pl(allocated=False), r := self.pl()):
+			for line, amount in (
+				("OPERATIONS", 400000),
+				("SALARIES", 500000),
+				("DEPRECIATION", 100000),
+				("RESEARCH_FEES", 300000),
+				("EBT", -700000),
+			):
+				self.assertAlmostEqual(result.total(line), amount, 2, line)  # one rule wins: once each
+			self.assert_reconciled(result)
+		self.assertAlmostEqual(sum(r.at(f, "OPERATIONS") for f in FACULTIES), 400000)
+		self.assertAlmostEqual(sum(r.at(f, "SALARIES") for f in FACULTIES), 0)
+		self.assertAlmostEqual(r.at(RETAINED, "OPERATIONS"), 0)
+		self.assertAlmostEqual(r.at(RETAINED), 300000 - 500000 - 100000)
 
 	def test_periods_of_a_september_fiscal_year(self):
 		self.post("2026-09-01", ("Salary", "Lab", -1000.01), ("Sales", "Lab", 10))  # first day
@@ -516,6 +564,11 @@ class TestScopedAllocation(FrappeTestCase):
 			(c("Lab"), 49.44, "Operating Expenses"),
 		)
 		self.assertAlmostEqual(share.source_actual, 400000)
+		kinds = {(d.amount_type, d.cost_center) for d in r.details if d.account == c("Sales")}
+		self.assertEqual(kinds, {("Reference", c("Lab")), ("Retained", c("Lab"))})
+		self.assertEqual(share.amount_type, "Allocated")
+		self.assertEqual(r.summary.allocation_difference, 0)
+		self.assertIn("difference ", r.notes)
 		self.assertAlmostEqual(share.actual, 197760, 2)
 		self.assertAlmostEqual(self.gl(share, share.allocated_from), share.source_actual)
 		original = next(d for d in marketing if d.get("reference"))
@@ -552,7 +605,13 @@ class TestScopedAllocation(FrappeTestCase):
 			include_indentation=0,
 		)  # fmt: skip
 		text = _export_query(params, {"delimiter": ",", "quoting": 2}, populate_response=False)[2].decode()
-		for part in (REFERENCE, RETAINED, "Source Line", "Retained: outside the allocation scope"):
+		for part in (
+			REFERENCE,
+			RETAINED,
+			"Amount Type",
+			"Source Line",
+			"Retained: outside the allocation scope",
+		):
 			self.assertIn(part, text)
 
 	# validation

@@ -59,7 +59,8 @@ Changing any of them expires the company's prepared reports, like every other ma
   the temporary allocation.
 - Permissions: only the reference cost centers the user may read are shown; a user who may read none
   of them sees no reference column (never the whole company).
-- **Full Scope** and **Custom Scope** are unchanged: every configured column is inside the Total there.
+- **Full Scope** and **Custom Scope**: every configured column is inside the Total there; one with allocation
+  sources is split into its reference copy and its retained column.
   So the Default View Total is the default columns (and the sources shown as reference), while Full Scope
   is the whole company total.
 

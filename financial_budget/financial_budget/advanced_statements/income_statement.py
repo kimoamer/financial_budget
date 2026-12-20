@@ -247,6 +247,16 @@ def build(filters):
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
 			w = None if r.get("reference") else windows.get(r.company)  # reference: entries as posted
+			if windows:
+				r.amount_type = (
+					_("Reference")
+					if r.get("reference")
+					else _("Allocated")
+					if r.get("allocated_from")
+					else _("Retained")
+					if w and r.cost_center in w.rules
+					else _("Direct")
+				)
 			if w and r.get("allocated_from"):  # the source entries that were split: inside the dates
 				r.from_date = str(max(getdate(from_date), w.from_date))
 				r.to_date = str(min(getdate(to_date), w.to_date))
@@ -281,6 +291,7 @@ def build(filters):
 		mapping_hash=_per_company(ctx_mapping),
 		sign_mode=_per_company(ctx_sign),
 		allocated=bool(windows),
+		allocation_difference=sum(abs(ta.difference(w, k)) for w in windows.values() for k in ta.FIELDS),
 		template=f"{definition.name} ({_('version')} {definition.version}, {definition.hash})",
 		reporting_view=view_mode,
 		allocation_view=f.get("allocation_view") or ta.ORIGINAL,

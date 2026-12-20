@@ -9,7 +9,7 @@ A transitional, reporting-only split of shared cost centers (for example IT) acr
 | Settings and rules | Financial Statement Mapping, collapsible section "Temporary Cost Center Allocation"; child doctype **Financial Statement Allocation Rule** (`source_cost_center`, `target_cost_center`, `allocation_percentage`, `allocation_scope`, `report_line`, `remarks`) |
 | All allocation logic and validation | `advanced_statements/temporary_allocation.py` |
 | Integration | `advanced_statements/income_statement.py` (calls `ta.prepare`, `ta.allocate_rows`, `ta.budget_parts`, `ta.note`), `advanced_statements/mapping.py` (configuration hash), the Advanced P&L report (filter "Allocation View" and drill-down columns) |
-| Tests | `tests/test_temporary_allocation.py` (28 tests), `tests/test_scoped_allocation.py` (19 tests) |
+| Tests | `tests/test_temporary_allocation.py` (28 tests), `tests/test_scoped_allocation.py` (22 tests) |
 
 Mapping fields: `enable_temporary_allocation` (default 0), `allocation_from_date`, `allocation_to_date` (both required when enabled), `allocate_actual` (default 1; it also applies to Last Year), `allocate_budget` (default 1), `allocation_rules`.
 
@@ -33,16 +33,17 @@ Each rule row has an **Allocation Scope**:
 
 Reference Only (Reporting Columns) controls **presentation and the Total, not what is allocated**. Its cost centers can be sources; they can never be targets, because a share there would be outside the Total.
 
-In the Default View, such a column gives two columns:
+A Reference Only column with at least one source gives two columns, in both Allocation Views:
 
 | Column | Content | In the Total |
 |---|---|---|
 | `<label> (reference, not in Total)` | The original amounts of all its cost centers, as posted and budgeted | No |
-| `<label> (retained, not allocated)` | What the allocation left on those that are sources. In the Original Cost Centers view nothing is shared, so this is all of their amounts | Yes, once |
+| `<label> (retained, not allocated)` | What the allocation left on its cost centers in the scope. In the Original Cost Centers view nothing is shared, so this is all of their amounts | Yes, once |
 
-- A cost center of the column that is **not** a source stays reference only and outside the Total; a report note names it.
+- Default View: a cost center of the column that is **not** a source stays reference only and outside the Total; a report note names it.
 - **So making a reference cost center a source adds its result to the Default View Total, in both Allocation Views.** A column without sources changes nothing.
-- Full Scope and Custom Scope have no reference copy: the column shows what is left on its cost centers, inside the Total.
+- Full Scope and Custom Scope: the same two columns. Every cost center of the scope is in the Total there, so those that are not sources are in the retained column too. A Reference Only column without sources stays an ordinary column of the Total.
+- A source with a narrower scope that is in no default or reference column gets a column of its own in the Default View, so its retained amounts stay in the Total.
 
 ## Calculation
 
@@ -75,6 +76,8 @@ Only Income and Expense accounts are read by the P&L, so Balance Sheet accounts 
 Drill-down: a share has its own account row, "Account / Target (allocated x% from Source)", with the columns Allocated From, Allocation %, Source Actual, Source Plan and Source Last Year. Its Actual link opens the General Ledger of the **source** cost center:
 - dated from the later of the report start and Allocation From, to the earlier of the report end and Allocation To;
 - with the report's Finance Book and "Include Default FB Entries".
+
+**Amount Type** says what each account row is: Direct (posted there, not part of the allocation), Allocated (a share), Retained (left on a source) or Reference (an original amount, outside the Total). **Source Line** is the line of the account on the source. Cost Center is the target of a share, and Mapping Rule the rule that classified it. The card **Allocation Difference** is original - allocated - retained of the sources over Actual, Plan and Last Year; the view is refused if it is not 0.
 
 Its total equals Source Actual (tested against ERPNext's General Ledger report). A share is never shown as an entry posted on the target.
 
@@ -189,7 +192,7 @@ Allocation Scope and Reference Only sources (2026-12-20): see TEST_RESULTS.md §
 
 ## Limitations
 
-- A source that is in no default or reference column (for example an administration cost center) keeps its retained amounts outside the Default View scope; Full Scope shows them. Give it a column to see them in the Default View.
+- A source with All P&L Accounts that is in no default or reference column keeps what is outside the allocation dates outside the Default View scope, as before; Full Scope shows it.
 - A budget entered on a **group** cost center is never shared and is not part of a retained column (rules accept leaves only).
 - Leaf cost centers only; no allocation of group cost centers or of entries without a cost center.
 - One level only; no cascading.

@@ -262,6 +262,7 @@ def prepare(s, view, notes, mapping):
 		moved=dict.fromkeys(FIELDS, 0.0),
 		before=dict.fromkeys(FIELDS, 0.0),
 		after=dict.fromkeys(FIELDS, 0.0),
+		original=dict.fromkeys(FIELDS, 0.0),  # of the source cost centers: = allocated + retained
 		allocated=dict.fromkeys(FIELDS, 0.0),
 		retained=dict.fromkeys(FIELDS, 0.0),
 	)
@@ -310,6 +311,7 @@ def _tally(a, field, source, before, parts, sign=1):
 	a.after[field] += sign * sum(amount for _cc, amount, _via in parts)
 	moved = sum(amount for _cc, amount, via in parts if via)
 	if source in a.rules:
+		a.original[field] += sign * before
 		a.allocated[field] += sign * moved
 		a.retained[field] += sign * sum(amount for _cc, amount, via in parts if not via)
 	if moved:
@@ -390,12 +392,17 @@ def retained_ranges(start, end, a):
 	return out
 
 
+def difference(a, field):
+	"""Reconciliation difference of the source cost centers: original - allocated - retained."""
+	return flt(a.original[field] - a.allocated[field] - a.retained[field], a.precision)
+
+
 def note(a, s, currency):
 	"""Report notes: what was split, and the reconciliation of what was read with what is reported,
 	before the scope. Refused when they differ at the currency precision."""
 	money = lambda v: fmt_money(v, currency=currency)  # noqa: E731
 	labels = (("actual", _("Actual")), ("plan", _("Plan")), ("ly", _("Last Year")))
-	wrong = [label for k, label in labels if flt(a.before[k] - a.after[k], a.precision)]
+	wrong = [label for k, label in labels if flt(a.before[k] - a.after[k], a.precision) or difference(a, k)]
 	if wrong:
 		frappe.throw(
 			_(
@@ -439,8 +446,8 @@ def note(a, s, currency):
 			)
 		)
 	split = "; ".join(
-		_("{0} original {1} = allocated {2} + retained {3}").format(
-			label, *(money(v) for v in (a.allocated[k] + a.retained[k], a.allocated[k], a.retained[k]))
+		_("{0} original {1} = allocated {2} + retained {3}, difference {4}").format(
+			label, *(money(v) for v in (a.original[k], a.allocated[k], a.retained[k], difference(a, k)))
 		)
 		for k, label in labels
 		if a.allocated[k] or a.retained[k]

@@ -14,6 +14,9 @@ Reporting View filter:
 	               its amounts are in the Total once, before and after the allocation
 	Custom Scope   the Reporting Scope selection; configured columns are used for their members
 	Full Scope     every cost center of the company the user may read
+	               In both, a Reference Only column with allocation sources is split the same way; its
+	               other cost centers are in the scope too, so they are in the retained column. One
+	               without sources is an ordinary column of the Total, as before
 	(empty)        the report as before this feature
 """
 
@@ -126,6 +129,7 @@ class Columns:
 			owner.update(dict.fromkeys(members, code))
 		self.owner = owner
 		self.retained = set()  # reference cost centers that are allocation sources: see scope_members
+		self.scoped = set()  # sources that keep a part of their accounts
 		if temporary_allocation.enabled(doc):
 			targets = {r.target_cost_center for r in doc.allocation_rules}
 			for code in self.reference_codes():
@@ -137,6 +141,11 @@ class Columns:
 						).format(code, ", ".join(clash))
 					)
 			self.retained = self.reference_members() & {r.source_cost_center for r in doc.allocation_rules}
+			self.scoped = {
+				r.source_cost_center
+				for r in doc.allocation_rules
+				if temporary_allocation.scope_of(r)[0] != temporary_allocation.ALL
+			}
 
 	def label(self, code):
 		text, arabic, _default, _reference = self.info[code]
@@ -155,9 +164,10 @@ class Columns:
 		return set().union(*(self.members[c] for c in self.default_codes())) if self.order else set()
 
 	def scope_members(self):
-		"""The Default View scope: the default columns, and the allocation sources shown as reference,
-		whose amounts are shared out to other columns or retained, each once."""
-		return self.default_members() | self.retained
+		"""The Default View scope: the default columns, and the allocation sources that are shown as
+		reference or keep a part of their accounts. Their amounts are shared out to other columns or
+		retained, each once; a source in no column gets one of its own."""
+		return self.default_members() | self.retained | self.scoped
 
 
 def load(doc, tree=None):
@@ -300,11 +310,14 @@ def for_report(slices, dimension, labels, notes):
 		)
 	cols = load(doc, s.tree)
 	in_scope = set(s.tree.nodes) if s.cost_centers is None else s.cost_centers
-	retained = s.get("retained") or set()
+	split = cols.reference_codes()
+	if s.get("reference") is None:  # Full and Custom Scope: only a reference column with sources is split
+		split = [c for c in split if cols.members[c] & cols.retained]
+		s.reference = s.retained = set().union(*(cols.members[c] for c in split)) & in_scope
+	retained = s.retained
 	keys, reference = {}, set()
 	for i, code in enumerate(cols.order):
-		# Default View only: Full and Custom Scope keep every column as before, inside the Total
-		is_reference = code in cols.reference_codes() and s.get("reference") is not None
+		is_reference = code in split
 		members = cols.members[code] & (s.reference if is_reference else in_scope)
 		if not members:
 			continue

@@ -614,19 +614,27 @@ Fixes FB `e0cc27d`, CM `d470da7`; details in MERGE_READINESS.md §2b, and the sk
 
 ## 12. Allocation Scope and Reference Only sources (2026-12-20)
 
-Base `41e5388`, Frappe 15.121.3 / ERPNext 15.121.6. Only the two disposable sites were used.
+Base `00b196e` (0.5.2), Frappe 15.121.3 / ERPNext 15.121.6. Only the two disposable sites were used.
+
+```bash
+bench --site afs-test.local run-tests --app financial_budget
+bench --site afs-fbonly.local run-tests --app financial_budget
+```
 
 | Check | Result |
 |---|---|
-| FB, full app, base code | 194/194 on afs-test.local |
-| FB, full app, this change | 213/213 on afs-test.local and on afs-fbonly.local (194 before, plus 19 in `test_scoped_allocation`) |
-| Report output before and after the code and the migration, afs-test.local: 7 mappings, 204 report runs, 5,906 rows | 0 differences in hashes, columns, rows and summary; the allocated view has one new note (original = allocated + retained) |
+| FB, full app, afs-test.local (with Cash Management) | 276 tests OK, 1 skipped (for a site without Cash Management) |
+| FB, full app, afs-fbonly.local (without it) | 276 tests OK, 1 skipped (for a site with it). The site first needed ERPNext's setup data (units, item groups, price lists) for the Cash Plan and Group Reporting tests |
+| Report output of 0.5.2 and of this change, afs-test.local: 7 mappings, 204 report runs, 5,906 rows | 0 differences in hashes, columns, rows and summary, apart from the new columns, card and note of the allocated view |
 | `bench migrate` | Both sites; existing rules got `All P&L Accounts`, no hash changed |
-| Form and report in a browser (headless Chromium, afs-test.local) | Scope and line fields, line choices (P&L lines only), line cleared when the scope changes, reference and retained columns, drill-down link of a reference amount; no page errors |
+| Form and report in a browser (headless Chromium, afs-test.local) | Scope and line fields, P&L lines only, line cleared when the scope changes, reference and retained columns in Default View and Full Scope, drill-down link of a reference amount; no page errors |
 | Allocation-only Data Import against a replica of a large real mapping (7,314 rules, 130 allocation rows, 59 column rows), rolled back | 230 rows added; every saved rule, column, allocation row and setting unchanged; original = allocated + retained for 918 of 918 account, cost center and measure combinations |
 
 One existing assertion changed: a Reference Only column that holds an allocation **source** used to be refused and is now allowed. The test checks that a **target** is refused.
 
-Acceptance figures (`test_scoped_allocation`): 1,000,000 of expenses at 49.44 / 8.63 / 5.79 / 23.68 / 12.46 % gives 494,400 / 86,300 / 57,900 / 236,800 / 124,600, with a reference column of 1,000,000 and a Total of 1,000,000. With 300,000 of income and Expenses Only, the result is −700,000 before and after.
+Acceptance figures (`test_scoped_allocation`, 22 tests):
+- A: 1,000,000 of expenses gives 494,400 / 86,300 / 57,900 / 236,800 / 124,600, a reference of 1,000,000, a Total of 1,000,000, difference 0.
+- B: with 300,000 of income and Expenses Only, the income is retained once and the result is -700,000 before and after.
+- C: only OPERATIONS: 400,000 shared; salaries 500,000, depreciation 100,000 and income 300,000 retained; every line total unchanged.
 
 Not run for this change: the UAT scripts, a newer Frappe/ERPNext version, and a performance measurement.

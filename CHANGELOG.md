@@ -3,6 +3,27 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.6.0 - 2026-12-20
+
+A shared or research cost center can give away its expenses and keep its income, and still be shown as posted.
+
+### Added
+- **Allocation Scope** on each rule of the temporary allocation: All P&L Accounts (as before), Expenses Only, Income Only,
+  or Specific Report Lines with an **Applicable Report Line**, one row per line. The account or its line on the source
+  decides, never the sign of an amount. What is outside the scope is retained on the source.
+- The cost centers of a **Reference Only** column can be sources of the allocation. The report then shows two columns:
+  the original amounts, outside the Total, and *(retained, not allocated)*, inside it once. The same in Default View,
+  Full Scope and Custom Scope.
+- Advanced Profit and Loss, after the allocation: **Amount Type** (Direct, Allocated, Retained, Reference), **Source
+  Line**, and the card **Allocation Difference** (original - allocated - retained).
+- Data Import takes the two new columns. An older file never widens a saved scope.
+
+### Changed
+- A reference cost center that becomes a source adds its result to the Default View Total. Reference columns without
+  sources, existing rules and their configuration hashes are unchanged.
+
+Needs `bench migrate`; see [docs/TEMPORARY_ALLOCATION.md](docs/TEMPORARY_ALLOCATION.md).
+
 ## 0.5.2 - 2026-12-20
 
 ### Added

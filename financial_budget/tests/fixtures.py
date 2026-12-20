@@ -90,8 +90,7 @@ def main_cc(company=None):
 	return frappe.get_cached_value("Company", company, "cost_center")
 
 
-def _fiscal_years(company, with_prev_fy=True):
-	"""Company-scoped, so they do not clash with company-less calendar years on a shared test site."""
+def limit_open_years(company):
 	others = frappe.get_all("Company", {"name": ("!=", company)}, pluck="name")
 	# a year open to every company would take this company's entries; only in a test, where it is rolled back
 	for year in frappe.get_all("Fiscal Year", pluck="name") if frappe.flags.in_test and others else []:
@@ -99,6 +98,11 @@ def _fiscal_years(company, with_prev_fy=True):
 		if not doc.companies:
 			doc.set("companies", [{"company": other} for other in others])
 			doc.save()
+
+
+def _fiscal_years(company, with_prev_fy=True):
+	"""Company-scoped, so they do not clash with company-less calendar years on a shared test site."""
+	limit_open_years(company)
 	years = [(FY, "2026-07-01", "2027-06-30")]
 	if with_prev_fy:
 		years.append((PREV_FY, "2025-07-01", "2026-06-30"))
