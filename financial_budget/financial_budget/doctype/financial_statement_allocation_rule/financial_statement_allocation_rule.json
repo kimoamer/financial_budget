@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-15 12:00:00.000000",
- "modified": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-20 12:00:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -17,7 +17,8 @@
    "label": "Source Cost Center (shared)",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 3
+   "columns": 2,
+   "description": "May belong to a Reference Only reporting column: that column keeps showing its original amounts."
   },
   {
    "fieldname": "target_cost_center",
@@ -26,7 +27,8 @@
    "label": "Target Cost Center",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 3
+   "columns": 2,
+   "description": "Receives the share in its own reporting column; never a Reference Only column."
   },
   {
    "fieldname": "allocation_percentage",
@@ -34,20 +36,44 @@
    "label": "Allocation %",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1,
+   "description": "Must total 100% for the source in each Allocation Scope, and for each report line of Specific Report Lines."
+  },
+  {
+   "fieldname": "allocation_scope",
+   "fieldtype": "Select",
+   "label": "Allocation Scope",
+   "options": "All P&L Accounts\nExpenses Only\nIncome Only\nSpecific Report Lines",
+   "default": "All P&L Accounts",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Which accounts of the source are shared, by their Root Type or report line (never by sign). All others are retained on the source, not allocated. The scopes of one source must not overlap."
+  },
+  {
+   "fieldname": "report_line",
+   "fieldtype": "Autocomplete",
+   "options": "",
+   "label": "Applicable Report Line",
+   "in_list_view": 1,
+   "columns": 2,
+   "depends_on": "eval:doc.allocation_scope == 'Specific Report Lines'",
+   "mandatory_depends_on": "eval:doc.allocation_scope == 'Specific Report Lines'",
+   "description": "Only for Specific Report Lines: a Mapped line of the P&L Template, as the source's accounts are mapped. One row per line and target."
   },
   {
    "fieldname": "remarks",
    "fieldtype": "Small Text",
    "label": "Remarks",
    "in_list_view": 1,
-   "columns": 2
+   "columns": 1
   }
  ],
  "field_order": [
   "source_cost_center",
   "target_cost_center",
   "allocation_percentage",
+  "allocation_scope",
+  "report_line",
   "remarks"
  ],
  "permissions": [],

@@ -78,7 +78,10 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		if (column.fieldname === "favourable" && value) {
 			out = `<span class="indicator-pill ${value === __("Favourable") ? "green" : "red"}">${out}</span>`;
 		}
-		if (column.fieldname === "actual" && data.row_kind === "detail" && data.account) {
+		// a reference row has no Total: its original amount is the Actual of its reference column
+		const amount = column.fieldname === "actual"
+			|| (data.reference && value != null && /^g\d+_actual$/.test(column.fieldname));
+		if (amount && data.row_kind === "detail" && data.account) {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: data.company || f.company, account: [data.account], from_date: data.from_date, to_date: data.to_date,
 				// an allocated share opens the entries posted on its source cost center

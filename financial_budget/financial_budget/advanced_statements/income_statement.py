@@ -111,7 +111,7 @@ def build(filters):
 
 		# temporary allocation (reporting only): shares are made before the scope is applied, so a
 		# selected target gets its share of a shared cost center, never all of it
-		a = ta.prepare(s, f.get("allocation_view"), notes)
+		a = ta.prepare(s, f.get("allocation_view"), notes, mapping)
 		posted = readers.pl_actuals(s.company, from_date, to_date, src_filters, by_date=periodic or bool(a))
 		source = {}
 		if a:
@@ -194,7 +194,7 @@ def build(filters):
 					books,
 					s,
 					reference,
-					group,
+					columns.column,
 					mapping,
 					resolver,
 					posted,
@@ -228,9 +228,10 @@ def build(filters):
 
 		return plan_flag
 
-	reference_keys = columns.reference if columns else set()
-	for key, book in books.items():
-		flags = reference_flags if key in reference_keys else plan_flags
+	for key in columns.reference if columns else ():
+		books.book(key).reference = True
+	for book in books.values():
+		flags = reference_flags if book.reference else plan_flags
 		_line_plan_status(book.lines, book.details, flag_in(flags) if show_plan else None)
 		_totals(book.lines, definition)
 		_check_net(book, definition)
@@ -241,16 +242,26 @@ def build(filters):
 		if dimension == "Combined"
 		else sorted((k for k in books if k is not None), key=lambda k: labels[k][0])
 	)
-	rows = _rows(
-		books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition, reference_keys
-	)
+	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition)
 	for r in rows:
 		if r.row_kind == "detail":
 			r.from_date, r.to_date = str(from_date), str(to_date)
-			w = windows.get(r.company)
+			w = None if r.get("reference") else windows.get(r.company)  # reference: entries as posted
+			if windows:
+				r.amount_type = (
+					_("Reference")
+					if r.get("reference")
+					else _("Allocated")
+					if r.get("allocated_from")
+					else _("Retained")
+					if w and r.cost_center in w.rules
+					else _("Direct")
+				)
 			if w and r.get("allocated_from"):  # the source entries that were split: inside the dates
 				r.from_date = str(max(getdate(from_date), w.from_date))
 				r.to_date = str(min(getdate(to_date), w.to_date))
+			elif w and r.cost_center in w.rules and not ta.targets_of(w, r.account, r.cost_center):
+				r.status = "; ".join(x for x in (r.status, _("Retained: outside the allocation scope")) if x)
 			elif w and w.actual and r.cost_center in w.rules:  # a source keeps its entries outside them
 				kept = ta.retained_ranges(from_date, to_date, w)
 				if len(kept) == 1:
@@ -280,6 +291,7 @@ def build(filters):
 		mapping_hash=_per_company(ctx_mapping),
 		sign_mode=_per_company(ctx_sign),
 		allocated=bool(windows),
+		allocation_difference=sum(abs(ta.difference(w, k)) for w in windows.values() for k in ta.FIELDS),
 		template=f"{definition.name} ({_('version')} {definition.version}, {definition.hash})",
 		reporting_view=view_mode,
 		allocation_view=f.get("allocation_view") or ta.ORIGINAL,
@@ -322,6 +334,7 @@ class Book:
 	def __init__(self, definition):
 		self.lines = {code: _blank() for code in definition.amount_codes}
 		self.details = {}
+		self.reference = False  # a reference column: original amounts, outside the total
 		self.unclassified = {"actual": 0.0, "plan": 0.0, "ly": 0.0, "conflict": 0.0}
 
 
@@ -357,6 +370,7 @@ def _put(
 		d[field] = flt(d[field]) + amount
 		if via:
 			d.allocated_from, d.allocation_pct = via[0], via[1]
+			d.source_line = mapping.definition.label(mapping.resolve(account, via[0]).code)
 			d[f"source_{field}"] = flt(d.get(f"source_{field}")) + flt(via[2])
 		if unallocated:
 			line["unallocated_plan"] = flt(line.get("unallocated_plan")) + amount
@@ -366,10 +380,12 @@ def _put(
 				book.unclassified["conflict"] += abs(amount)
 
 
-def _reference(books, s, members, group, mapping, resolver, posted, ly_posted, show_plan, from_date, to_date):
-	"""Reference columns: their members' own amounts as posted (never allocated: validation keeps
-	them out of the temporary allocation) in their own groups only. The regular scope, totals, plan
-	flags and checks are computed without them. Returns their plan flags."""
+def _reference(
+	books, s, members, column, mapping, resolver, posted, ly_posted, show_plan, from_date, to_date
+):
+	"""Reference columns: a copy of their members' own amounts as posted and budgeted, before any
+	temporary allocation, in their own groups only (column(cost center) -> group key). The regular
+	scope, totals, plan flags and checks are computed without it. Returns their plan flags."""
 	by_account = {}
 	for field, rows in (("actual", posted), ("ly", ly_posted)):
 		for key, amount in rows.items():
@@ -378,16 +394,16 @@ def _reference(books, s, members, group, mapping, resolver, posted, ly_posted, s
 				continue
 			if field == "actual":
 				by_account[account] = by_account.get(account, 0.0) + amount
-			_put(books, group(cc, 0), mapping, account, cc, field, amount, s, total=False)
+			_put(books, column(cc), mapping, account, cc, field, amount, s, total=False)
 	if not show_plan:
 		return {}
 	part = scope.Slice(s, cost_centers=set(members), unassigned=False)
 	plan, flags, _source = _plan(part, [(from_date, to_date)], mapping, resolver, [], by_account)
-	for (account, cc, code, unallocated, bucket, _share), amount in plan.items():
+	for (account, cc, code, unallocated, _bucket, _share), amount in plan.items():
 		res = mapping.resolve(account, cc)
 		if code != res.code:
 			res = frappe._dict(res, code=code, status="Unallocated Plan")
-		_put(books, group(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated, total=False)
+		_put(books, column(cc), mapping, account, cc, "plan", amount, s, res, unallocated, total=False)
 	return flags
 
 
@@ -574,7 +590,11 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 		members = allowed if members is None else members & allowed
 	read = members
 	if a and a.budget and members is not None:  # a source of an in-scope target is read for its share
-		read = members | {src for src, targets in a.rules.items() if {t for t, _p in targets} & members}
+		read = members | {
+			src
+			for src, parts in a.rules.items()
+			if any(t in members for targets in parts.values() for t, _pct in targets)
+		}
 	rows, reader_notes = get_budget_rows(
 		company,
 		"Cost Center",
@@ -619,7 +639,9 @@ def _plan(s, ranges, mapping, resolver, notes, actual_by_account, a=None):
 				key = (r.account, r.dimension, code, unallocated, i, ())
 				out[key] = out.get(key, 0.0) + signed_plan(allocate(r.segments, start, end), acc, contra)
 				continue
-			parts = ta.budget_parts(r.segments, start, end, r.dimension, a, signed_plan(1, acc, contra))
+			parts = ta.budget_parts(
+				r.segments, start, end, r.account, r.dimension, a, signed_plan(1, acc, contra)
+			)
 			inside = signed_plan(sum(amount for _cc, amount, share in parts if share), acc, contra)
 			for cc, amount, share in parts:
 				if members is not None and cc not in members:
@@ -772,10 +794,12 @@ def _ratio_row(r, books, groups, definition, has_plan, has_ly):
 	return row
 
 
-def _rows(books, groups, f, margins_open, has_plan, has_ly, definition, reference=()):
+def _rows(books, groups, f, margins_open, has_plan, has_ly, definition):
 	total = books[None]
-	# drill-down of the reference columns: their own details, with nothing in the Total columns
-	reference_details = [x for g in groups if g in reference for x in books[g].details.items()]
+	# drill-down: the details of the total, then those of the reference columns on rows of their own
+	# (an allocation source can have both), with nothing in the Total columns
+	details = [(key, d, True) for key, d in total.details.items()]
+	details += [(*x, False) for g in groups if books[g].reference for x in books[g].details.items()]
 	out = []
 	for r in definition.rows:
 		code, kind, display = r.line_code, r.kind, r.display
@@ -849,11 +873,9 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly, definition, referenc
 					disclosure[f"g{i}_plan"] = display * flt(books[g].lines[code].unallocated_plan)
 			out.append(disclosure)
 		if f.get("show_detail") and kind != "total":
-			items = [*total.details.items(), *reference_details]
-			for key, d in sorted(items, key=lambda x: (x[0][1], x[0][2] or "", x[0][3:])):
+			for key, d, in_total in sorted(details, key=lambda x: (x[0][1], x[0][2] or "", x[0][3:])):
 				if key[0] != code:
 					continue
-				in_total = key in total.details
 				share = (
 					_(" (allocated {0}% from {1})").format(flt(d.allocation_pct), d.allocated_from)
 					if d.get("allocated_from")
@@ -875,21 +897,24 @@ def _rows(books, groups, f, margins_open, has_plan, has_ly, definition, referenc
 					shadowed_rules=d.shadowed_rules,
 					**(_measures(d, display, has_plan, has_ly) if in_total else {}),
 				)
+				if not in_total:
+					detail.reference = 1
 				if d.get("allocated_from"):  # drill-down of a share: its source and the amount split
 					detail.update(
 						allocated_from=d.allocated_from,
 						allocation_pct=d.allocation_pct,
+						source_line=d.source_line,
 						source_actual=display * flt(d.get("source_actual")),
 						source_plan=display * flt(d.get("source_plan"))
 						if has_plan and d.plan is not None
 						else None,
 						source_last_year=display * flt(d.get("source_ly")) if has_ly else None,
 					)
-				out.append(
-					_with_groups(
-						detail, books, groups, lambda b, k=key: b.details.get(k), display, has_plan, has_ly
-					)
-				)
+
+				def pick(b, key=key, in_total=in_total):
+					return b.details.get(key) if b.reference != in_total else None
+
+				out.append(_with_groups(detail, books, groups, pick, display, has_plan, has_ly))
 	return out
 
 

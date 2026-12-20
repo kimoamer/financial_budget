@@ -6,12 +6,44 @@ A transitional, reporting-only split of shared cost centers (for example IT) acr
 
 | Part | File |
 |---|---|
-| Settings and rules | Financial Statement Mapping, collapsible section "Temporary Cost Center Allocation"; child doctype **Financial Statement Allocation Rule** (`source_cost_center`, `target_cost_center`, `allocation_percentage`, `remarks`) |
+| Settings and rules | Financial Statement Mapping, collapsible section "Temporary Cost Center Allocation"; child doctype **Financial Statement Allocation Rule** (`source_cost_center`, `target_cost_center`, `allocation_percentage`, `allocation_scope`, `report_line`, `remarks`) |
 | All allocation logic and validation | `advanced_statements/temporary_allocation.py` |
 | Integration | `advanced_statements/income_statement.py` (calls `ta.prepare`, `ta.allocate_rows`, `ta.budget_parts`, `ta.note`), `advanced_statements/mapping.py` (configuration hash), the Advanced P&L report (filter "Allocation View" and drill-down columns) |
-| Tests | `tests/test_temporary_allocation.py` (28 tests) |
+| Tests | `tests/test_temporary_allocation.py` (28 tests), `tests/test_scoped_allocation.py` (22 tests) |
 
 Mapping fields: `enable_temporary_allocation` (default 0), `allocation_from_date`, `allocation_to_date` (both required when enabled), `allocate_actual` (default 1; it also applies to Last Year), `allocate_budget` (default 1), `allocation_rules`.
+
+## Allocation Scope: which accounts of a source are shared
+
+Each rule row has an **Allocation Scope**:
+
+| Scope | Shared accounts of the source cost center |
+|---|---|
+| All P&L Accounts (default) | Every Income and Expense account, as before scopes existed |
+| Expenses Only | Accounts whose Root Type is Expense |
+| Income Only | Accounts whose Root Type is Income |
+| Specific Report Lines | Accounts mapped, on the source, to the row's **Applicable Report Line**. One row per line and target |
+
+- The account's Root Type or its report line **on the source cost center** decides, never the sign of an amount. A credit note on an expense account is still an expense. This does not depend on the Allocation Mapping Basis, which only decides the line a share is shown on.
+- What is outside the scope is **retained** on the source: original = allocated + retained, for every account, cost center, period and measure (Actual, Plan, Last Year). The report notes print this equation.
+- One source can have several scopes with their own percentages, for example one split for salaries and another for depreciation. Each scope, and each report line, must total 100%.
+- Example: income 300,000 and expenses 1,000,000 on one source, Expenses Only. The targets receive 1,000,000 of expenses, the source retains 300,000 of income, and the result is −700,000 before and after.
+
+## Sources shown in a Reference Only column
+
+Reference Only (Reporting Columns) controls **presentation and the Total, not what is allocated**. Its cost centers can be sources; they can never be targets, because a share there would be outside the Total.
+
+A Reference Only column with at least one source gives two columns, in both Allocation Views:
+
+| Column | Content | In the Total |
+|---|---|---|
+| `<label> (reference, not in Total)` | The original amounts of all its cost centers, as posted and budgeted | No |
+| `<label> (retained, not allocated)` | What the allocation left on its cost centers in the scope. In the Original Cost Centers view nothing is shared, so this is all of their amounts | Yes, once |
+
+- Default View: a cost center of the column that is **not** a source stays reference only and outside the Total; a report note names it.
+- **So making a reference cost center a source adds its result to the Default View Total, in both Allocation Views.** A column without sources changes nothing.
+- Full Scope and Custom Scope: the same two columns. Every cost center of the scope is in the Total there, so those that are not sources are in the retained column too. A Reference Only column without sources stays an ordinary column of the Total.
+- A source with a narrower scope that is in no default or reference column gets a column of its own in the Default View, so its retained amounts stay in the Total.
 
 ## Calculation
 
@@ -45,6 +77,8 @@ Drill-down: a share has its own account row, "Account / Target (allocated x% fro
 - dated from the later of the report start and Allocation From, to the earlier of the report end and Allocation To;
 - with the report's Finance Book and "Include Default FB Entries".
 
+**Amount Type** says what each account row is: Direct (posted there, not part of the allocation), Allocated (a share), Retained (left on a source) or Reference (an original amount, outside the Total). **Source Line** is the line of the account on the source. Cost Center is the target of a share, and Mapping Rule the rule that classified it. The card **Allocation Difference** is original - allocated - retained of the sources over Actual, Plan and Last Year; the view is refused if it is not 0.
+
 Its total equals Source Actual (tested against ERPNext's General Ledger report). A share is never shown as an entry posted on the target.
 
 The source's own row keeps only its entries outside the allocation dates. Its drill-down is dated to that part of the report period when it is one range, for example 2027-01-01 to 2027-06-30 for a July–June report with an allocation ending 2026-12-31. When the allocation lies inside the report period, the kept entries form two ranges, which one General Ledger link cannot show. The link then covers the whole period, and the row's Control column says "Drill-down also lists the entries of … to …, which are allocated to the targets".
@@ -65,8 +99,11 @@ The summary card of the check against ERPNext is labelled **Posted GL vs ERPNext
 - Source and target belong to the mapping company, are leaf cost centers, and are not disabled.
 - No self-allocation.
 - Each percentage is more than 0 and at most 100.
-- The percentages of each source total 100%, at the field precision.
-- No duplicate source–target pair.
+- The percentages of each source total 100% in each Allocation Scope (and each report line), at the field precision.
+- No duplicate source, target and scope; a duplicate with another percentage is reported as a conflict.
+- The scopes of one source do not overlap: All P&L Accounts with anything else, or Expenses Only with a report line that takes expenses.
+- Applicable Report Line is a Mapped line of the company's P&L template (not a heading, total, ratio or system line), and is set only for Specific Report Lines.
+- No target is in a Reference Only column.
 - No target is also a source. This covers both cascading and circular rules.
 - No submitted standard **Cost Center Allocation** that starts on or before To and has a source as its main cost center or as one of its targets (double allocation).
 
@@ -80,7 +117,7 @@ The form offers only leaf, enabled cost centers of the mapping company. Group bu
 - **Standard allocation overlap** (for example a Cost Center Allocation submitted after the rules were saved): the allocated view is refused with the conflicting document named. The original view still works.
 - **Permissions**: the GL is read with the existing match conditions, and the scope is intersected with the user's permitted cost centers. A user who may not read every source cost center of the company (on both GL Entry and Budget) cannot use the allocated view, because a share cannot be computed from a partial source. The original view still works. A user who may read the sources and some targets sees only those targets' shares.
 - Companies without an enabled allocation are shown as posted, with a note. Allocations never cross companies.
-- The allocation settings are part of the mapping's configuration hash, but only when enabled. Mappings without an allocation keep their existing hash.
+- The allocation settings are part of the mapping's configuration hash, but only when enabled. Mappings without an allocation keep their existing hash. Allocation Scope and Applicable Report Line enter it only when a rule uses a scope other than All P&L Accounts, so existing allocations keep theirs too.
 
 ## Configuration for Heliopolis University El Salam
 
@@ -151,8 +188,12 @@ Edge cases (2026-12-15, after PR #4):
 
 Three new tests, which fail on the previous code. financial_budget 121/121 on afs-test.local and afs-fbonly.local; UAT 138/138, permissions 30/30, group 30/30.
 
+Allocation Scope and Reference Only sources (2026-12-20): see TEST_RESULTS.md §12.
+
 ## Limitations
 
+- A source with All P&L Accounts that is in no default or reference column keeps what is outside the allocation dates outside the Default View scope, as before; Full Scope shows it.
+- A budget entered on a **group** cost center is never shared and is not part of a retained column (rules accept leaves only).
 - Leaf cost centers only; no allocation of group cost centers or of entries without a cost center.
 - One level only; no cascading.
 - Percentages are fixed for the whole date range. To change them, end one configuration and enter the new percentages. There is one range per mapping, so a mid-period change needs a second rule set, which this version does not support.

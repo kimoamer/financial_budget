@@ -353,12 +353,10 @@ Detail Only,تفصيلي فقط
 Allocation Mapping Basis,أساس تصنيف التوزيع
 Reference Only,مرجعي فقط
 "Hidden in the summary and its export; its amounts still count in the formulas, ratios and drill-down.",مخفي من الملخص وتصديره؛ مبالغه تظل محسوبة في المعادلات والنسب والتفاصيل.
-"A reference column: shown in the Default View with its own original amounts, never added to the Total and never allocated. Include by Default must be off.",عمود مرجعي: يظهر في العرض الافتراضي بمبالغه الأصلية، ولا يُضاف إلى الإجمالي ولا يدخل في التوزيع. يجب إلغاء مُضمّن افتراضيًا.
 Which cost center classifies an allocated share. Target: the receiving cost center's rules. Source: the shared cost center's rules (the share is still shown and scoped on the target).,أي مركز تكلفة يحدد تصنيف الحصة الموزعة. المستلم: قواعد المركز المستلم. المصدر: قواعد المركز المشترك (تظل الحصة معروضة على المستلم وضمن نطاقه).
 {0}: only a Mapped line can be Detail Only.,{0}: السطر المربوط بالحسابات فقط يمكن أن يكون تفصيليًا فقط.
 "{0}: column {1} is already defined with another label, Arabic label, Include by Default or Reference Only; rows of one column must agree.",{0}: العمود {1} مُعرّف بالفعل باسم أو اسم عربي أو إعداد مُضمّن افتراضيًا أو مرجعي فقط مختلف؛ يجب أن تتطابق صفوف العمود الواحد.
 {0}: a Reference Only column is never in the Default View scope or its Total; clear Include by Default.,{0}: العمود المرجعي لا يدخل نطاق العرض الافتراضي ولا إجماليه؛ ألغِ مُضمّن افتراضيًا.
-"Reference column {0} contains {1}, which the temporary allocation splits or receives; a reference column is never allocated.",العمود المرجعي {0} يحتوي {1} الذي يوزعه التوزيع المؤقت أو يستلم منه؛ العمود المرجعي لا يدخل في التوزيع.
 "{0} (reference, not in Total)",{0} (مرجعي، خارج الإجمالي)
 Reference column: not in the Total,عمود مرجعي: خارج الإجمالي
 Temporary Allocation: shares are classified by the mapping rules of their source cost center (Allocation Mapping Basis: Source); each share is still shown on its target.,التوزيع المؤقت: تُصنَّف الحصص بقواعد ربط مركز التكلفة المصدر (أساس تصنيف التوزيع: المصدر)؛ وتظل كل حصة معروضة على المركز المستلم.
@@ -972,7 +970,6 @@ Financial Statement Column,عمود القوائم المالية
 "First row: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (any subset; line_code required).","الصف الأول: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (أي جزء منها؛ line_code إلزامي)."
 Integration Status,حالة الربط
 Is Balanced,متوازنة
-Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source.,مراكز التكلفة النهائية فقط. يجب أن يكون مجموع نسب كل مصدر 100%. ولا يكون المستلم مصدرًا أيضًا.
 "Master switch. When off, the three reports return exactly what ERPNext returns.",المفتاح الرئيسي. عند إيقافه تعرض التقارير الثلاثة ما يعرضه ERPNext تمامًا.
 Net Change in Other Balance Sheet Accounts,صافي التغير في حسابات الميزانية الأخرى
 No get_script override conflicts.,لا توجد تعارضات في get_script.
@@ -1049,3 +1046,37 @@ your access to {0} is limited by {1},صلاحيتك على {0} مقيدة بـ {
 {0}: {1} refers to the line itself.,{0}: {1} يشير إلى البند نفسه.
 {0}: {1} to {2} is listed twice.,{0}: {1} إلى {2} مكرر.
 {0}: {1} {2} is not a line with amounts in this template.,{0}: {1} {2} ليس بندًا له مبالغ في هذا القالب.
+"A reference column: shown in the Default View with its own original amounts, never added to the Total. It controls presentation only: its cost centers can still be sources of the temporary allocation (never targets); what is not allocated is then shown, and totalled once, in a ""(retained, not allocated)"" column. Include by Default must be off.","عمود مرجعي: يظهر في العرض الافتراضي بمبالغه الأصلية ولا يُضاف أبدًا إلى الإجمالي. يتحكم في طريقة العرض فقط: يمكن أن تظل مراكز تكلفته مصادر للتوزيع المؤقت (وليست مستلِمة أبدًا)؛ وما لا يُوزَّع يظهر في عمود ""(محتجز، غير موزع)"" ويدخل الإجمالي مرة واحدة. يجب إلغاء مُضمّن افتراضيًا."
+"Reference column {0} contains {1}, a target of the temporary allocation; a reference column is outside the Total, so it can hold allocation sources but never a target.",العمود المرجعي {0} يحتوي {1} وهو مركز مستلِم في التوزيع المؤقت؛ العمود المرجعي خارج الإجمالي، لذلك يمكن أن يضم مراكز مصدر للتوزيع ولا يضم مركزًا مستلِمًا.
+"{0} (retained, not allocated)",{0} (محتجز، غير موزع)
+"Reference column {0}: {1} are not allocation sources; their amounts are reference only, outside the Total.",العمود المرجعي {0}: المراكز {1} ليست مصادر للتوزيع؛ مبالغها مرجعية فقط وخارج الإجمالي.
+Retained: outside the allocation scope,محتجز: خارج نطاق التوزيع
+Allocation Scope,نطاق التوزيع
+All P&L Accounts,كل حسابات قائمة الدخل
+Expenses Only,المصروفات فقط
+Income Only,الإيرادات فقط
+Specific Report Lines,بنود محددة من التقرير
+Applicable Report Line,بند التقرير المطبَّق
+Source Line,بند المصدر
+(empty),(فارغ)
+May belong to a Reference Only reporting column: that column keeps showing its original amounts.,يمكن أن ينتمي إلى عمود مرجعي فقط: يظل العمود يعرض مبالغه الأصلية.
+Receives the share in its own reporting column; never a Reference Only column.,يستلم الحصة في عمود التقرير الخاص به؛ ولا يكون أبدًا في عمود مرجعي فقط.
+"Must total 100% for the source in each Allocation Scope, and for each report line of Specific Report Lines.",يجب أن يساوي المجموع 100% للمصدر في كل نطاق توزيع، ولكل بند عند استخدام بنود محددة من التقرير.
+"Which accounts of the source are shared, by their Root Type or report line (never by sign). All others are retained on the source, not allocated. The scopes of one source must not overlap.",أي حسابات المصدر تُوزَّع، حسب نوع الجذر أو بند التقرير (وليس حسب الإشارة أبدًا). كل ما عداها يبقى محتجزًا على المصدر ولا يُوزَّع. يجب ألا تتداخل نطاقات المصدر الواحد.
+"Only for Specific Report Lines: a Mapped line of the P&L Template, as the source's accounts are mapped. One row per line and target.",لنطاق بنود محددة من التقرير فقط: بند من نوع Mapped في نموذج قائمة الدخل، حسب ربط حسابات المصدر. صف واحد لكل بند ومركز مستلِم.
+"Leaf cost centers only. The percentages of each source must total 100% in each Allocation Scope. A target cannot also be a source. Allocation Scope decides what is shared: Expenses Only keeps the income of the source on it. Reference Only (Reporting Columns) controls presentation and the Total, not what is allocated.",مراكز تكلفة نهائية فقط. يجب أن يساوي مجموع نسب كل مصدر 100% في كل نطاق توزيع. لا يمكن أن يكون المستلِم مصدرًا أيضًا. يحدد نطاق التوزيع ما يُوزَّع: المصروفات فقط تُبقي إيراد المصدر عليه. خيار مرجعي فقط (أعمدة التقرير) يتحكم في العرض والإجمالي، وليس فيما يُوزَّع.
+"Source cost centers, as profit contribution: {0}.",مراكز التكلفة المصدر، كمساهمة في الربح: {0}.
+"{0} original {1} = allocated {2} + retained {3}, difference {4}",{0}: الأصلي {1} = الموزع {2} + المحتجز {3}، الفرق {4}
+"Temporary Allocation scope: {0}. Amounts outside the scope of their source cost center are retained on it, not allocated.",نطاق التوزيع المؤقت: {0}. المبالغ خارج نطاق مركز التكلفة المصدر تبقى محتجزة عليه ولا تُوزَّع.
+{0} ({1} source cost center(s)),{0} ({1} مركز تكلفة مصدر)
+"{0}: Applicable Report Line {1} is not a Mapped line of P&L template {2} (headings, totals and ratios hold no account).",{0}: بند التقرير المطبَّق {1} ليس بندًا من نوع Mapped في نموذج قائمة الدخل {2} (العناوين والإجماليات والنسب لا تحمل حسابات).
+{0}: Applicable Report Line is only for the Allocation Scope {1}.,{0}: بند التقرير المطبَّق متاح فقط مع نطاق التوزيع {1}.
+{0}: unknown Allocation Scope {1}.,{0}: نطاق التوزيع {1} غير معروف.
+{0}: the scopes {1} and {2} overlap: the same account would be allocated twice.,{0}: النطاقان {1} و{2} متداخلان: سيُوزَّع الحساب نفسه مرتين.
+{0}: {1} to {2} is listed twice with conflicting percentages ({3}% and {4}%).,{0}: التوزيع من {1} إلى {2} مكرر بنسب متعارضة ({3}% و{4}%).
+Amount Type,نوع المبلغ
+Reference,مرجعي
+Allocated,موزع
+Retained,محتجز
+Direct,مباشر
+Allocation Difference,فرق التوزيع

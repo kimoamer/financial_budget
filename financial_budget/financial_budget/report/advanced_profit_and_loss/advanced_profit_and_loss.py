@@ -90,8 +90,10 @@ def get_columns(groups=(), filters=None, total_scope=None):
 	if f.get("allocation_view") == ta.ALLOCATED:  # drill-down of temporary allocation shares
 		cc = {"fieldtype": "Link", "options": "Cost Center", "width": 160}
 		totals += [
+			({"fieldname": "amount_type", "label": _("Amount Type"), "fieldtype": "Data", "width": 110}, ()),
 			({"fieldname": "allocated_from", "label": _("Allocated From"), **cc}, ()),
 			({"fieldname": "allocation_pct", "label": _("Allocation %"), **pct}, ()),
+			({"fieldname": "source_line", "label": _("Source Line"), "fieldtype": "Data", "width": 180}, ()),
 			({"fieldname": "source_actual", "label": _("Source Actual"), **cur}, ()),
 			({"fieldname": "source_plan", "label": _("Source Plan"), **cur}, plan),
 			({"fieldname": "source_last_year", "label": _("Source Last Year"), **cur}, ly),
@@ -150,6 +152,16 @@ def _report_summary(s):
 			"indicator": ind(s.plan_coverage in ("Complete", "Not requested")),
 		},
 	]
+	if s.get("allocated"):  # original - allocated - retained of the source cost centers
+		out.append(
+			{
+				"value": s.allocation_difference,
+				"label": _("Allocation Difference"),
+				"datatype": "Currency",
+				"currency": s.currency,
+				"indicator": ind(not s.allocation_difference),
+			}
+		)
 	return out
 
 

@@ -5,7 +5,8 @@ with values in the file replaces the whole saved table; one without values is ke
 Rules table of a mapping mixes P&L and Balance Sheet rules, so a file holding only one kind would
 erase the other. protect() runs in the mapping's validate, only for an import update, and puts the
 saved rows of the omitted kind back exactly once, with their IDs and values. A file holding both
-kinds is an explicit full replacement. Form saves are unchanged.
+kinds is an explicit full replacement. Form saves are unchanged. An Allocation Rule row with the ID of
+a saved one and no Allocation Scope (a file made before scopes existed) keeps its saved scope.
 
 preview() shows what an import file would change, without saving anything.
 """
@@ -88,6 +89,11 @@ def protect(doc):
 	before = doc.get_doc_before_save()
 	if not before or before.company != doc.company:
 		frappe.throw(_("An import updates the mapping of its own company only."))
+	scoped = {r.name: r for r in before.get("allocation_rules") or []}
+	for row in doc.get("allocation_rules") or []:
+		if row.name in scoped and not row.allocation_scope:  # never widened to all accounts unasked
+			row.allocation_scope = scoped[row.name].allocation_scope
+			row.report_line = row.report_line or scoped[row.name].report_line
 	keep, message = merge_rules(doc.get("rules") or [], before.get("rules") or [])
 	if not keep:
 		return
