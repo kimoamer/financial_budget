@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-15 12:00:00.000000",
- "modified": "2026-12-17 10:00:00.000000",
+ "modified": "2026-12-19 23:30:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -47,9 +47,9 @@
    "fieldname": "system_role",
    "fieldtype": "Select",
    "label": "System Role",
-   "options": "\nNet Result\nUnclassified Income\nUnclassified Expense",
-   "depends_on": "eval:in_list(['Total','System'], doc.line_type)",
-   "description": "Protected concepts: the final result (a Total) and the lines that receive unmapped accounts (System)."
+   "options": "\nNet Result\nUnclassified Income\nUnclassified Expense\nTotal Assets\nTotal Equity and Liabilities\nProfit for the Year\nUnclosed Prior Profit\nUnclassified Asset\nUnclassified Liability\nUnclassified Equity\nBalance Difference\nCash Line",
+   "depends_on": "eval:in_list(['Mapped','Total','System'], doc.line_type)",
+   "description": "Protected lines. Profit and Loss: the final result and the lines of unmapped accounts. Balance Sheet: the two totals, the profit lines, the difference, the lines of unmapped accounts, and optionally the cash line."
   },
   {
    "fieldname": "parent_line",
@@ -68,7 +68,7 @@
    "depends_on": "eval:doc.line_type=='Mapped'",
    "in_list_view": 1,
    "columns": 1,
-   "description": "Income, Expense (comma separated)."
+   "description": "Income, Expense, or for a Balance Sheet: Asset, Liability, Equity (comma separated)."
   },
   {
    "fieldname": "display_sign",

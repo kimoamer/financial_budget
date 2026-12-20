@@ -12,7 +12,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, getdate
 
-from financial_budget.financial_budget.advanced_statements import readers, templates
+from financial_budget.financial_budget.advanced_statements import balance_template as bt
+from financial_budget.financial_budget.advanced_statements import readers
 from financial_budget.financial_budget.advanced_statements.mapping import MAPPED, Mapping
 from financial_budget.financial_budget.budget_reader import PlanIndex
 
@@ -81,14 +82,15 @@ def build(filters):
 		finance_book=f.get("finance_book"), include_default_book_entries=f.get("include_default_book_entries")
 	)
 	mapping = Mapping(company)
-	notes = []
-	lines = {code: frappe._dict(actual=0.0, plan=None, ly=0.0) for code, *_r in templates.BS_ROWS}
+	balance, notes = mapping.balance, []
+	year_line, unclosed_line = balance.role[bt.YEAR_PROFIT], balance.role[bt.UNCLOSED_PROFIT]
+	lines = {r.line_code: frappe._dict(actual=0.0, plan=None, ly=0.0) for r in balance.rows}
 	details, unclassified = {}, {"actual": 0.0, "plan": 0.0, "ly": 0.0}
 
 	def put(account, field, amount):
 		res = mapping.resolve(account)
 		acc = mapping.accounts[account]
-		flip = (acc.root_type == "Asset") == (res.code in templates.BS_CREDIT_SIDE)
+		flip = (acc.root_type == "Asset") == (res.code in balance.credit_side)
 		value = -amount if flip else amount
 		lines[res.code][field] = flt(lines[res.code][field]) + value
 		d = details.setdefault(
@@ -106,8 +108,8 @@ def build(filters):
 	# ERPNext's provisional profit is a balancing figure; split it from the GL: this fiscal year's
 	# profit, and earlier profit not closed by a Period Closing Voucher (PCV entries included).
 	year, prior = _profit_split(company, actual.fy_start, date, src)
-	lines["BS_YEAR_PROFIT"].actual = year
-	lines["BS_UNCLOSED_PROFIT"].actual = prior
+	lines[year_line].actual = year
+	lines[unclosed_line].actual = prior
 	profit_check = frappe._dict(
 		provisional=actual.provisional,
 		unclosed=actual.unclosed,
@@ -125,6 +127,7 @@ def build(filters):
 			ly = native_balances(company, ly_date, src)
 		except Exception:
 			ly = None
+			frappe.clear_last_message()  # said in the notes instead of a message box
 			notes.append(
 				_("Last Year (same date {0}) is not available: no fiscal year for that date.").format(ly_date)
 			)
@@ -132,9 +135,7 @@ def build(filters):
 			for account, amount in ly.leaves.items():
 				if account in mapping.accounts:
 					put(account, "ly", amount)
-			lines["BS_YEAR_PROFIT"].ly, lines["BS_UNCLOSED_PROFIT"].ly = _profit_split(
-				company, ly.fy_start, ly_date, src
-			)
+			lines[year_line].ly, lines[unclosed_line].ly = _profit_split(company, ly.fy_start, ly_date, src)
 
 	plan_status = None
 	show_plan = f.get("show_plan")
@@ -155,11 +156,11 @@ def build(filters):
 		else:
 			for code in lines:
 				lines[code].plan = 0.0
-			lines["BS_UNCLOSED_PROFIT"].plan = None
+			lines[unclosed_line].plan = None
 			for account, amount in balances.items():
 				if account in mapping.accounts and not mapping.accounts[account].is_group:
 					put(account, "plan", amount)
-			lines["BS_YEAR_PROFIT"].plan = index.profit_loss.get(date)
+			lines[year_line].plan = index.profit_loss.get(date)
 			missing = [a for a, v in actual.leaves.items() if abs(v) > TOLERANCE and a not in balances]
 			plan_status = "Partial Plan" if missing else "Planned"
 			if missing:
@@ -169,16 +170,17 @@ def build(filters):
 					)
 				)
 
-	_totals(lines)
-	cash_check = _cash_scope_check(company, date, details, mapping)
-	rows = _rows(lines, details, f, plan_status, ly is not None)
+	_totals(lines, balance)
+	cash_check = _cash_scope_check(company, date, details, balance.role.get(bt.CASH))
+	rows = _rows(balance, lines, details, f, plan_status, ly is not None)
 	summary = frappe._dict(
 		company=company,
 		date=str(date),
 		mapping_hash=mapping.hash or _("no mapping"),
 		classification="Complete" if unclassified["actual"] <= TOLERANCE else "Incomplete",
 		unclassified_actual=unclassified["actual"],
-		balance_difference=lines["BS_DIFFERENCE"].actual,
+		template=f"{balance.name} ({balance.version})",
+		balance_difference=lines[balance.role[bt.DIFFERENCE]].actual,
 		profit_check=profit_check,
 		plan_coverage=plan_status or "Not requested",
 		cash_scope=cash_check,
@@ -205,8 +207,8 @@ def ly_date_str(date):
 	return str(shift_year(date))
 
 
-def _totals(lines):
-	for code, parts in templates.BS_TOTALS.items():
+def _totals(lines, balance):
+	for code, parts in balance.totals:
 		t = lines[code]
 		t.actual = sum(sign * flt(lines[p].actual) for p, sign in parts)
 		t.ly = sum(sign * flt(lines[p].ly) for p, sign in parts)
@@ -214,26 +216,32 @@ def _totals(lines):
 		t.plan = sum(sign * flt(lines[p].plan) for p, sign in known) if known else None
 
 
-def _rows(lines, details, f, plan_status, has_ly):
+def _rows(balance, lines, details, f, plan_status, has_ly):
 	out = []
-	for code, label_text, kind, _d, _roots in templates.BS_ROWS:
+	for r in balance.rows:
+		code, kind = r.line_code, r.kind
+		if kind == "heading":
+			out.append(
+				frappe._dict(line=balance.label(code), line_code=code, row_kind=kind, indent=r.indent, bold=1)
+			)
+			continue
 		line = lines[code]
 		plan = line.plan
 		diff = None if plan is None else flt(line.actual) - flt(plan)
-		if kind == "unclassified" and not any(
+		if r.hide_if_zero and not any(
 			abs(flt(line.get(k) or 0)) > TOLERANCE for k in ("actual", "plan", "ly")
 		):
 			continue
 		status = None
-		if code == "BS_UNCLOSED_PROFIT" and plan_status:
+		if code == balance.role[bt.UNCLOSED_PROFIT] and plan_status:
 			status = _("Not part of the plan")
 		out.append(
 			frappe._dict(
-				line=_(label_text),
+				line=balance.label(code),
 				line_code=code,
 				row_kind=kind,
-				indent=0,  # a total sums the lines above it: same level, never a parent of what follows
-				bold=1 if kind == "total" else 0,
+				indent=r.indent,  # a total sums the lines above it: same level, never a parent of what follows
+				bold=r.highlight,
 				plan=plan,
 				actual=line.actual,
 				variance=diff,
@@ -250,7 +258,7 @@ def _rows(lines, details, f, plan_status, has_ly):
 							line=account,
 							line_code=code,
 							row_kind="detail",
-							indent=1,
+							indent=r.indent + 1,
 							account=account,
 							plan=d.plan,
 							actual=d.actual,
@@ -264,14 +272,16 @@ def _rows(lines, details, f, plan_status, has_ly):
 	return out
 
 
-def _cash_scope_check(company, date, details, mapping):
+def _cash_scope_check(company, date, details, cash_line):
 	"""Closing cash line vs the Cash Management cash scope on the same date, by account."""
 	if "erpnext_cash_management" not in frappe.get_installed_apps():
 		return frappe._dict(status="Cash Management not installed")
+	if not cash_line:
+		return frappe._dict(status="No Cash Line")
 	from erpnext_cash_management.erpnext_cash_management.cash_account_scope import get_cash_accounts
 
 	scope = set(get_cash_accounts(company))
-	line_accounts = {a for (code, a) in details if code == "BS_CASH"}
+	line_accounts = {a for (code, a) in details if code == cash_line}
 	balances = {}
 	accounts = scope | line_accounts
 	if accounts:
@@ -283,7 +293,7 @@ def _cash_scope_check(company, date, details, mapping):
 			)
 		)
 	scope_total = sum(flt(balances.get(a)) for a in scope)
-	line_total = sum(flt(details[("BS_CASH", a)].actual) for a in line_accounts)
+	line_total = sum(flt(details[(cash_line, a)].actual) for a in line_accounts)
 	only_line = sorted(a for a in line_accounts - scope if abs(flt(balances.get(a))) > TOLERANCE)
 	only_scope = sorted(a for a in scope - line_accounts if abs(flt(balances.get(a))) > TOLERANCE)
 	return frappe._dict(

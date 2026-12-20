@@ -24,7 +24,7 @@ A new structure (university, hospital, trading, services, holding) is a new temp
 | Financial Statement Mapping Rule | `report_line` Select with the 12 v1 P&L codes and 16 Balance Sheet codes | Autocomplete filled from the selected template. Validation is server-side (a Select would have refused any new code). |
 | Financial Statement Mapping | `template` Select with one option, "Manufacturing v1" | Kept (labelled Balance Sheet Template). New optional **P&L Template** link. |
 | `report/advanced_profit_and_loss` (py, js) | Description "manufacturing template"; bold when `row_kind == "total"` | Bold from the line's Highlight. The message names the template, version and hash. |
-| `advanced_statements/balance_sheet.py` | `BS_ROWS`, `BS_TOTALS`, `BS_CREDIT_SIDE`, Balance Sheet codes | Unchanged (Phase 2). |
+| `advanced_statements/balance_sheet.py` | `BS_ROWS`, `BS_TOTALS`, `BS_CREDIT_SIDE`, Balance Sheet codes | Reads the mapping's Balance Sheet template (0.2.0, section 13). |
 | Financial Statement Policy Impact, `sign_policy.py`, `scope.py`, `readers.py`, `temporary_allocation.py`, `budget_reader`, `budget_periods` | No line codes, formulas or labels | Unchanged. |
 | erpnext_cash_management | Does not import the advanced statements (only comments mention financial_budget) | Unchanged. Its financial view tests were run. |
 | Tests | `test_flexible_scope.test_incompatible_templates_are_refused` mocked the `template` Select | Rewritten on real template versions. Every other test runs unchanged. |
@@ -37,7 +37,7 @@ A new structure (university, hospital, trading, services, holding) is a new temp
 | Field | Type | Notes |
 |---|---|---|
 | Template Name | Data, unique | e.g. "University v1" |
-| Statement Type | Profit and Loss / Balance Sheet | Only Profit and Loss can be activated in Phase 1 |
+| Statement Type | Profit and Loss / Balance Sheet | Both can be activated since 0.2.0 |
 | Version | Data | |
 | Status | Draft / Active / Archived | Lines change only in Draft. Active and Archived versions are fixed, and cannot return to Draft. |
 | Based On | Link (self), read only | Set by Duplicate as New Version |
@@ -61,7 +61,7 @@ A new structure (university, hospital, trading, services, holding) is a new temp
 | Denominator Line, Ratio Label | not Heading | On a Ratio line: the denominator. On another line: the base of its % column. |
 | Indent, Hide If Zero, Highlight | all | Presentation |
 
-**Financial Statement Mapping**: new optional field **P&L Template**, a link restricted to Active Profit and Loss templates. Empty means the built-in Manufacturing v1. The existing `template` field stays for the Balance Sheet. **Financial Statement Mapping Rule**: `report_line` is now Autocomplete, with the same stored values (line codes).
+**Financial Statement Mapping**: new optional field **P&L Template**, a link restricted to Active Profit and Loss templates. Empty means the built-in Manufacturing v1. The old `template` field stays readable; the Balance Sheet structure is chosen in **Balance Sheet Template** (`bs_template`, 0.2.0). **Financial Statement Mapping Rule**: `report_line` is now Autocomplete, with the same stored values (line codes).
 
 No other DocType changed. The temporary allocation child table is unchanged.
 
@@ -93,7 +93,7 @@ No other DocType changed. The temporary allocation child table is unchanged.
 
 - **P&L Template** selects the structure. Rules keep their account and cost center precedence, account-group mapping, Plan Sign Policy and conflict detection (unchanged code).
 - A rule's line must be a Mapped line of the selected template, or a Balance Sheet line, and must accept the account's root. On save, every rule that does not fit is listed (row, account, line, reason) and nothing is saved. Rules are never deleted or remapped automatically.
-- Changing the P&L Template on the form shows a compatibility preview first: compatible P&L rules, Balance Sheet rules (not affected), rules whose line is missing, and rules whose root is not allowed (`template_compatibility`).
+- Changing the P&L Template on the form shows a compatibility preview first: compatible P&L rules, compatible Balance Sheet rules, rules whose line is missing, and rules whose root is not allowed (`template_compatibility`).
 - The Report Line selector lists the template's Mapped lines and the Balance Sheet lines, filtered by the row's account root.
 
 ## 5. Versions, hashes and prepared reports
@@ -273,7 +273,6 @@ Net profit (Actual, Plan, Last Year) was identical in every case. The template a
 
 ## 12. Limitations
 
-- Phase 1 covers the P&L. The Balance Sheet keeps the fixed v1 structure. Balance Sheet templates can be created as Drafts but not activated.
 - Formulas are sums of line codes. A subtraction is expressed by the sign of the amount, which is how every v1 formula works; no constants and no other operators.
 - A combined report needs one template version for all its companies. There is no group template or group mapping yet.
 - Ratio rows show their values in the % columns ("Show Ratios").
@@ -281,10 +280,21 @@ Net profit (Actual, Plan, Last Year) was identical in every case. The template a
 - The university dry run has not been run against a copy of the university's database: none is available here. Until it is, no university row is Ready. The account names were checked only against an Account export (114/115 found).
 - The Manufacturing before/after comparison (84 cases) was run for Phase 1. This round does not change any calculation. Its effect on the report is covered by the seeded-v1 test and the full suite.
 
-## 13. Phase 2 plan (Balance Sheet)
+## 13. Balance Sheet templates (0.2.0)
 
-1. Add Balance Sheet line roles: Total Assets, Total Equity and Liabilities, Difference, Current Year Profit, Unclosed Prior Years Profit, and Unclassified Asset, Liability and Equity. Add a line side (asset/credit) to replace `BS_CREDIT_SIDE`, and allow formula terms with a sign for the difference line.
-2. Seed "Manufacturing v1 Balance Sheet" from `BS_ROWS`, `BS_TOTALS` and `BS_CREDIT_SIDE`, with the same hash check as the P&L seed. Add an optional **Balance Sheet Template** link on the mapping.
-3. Make `balance_sheet.py` build its lines from the definition. Keep its readers: closing balances (not period movements), current-year profit from the P&L, retained earnings, unclosed prior-year profit and natural signs.
-4. Validation: every asset-root line reaches Total Assets once; every liability and equity line reaches Total Equity and Liabilities once. At report time, refuse the statement if Total Assets − Total Equity and Liabilities differs from the independent root-type balance check.
-5. Tests: compare the Manufacturing Balance Sheet before and after on the same fixtures, and add a university Balance Sheet.
+`advanced_statements/balance_template.py` reads a Financial Statement Template of type Balance Sheet.
+
+- A mapping without a **Balance Sheet Template** uses the built-in structure, figure for figure what it showed before,
+  and keeps its configuration hash. The migration adds the Active template *Balance Sheet v1*, equal to it, to
+  duplicate. It is selected on no mapping.
+- Codes start with `BS_`, so they never meet the codes of a P&L template.
+- Protected lines (System Role): *Total Assets* and *Total Equity and Liabilities* (Totals); *Profit for the Year*,
+  *Unclosed Prior Profit*, *Balance Difference* and the three *Unclassified* lines (System). *Cash Line* (Mapped) is
+  optional: it is the line compared with Cash Management.
+- The side of a line is not typed. It follows from the total the line reaches: every line that receives amounts must
+  reach exactly one of the two totals, exactly once. A liability account mapped to an assets line, or the reverse,
+  reduces that line.
+- Formulas only add. The difference, assets less equity and liabilities, is calculated and cannot be changed.
+- No ratios, reversed signs or Detail Only lines.
+- A mapping has no effective dates. To show past dates on a new structure beside the old one, keep both templates and
+  compare the reports; a prepared report is marked outdated when its mapping changes.

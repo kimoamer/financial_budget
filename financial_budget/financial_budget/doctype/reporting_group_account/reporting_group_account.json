@@ -1,0 +1,63 @@
+{
+ "actions": [],
+ "creation": "2026-12-20 01:20:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "account",
+  "counterpart",
+  "kind"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "ignore_user_permissions": 1
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "label": "Account",
+   "options": "Account",
+   "ignore_user_permissions": 1,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "counterpart",
+   "fieldtype": "Link",
+   "label": "With Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "ignore_user_permissions": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Balances\nInvestment and Capital",
+   "default": "Balances",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "For income and expense accounts it has no effect"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-20 01:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Reporting Group Account",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

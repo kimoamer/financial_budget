@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\": \"fb-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Overview</b></span>\", \"col\": 12}}, {\"id\": \"fb-s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Profit and Loss Statement\", \"col\": 3}}, {\"id\": \"fb-s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Balance Sheet\", \"col\": 3}}, {\"id\": \"fb-s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cash Flow\", \"col\": 3}}, {\"id\": \"fb-s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budget Variance Report\", \"col\": 3}}, {\"id\": \"fb-s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budgeted Balance Sheet\", \"col\": 3}}, {\"id\": \"fb-s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budget\", \"col\": 3}}, {\"id\": \"fb-sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"fb-c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Financial Budgets\", \"col\": 4}}, {\"id\": \"fb-c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Balance Sheet Planning\", \"col\": 4}}, {\"id\": \"fb-c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Cash Flow Planning\", \"col\": 4}}, {\"id\": \"fb-c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Financial Reports\", \"col\": 4}}, {\"id\": \"fb-c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}, {\"id\": \"fb-c5\", \"type\": \"card\", \"data\": {\"card_name\": \"Advanced Statements\", \"col\": 4}}]",
+ "content": "[{\"id\": \"fb-h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Overview</b></span>\", \"col\": 12}}, {\"id\": \"fb-s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Profit and Loss Statement\", \"col\": 3}}, {\"id\": \"fb-s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Balance Sheet\", \"col\": 3}}, {\"id\": \"fb-s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Cash Flow\", \"col\": 3}}, {\"id\": \"fb-s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budget Variance Report\", \"col\": 3}}, {\"id\": \"fb-s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budgeted Balance Sheet\", \"col\": 3}}, {\"id\": \"fb-s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Budget\", \"col\": 3}}, {\"id\": \"fb-sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"fb-cp\", \"type\": \"card\", \"data\": {\"card_name\": \"Planning\", \"col\": 4}}, {\"id\": \"fb-c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Financial Budgets\", \"col\": 4}}, {\"id\": \"fb-c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Balance Sheet Planning\", \"col\": 4}}, {\"id\": \"fb-c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Cash Flow Planning\", \"col\": 4}}, {\"id\": \"fb-c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Financial Reports\", \"col\": 4}}, {\"id\": \"fb-c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Settings\", \"col\": 4}}, {\"id\": \"fb-c5\", \"type\": \"card\", \"data\": {\"card_name\": \"Advanced Statements\", \"col\": 4}}, {\"id\": \"fbgroup01\", \"type\": \"card\", \"data\": {\"card_name\": \"Group of Companies\", \"col\": 4}}]",
  "creation": "2026-11-08 10:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -12,6 +12,58 @@
  "is_hidden": 0,
  "label": "Financial Budget",
  "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Planning",
+   "link_count": 4,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Plan Version",
+   "link_count": 0,
+   "link_to": "Plan Version",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Plan Comparison",
+   "link_count": 0,
+   "link_to": "Plan Comparison",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Plan Release",
+   "link_count": 0,
+   "link_to": "Plan Release",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Planning Schedule",
+   "link_count": 0,
+   "link_to": "Planning Schedule",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
   {
    "hidden": 0,
    "is_query_report": 0,
@@ -76,9 +128,31 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Cash Flow Planning",
-   "link_count": 1,
+   "link_count": 3,
    "onboard": 0,
    "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Cash Plan",
+   "link_count": 0,
+   "link_to": "Cash Plan",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Cash Timing",
+   "link_count": 0,
+   "link_to": "Cash Timing",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   },
   {
    "dependencies": "",
@@ -129,6 +203,47 @@
    "link_count": 0,
    "link_to": "Cash Flow",
    "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Group of Companies",
+   "link_count": 3,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Group Statement",
+   "link_count": 0,
+   "link_to": "Group Statement",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Intercompany Matching",
+   "link_count": 0,
+   "link_to": "Intercompany Matching",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "dependencies": "",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Reporting Group",
+   "link_count": 0,
+   "link_to": "Reporting Group",
+   "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
   },
@@ -215,7 +330,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-11 13:00:00.000000",
+ "modified": "2026-12-20 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Financial Budget",

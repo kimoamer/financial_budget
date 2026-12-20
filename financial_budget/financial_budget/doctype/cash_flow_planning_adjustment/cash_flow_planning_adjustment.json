@@ -16,6 +16,7 @@
   "currency",
   "account",
   "description",
+  "budgeted_balance_sheet",
   "amended_from"
  ],
  "fields": [
@@ -95,6 +96,17 @@
    "reqd": 1
   },
   {
+   "fieldname": "budgeted_balance_sheet",
+   "fieldtype": "Link",
+   "label": "Budgeted Balance Sheet",
+   "options": "Budgeted Balance Sheet",
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1,
+   "depends_on": "budgeted_balance_sheet",
+   "description": "Set when a Cash Plan made this adjustment"
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
@@ -106,7 +118,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-11-08 10:00:00.000000",
+ "modified": "2026-12-20 00:10:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Cash Flow Planning Adjustment",

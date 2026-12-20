@@ -15,6 +15,8 @@
   "show_variance_pct_by_default",
   "display_zero_budget_accounts",
   "enable_budget_charts",
+  "planning_section",
+  "separate_plan_approver",
   "status_section",
   "integration_status"
  ],
@@ -79,6 +81,18 @@
    "label": "Enable Budget Charts"
   },
   {
+   "fieldname": "planning_section",
+   "fieldtype": "Section Break",
+   "label": "Planning"
+  },
+  {
+   "default": "1",
+   "description": "Whoever prepared a plan version, or asked for a change in it, cannot approve it",
+   "fieldname": "separate_plan_approver",
+   "fieldtype": "Check",
+   "label": "Separate Plan Approver"
+  },
+  {
    "collapsible": 1,
    "fieldname": "status_section",
    "fieldtype": "Section Break",
@@ -92,7 +106,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-08 10:00:00.000000",
+ "modified": "2026-12-19 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Financial Budget Settings",

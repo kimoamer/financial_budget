@@ -1,0 +1,379 @@
+{
+ "actions": [],
+ "autoname": "CPL-.YYYY.-.#####",
+ "creation": "2026-12-20 00:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_version",
+  "company",
+  "fiscal_year",
+  "scenario",
+  "cb_main",
+  "status",
+  "previous_plan",
+  "cutoff_date",
+  "currency",
+  "sb_items",
+  "items",
+  "sb_result",
+  "months",
+  "sb_review",
+  "problems",
+  "gaps",
+  "gaps_accepted",
+  "gaps_reason",
+  "cb_review",
+  "lowest_cash",
+  "closing_cash",
+  "after_year",
+  "sb_release",
+  "balance_sheet",
+  "cb_release",
+  "to_treasury",
+  "control_mode",
+  "cash_budget",
+  "cash_budget_revision",
+  "sb_lines",
+  "lines",
+  "fingerprint",
+  "gaps_key",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_version",
+   "fieldtype": "Link",
+   "label": "Plan Version",
+   "options": "Plan Version",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Link",
+   "label": "Fiscal Year",
+   "options": "Fiscal Year",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "scenario",
+   "fieldtype": "Data",
+   "label": "Scenario",
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nBlocked\nReady\nActive\nSuperseded\nReversed",
+   "default": "Draft",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "previous_plan",
+   "fieldtype": "Link",
+   "label": "Replaces",
+   "options": "Cash Plan",
+   "no_copy": 1,
+   "depends_on": "previous_plan",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cutoff_date",
+   "fieldtype": "Date",
+   "label": "Last Closed Month",
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_items",
+   "fieldtype": "Section Break",
+   "label": "Other Receipts and Payments",
+   "description": "What is not income or expense: loans, capital, purchase of assets, deposits. Income and expense come from the plan."
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "options": "Cash Plan Item"
+  },
+  {
+   "fieldname": "sb_result",
+   "fieldtype": "Section Break",
+   "label": "Cash by Month"
+  },
+  {
+   "fieldname": "months",
+   "fieldtype": "Table",
+   "options": "Cash Plan Month",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_review",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "problems",
+   "fieldtype": "Small Text",
+   "label": "To Resolve",
+   "no_copy": 1,
+   "depends_on": "problems",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps",
+   "fieldtype": "Small Text",
+   "label": "To Confirm",
+   "no_copy": 1,
+   "depends_on": "gaps",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_accepted",
+   "fieldtype": "Check",
+   "label": "These Points Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps"
+  },
+  {
+   "fieldname": "gaps_reason",
+   "fieldtype": "Small Text",
+   "label": "Why They Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps_accepted",
+   "mandatory_depends_on": "gaps_accepted"
+  },
+  {
+   "fieldname": "cb_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "lowest_cash",
+   "fieldtype": "Currency",
+   "label": "Lowest Month-End Cash",
+   "options": "currency",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "closing_cash",
+   "fieldtype": "Currency",
+   "label": "Cash at Year End",
+   "options": "currency",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "after_year",
+   "fieldtype": "Currency",
+   "label": "Due After the Year, Net",
+   "options": "currency",
+   "no_copy": 1,
+   "description": "Planned receipts less payments that fall after the year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_release",
+   "fieldtype": "Section Break",
+   "label": "Where It Goes on Submit"
+  },
+  {
+   "fieldname": "balance_sheet",
+   "fieldtype": "Link",
+   "label": "Budgeted Balance Sheet",
+   "options": "Budgeted Balance Sheet",
+   "no_copy": 1,
+   "description": "Made on submit. It fills the plan column of the balance sheet and cash flow.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_release",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "to_treasury",
+   "fieldtype": "Check",
+   "label": "Also Set the Cash Budget",
+   "description": "In Cash Management, where payments are checked against it"
+  },
+  {
+   "fieldname": "control_mode",
+   "fieldtype": "Select",
+   "label": "If the Cash Budget Is Passed",
+   "options": "Warn\nAllow with Reason\nStop",
+   "default": "Warn",
+   "depends_on": "to_treasury"
+  },
+  {
+   "fieldname": "cash_budget",
+   "fieldtype": "Data",
+   "label": "Cash Budget Set",
+   "no_copy": 1,
+   "depends_on": "cash_budget",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cash_budget_revision",
+   "fieldtype": "Data",
+   "label": "Cash Budget Revision",
+   "no_copy": 1,
+   "depends_on": "cash_budget_revision",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_lines",
+   "fieldtype": "Section Break",
+   "label": "Details",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "options": "Cash Plan Line",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fingerprint",
+   "fieldtype": "Data",
+   "label": "Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_key",
+   "fieldtype": "Data",
+   "label": "Points Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Cash Plan",
+   "no_copy": 1,
+   "hidden": 1,
+   "print_hide": 1,
+   "search_index": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-20 00:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Cash Plan",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "search_fields": "plan_version,company,fiscal_year,scenario",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Orange",
+   "title": "Blocked"
+  },
+  {
+   "color": "Blue",
+   "title": "Ready"
+  },
+  {
+   "color": "Green",
+   "title": "Active"
+  },
+  {
+   "color": "Gray",
+   "title": "Superseded"
+  },
+  {
+   "color": "Red",
+   "title": "Reversed"
+  }
+ ],
+ "track_changes": 1
+}

@@ -2,6 +2,8 @@
 
 Budgets, variances and planned statements inside the standard ERPNext financial reports.
 
+Monthly planning from closed actual figures is in [docs/PLANNING.md](docs/PLANNING.md), several companies together in [docs/GROUP_REPORTING.md](docs/GROUP_REPORTING.md), and what changed in each version in [CHANGELOG.md](CHANGELOG.md).
+
 See [docs/architecture.md](docs/architecture.md), [docs/installation.md](docs/installation.md), [docs/rollback.md](docs/rollback.md) and [docs/inspection.md](docs/inspection.md).
 
 ### Installation

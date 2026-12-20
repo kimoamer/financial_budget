@@ -370,3 +370,682 @@ Rules: {0} {1} rule(s) not in the file were kept.,القواعد: تم الإب�
 An import updates the mapping of its own company only.,الاستيراد يحدّث ربط شركته فقط.
 Preview is for {0} and {1} imports.,المعاينة متاحة لاستيراد {0} و{1} فقط.
 {0} {1} does not exist; an update never creates it.,{0} {1} غير موجود؛ التحديث لا ينشئه.
+No profit and loss entries in these reference months: {0},لا توجد قيود إيراد أو مصروف في شهور المرجع التالية: {0}
+{0} has no profit and loss entries in the reference months,لا توجد للمستند {0} قيود إيراد أو مصروف في شهور المرجع
+Baseline,خط الأساس
+"{0} is disabled or is now a group, and the plan gives it {1}",{0} معطّل أو أصبح مجموعة، والخطة تعطيه {1}
+"{0}, {1}: {2} in the closed months and nothing planned after them",{0}، {1}: مسجّل {2} في الشهور المقفلة ولا شيء مخطط بعدها
+no open month in its period,لا يوجد شهر مفتوح في فترته
+{0} gives nothing to the open months,{0} لا يعطي شيئًا للشهور المفتوحة
+"Assumptions {0} both cover {1}, {2} and neither is more specific",الافتراضات {0} تغطي كلها {1}، {2} ولا يوجد بينها ما هو أكثر تحديدًا
+nothing to lock,لا يوجد ما يُقفل
+no open amount in its scope,لا يوجد مبلغ مفتوح في نطاقه
+"the open amounts add up to zero, so there is nothing to divide by. Choose one account and one cost center, or add an assumption first",مجموع المبالغ المفتوحة صفر، فلا يوجد أساس للتوزيع. اختر حسابًا واحدًا ومركز تكلفة واحدًا، أو أضف افتراضًا أولًا
+"closed and locked amounts are {0}, which passes the target by {1}",المبالغ المقفلة والمثبّتة {0}، وتتجاوز المستهدف بمقدار {1}
+"the locked quantity is {0}, more than the quantity asked for",الكمية المثبّتة {0}، وهي أكبر من الكمية المطلوبة
+"The books are not closed up to {0}, so these figures can still change",الدفاتر غير مقفلة حتى {0}، فقد تتغير هذه الأرقام
+Assumption {0},الافتراض {0}
+Adjustment {0},التعديل {0}
+One-time amount {0},المبلغ غير المتكرر {0}
+Plan Adjustment,تعديل الخطة
+Adjustment,التعديل
+Target Amount,مبلغ مستهدف
+Change by Amount,تغيير بمبلغ
+Change by Percent,تغيير بنسبة
+Quantity and Rate,كمية وسعر
+Lock,تثبيت
+From Month,من شهر
+Blank: from the first open month,فارغ: من أول شهر مفتوح
+Blank: from the start of the year,فارغ: من بداية السنة
+"The period has not started, so there is nothing to compare yet.",لم تبدأ الفترة بعد، فلا يوجد ما يُقارن.
+To Month,إلى شهر
+Blank: to the end of the year,فارغ: إلى نهاية السنة
+"Target Amount covers all the months of this row, closed and locked amounts included",المبلغ المستهدف يشمل كل شهور الصف، بما فيها المقفل والمثبّت
+Closed or Locked,مقفل أو مثبّت
+Requested By,طلبه
+Requested On,تاريخ الطلب
+Plan Exclusion,استبعاد من الأساس
+Blank: the whole document,فارغ: المستند كله
+Effect on Profit,الأثر على الربح
+Plan Line Item,سطر الخطة
+Plan Version,نسخة الخطة
+Kind,النوع
+Locked,مثبّت
+One-Time Amounts,مبالغ غير متكررة
+Quantity Effect,أثر الكمية
+Price Effect,أثر السعر
+Other Assumptions,افتراضات أخرى
+Before Adjustments,قبل التعديلات
+Management Adjustment,تعديل الإدارة
+Quantity Before Adjustments,الكمية قبل التعديلات
+Rate Before Adjustments,السعر قبل التعديلات
+Plan Rule,افتراض الخطة
+Growth,نمو
+Monthly Amount,مبلغ شهري
+Total Amount,مبلغ إجمالي
+Source of the Assumption,مصدر الافتراض
+"Contract, decision or study behind this figure",العقد أو القرار أو الدراسة وراء هذا الرقم
+Quantity Change %,تغير الكمية %
+Price Change %,تغير السعر %
+For all the months of this row,لكل شهور الصف
+Blank: equal months,فارغ: شهور متساوية
+"Choose the year and the last closed month, then save: the plan is calculated from the ledger.",اختر السنة وآخر شهر مقفل ثم احفظ: تُحسب الخطة من الأستاذ.
+This plan cannot be approved yet. See what to resolve below.,لا يمكن اعتماد هذه الخطة بعد. راجع المطلوب حلّه بالأسفل.
+Every save calculates the plan again. Send it for review when it is ready.,كل حفظ يعيد حساب الخطة. أرسلها للمراجعة عندما تكتمل.
+Waiting for approval. Any change takes it back to the preparer.,في انتظار الاعتماد. أي تغيير يعيدها إلى من أعدّها.
+Plan and Actual,الخطة والفعلي
+How the Plan Was Built,كيف تكوّنت الخطة
+Months,الشهور
+Compare Versions,مقارنة نسختين
+Changes From {0},التغيير عن {0}
+Test the Baselines,اختبار خط الأساس
+Send for Review,إرسال للمراجعة
+New Version,نسخة جديدة
+Not enough closed months,شهور مقفلة غير كافية
+"Each baseline estimates {0} to {1} without seeing them. The lower the error, the closer it was.",كل أساس يقدّر الفترة من {0} إلى {1} دون أن يراها. كلما قل الخطأ كان أقرب.
+Error,الخطأ
+Of the Amounts,من المبالغ
+Plan Type,نوع الخطة
+Scenario,السيناريو
+Forecast,توقع
+Blocked,متوقفة
+Calculated,محسوبة
+Under Review,قيد المراجعة
+Approved,معتمدة
+Version Number,رقم النسخة
+Made From,مأخوذة من
+Actual Figures,الأرقام الفعلية
+Last Closed Month,آخر شهر مقفل
+Months up to this date keep their actual figures. Later months are planned.,الشهور حتى هذا التاريخ تبقى بأرقامها الفعلية، وما بعدها يُخطَّط.
+Same Months: each month from the same month of the reference year. Monthly Average: the average of the reference months.,نفس الشهور: كل شهر من نظيره في سنة المرجع. متوسط شهري: متوسط شهور المرجع.
+Same Months,نفس الشهور
+Monthly Average,متوسط شهري
+Reference From,المرجع من
+Whole closed months of one fiscal year. Blank: chosen from the two fields beside it.,شهور كاملة ومقفلة من سنة مالية واحدة. فارغ: تُحدد من الحقلين المجاورين.
+Reference To,المرجع إلى
+One-Time Amounts Left Out of the Baseline,مبالغ غير متكررة مستبعدة من الأساس
+Assumptions,الافتراضات
+"The most specific row applies to each amount, once. An amount without a row keeps its baseline.",يُطبق على كل مبلغ الصف الأكثر تحديدًا مرة واحدة. المبلغ الذي لا يغطيه صف يبقى على أساسه.
+Management Adjustments,تعديلات الإدارة
+"Applied in order, after the assumptions. Closed months and locked amounts never change.",تُطبق بالترتيب بعد الافتراضات. الشهور المقفلة والمبالغ المثبّتة لا تتغير.
+Planned Income,الإيراد المخطط
+Planned Expense,المصروف المخطط
+Profit Before Adjustments,الربح قبل التعديلات
+Planned Profit,الربح المخطط
+To Resolve,مطلوب حلّه
+To Confirm,مطلوب تأكيده
+These Points Are Accepted,هذه النقاط مقبولة
+Why They Are Accepted,سبب القبول
+Approved By,اعتمدها
+Approved On,تاريخ الاعتماد
+Software Versions,إصدارات البرامج
+"Company, year, type and scenario name this plan. Make another plan to change them.",الشركة والسنة والنوع والسيناريو هي هوية الخطة. أنشئ خطة أخرى لتغييرها.
+Last Closed Month must be the last day of a month in a fiscal year of {0},يجب أن يكون آخر شهر مقفل هو آخر يوم في شهر من سنة مالية للشركة {0}
+Last Closed Month must be over,يجب أن يكون آخر شهر مقفل قد انتهى
+"Every month of {0} is closed, so nothing is left to plan",كل شهور {0} مقفلة، فلا يوجد ما يُخطَّط
+The reference must be whole months of one fiscal year,يجب أن يكون المرجع شهورًا كاملة من سنة مالية واحدة
+The reference months must be closed: choose months up to {0},يجب أن تكون شهور المرجع مقفلة: اختر شهورًا حتى {0}
+"The reference has no single closed month for: {0}. Choose other months, or Monthly Average.",لا يوجد في المرجع شهر مقفل واحد يقابل: {0}. اختر شهورًا أخرى أو المتوسط الشهري.
+{0} has no fiscal year before {1}. Choose the reference months.,لا توجد للشركة {0} سنة مالية قبل {1}. اختر شهور المرجع.
+"{0}, row {1}",{0}، الصف {1}
+{0}: {1} does not belong to {2},{0}: {1} لا يتبع {2}
+{0}: {1} is a group; choose one under it,{0}: {1} مجموعة؛ اختر ما تحتها
+{0}: {1} is not an income or expense account,{0}: {1} ليس حساب إيراد أو مصروف
+{0}: choose an account and a cost center,{0}: اختر حسابًا ومركز تكلفة
+{0}: choose an account or a group of accounts; income and expense do not add up,{0}: اختر حسابًا أو مجموعة حسابات؛ الإيراد والمصروف لا يُجمعان
+{0} is left out twice,{0} مستبعد مرتين
+{0}: From Month must be the first day of a month of {1},{0}: «من شهر» يجب أن يكون أول يوم في شهر من {1}
+{0}: To Month must be the last day of a month of {1},{0}: «إلى شهر» يجب أن يكون آخر يوم في شهر من {1}
+{0}: From Month is after To Month,{0}: «من شهر» بعد «إلى شهر»
+Not ready for approval,غير جاهزة للاعتماد
+"Accept these points with a reason, or resolve them.",اقبل هذه النقاط مع ذكر السبب، أو عالجها.
+Points to confirm,نقاط للتأكيد
+Send the plan for review first,أرسل الخطة للمراجعة أولًا
+"You prepared this plan or asked for a change in it, so someone else must approve it. The setting Separate Plan Approver controls this.",أنت من أعدّ هذه الخطة أو طلب تعديلًا فيها، فيجب أن يعتمدها شخص آخر. يتحكم في ذلك إعداد «معتمد مستقل للخطة».
+Another approver is needed,مطلوب معتمد آخر
+The ledger or the plan changed since it was sent for review. Calculate it again and review the new figures.,تغيّر الأستاذ أو الخطة بعد إرسالها للمراجعة. أعد حسابها وراجع الأرقام الجديدة.
+The plan is out of date,الخطة غير محدّثة
+"A plan is calculated from the whole ledger of the company, and your access is limited to a part of it.",تُحسب الخطة من أستاذ الشركة كله، وصلاحيتك مقصورة على جزء منه.
+Planning,التخطيط
+Separate Plan Approver,معتمد مستقل للخطة
+"Whoever prepared a plan version, or asked for a change in it, cannot approve it",من أعدّ نسخة خطة أو طلب تعديلًا فيها لا يعتمدها
+Compare With,المقارنة مع
+Plan Comparison,مقارنة الخطة
+Choose a plan version,اختر نسخة خطة
+Choose the version to compare with,اختر النسخة التي تقارن بها
+Both versions must be of one company and one fiscal year,يجب أن تكون النسختان لشركة واحدة وسنة مالية واحدة
+Plan Version {0} does not exist,نسخة الخطة {0} غير موجودة
+"Your access is limited by {0}, which this report cannot apply to a plan.",صلاحيتك مقيدة حسب {0}، ولا يستطيع هذا التقرير تطبيق ذلك على الخطة.
+You do not have access to any of these cost centers.,ليست لك صلاحية على أي من مراكز التكلفة هذه.
+Choose dates inside fiscal year {0},اختر تواريخ داخل السنة المالية {0}
+Profit,الربح
+No Cost Center,بدون مركز تكلفة
+No Plan,لا توجد خطة
+Effect,الأثر
+(Actual),(فعلي)
+"{0}, revision {1}, {2}. {3} to {4}. Months up to {5} are actual figures.",{0}، النسخة {1}، {2}. من {3} إلى {4}. الشهور حتى {5} أرقام فعلية.
+This version is not approved.,هذه النسخة غير معتمدة.
+"The period is not over, so its actual figures are still growing.",الفترة لم تنتهِ، فأرقامها الفعلية ما زالت تزيد.
+Amounts are profit: income less expense.,المبالغ هي الربح: الإيراد ناقص المصروف.
+Only the cost centers chosen or allowed to you are included.,يشمل التقرير مراكز التكلفة المختارة أو المسموح لك بها فقط.
+Closed Months,الشهور المقفلة
+Management,الإدارة
+Ledger,الأستاذ
+Variance,الانحراف
+Template change: compatibility,تغيير القالب: مدى التوافق
+Compatible P&L rules: {0}. Compatible Balance Sheet rules: {1}.,قواعد قائمة الدخل المتوافقة: {0}. قواعد الميزانية العمومية المتوافقة: {1}.
+Rules requiring remapping before saving:,قواعد تحتاج إعادة ربط قبل الحفظ:
+(line not in the template),(البند غير موجود في القالب)
+({0} account not allowed),(حساب من نوع {0} غير مسموح)
+Manufacturing v1,قالب التصنيع، الإصدار 1
+Structure of the Advanced P&L. Empty: the built-in Manufacturing v1.,هيكل قائمة الدخل المتقدمة. عند تركه فارغًا يُستخدم قالب التصنيع المدمج.
+"Structure of the Advanced Balance Sheet. Empty: the built-in structure, the same as Balance Sheet v1.",هيكل الميزانية العمومية المتقدمة. عند تركه فارغًا يُستخدم الهيكل المدمج، وهو نفسه Balance Sheet v1.
+P&L Template {0} must be an Active Profit and Loss template.,قالب قائمة الدخل {0} يجب أن يكون قالب أرباح وخسائر ساريًا.
+Balance Sheet Template {0} must be an Active Balance Sheet template.,قالب الميزانية العمومية {0} يجب أن يكون قالب ميزانية عمومية ساريًا.
+"A Mapped line of the P&L Template, or a Balance Sheet line.",بند مربوط من قالب قائمة الدخل أو من قالب الميزانية العمومية.
+No problems,لا توجد مشكلات
+Preview: {0},معاينة: {0}
+"Once active, the lines of this version are fixed. Activate?",بعد التفعيل تثبت بنود هذا الإصدار. هل تريد التفعيل؟
+New version of {0},إصدار جديد من {0}
+Replace the current lines,استبدال البنود الحالية
+{0} lines imported,تم استيراد {0} بند
+Statement Type,نوع القائمة
+Lines can change only in Draft. An Active or Archived version is fixed: change it through a new version.,تتغير البنود في المسودة فقط. الإصدار الساري أو المؤرشف ثابت، ويكون تغييره بإصدار جديد.
+Row order is the report order.,ترتيب الصفوف هو ترتيب التقرير.
+A published version cannot go back to Draft. Create a new version.,لا يعود الإصدار المنشور إلى مسودة. أنشئ إصدارًا جديدًا.
+"Template {0} is {1}: its lines are fixed, so reports and mappings using it never change silently. Create a new version to change it.",القالب {0} حالته {1}، وبنوده ثابتة حتى لا تتغير التقارير والخرائط المرتبطة به دون علم. أنشئ إصدارًا جديدًا لتغييره.
+The template cannot be activated:,لا يمكن تفعيل القالب:
+{0} is the built-in template of existing mappings.,{0} هو القالب المدمج للخرائط الموجودة.
+Lines can be imported into a Draft template only.,تُستورد البنود في قالب مسودة فقط.
+The first row must name the columns: {0}. Unknown: {1},الصف الأول يجب أن يحمل أسماء الأعمدة: {0}. غير معروف: {1}
+accounts: {0},الحسابات: {0}
+"Stable identifier, e.g. TUITION. Mapping rules and formulas use it; renaming the label never changes it.",رمز ثابت مثل TUITION. تستخدمه قواعد الربط والمعادلات، ولا يغيّره تعديل المسمى.
+Line Label,مسمى البند
+Line Type,نوع البند
+Mapped,مربوط
+Ratio,نسبة
+System Role,دور النظام
+"Protected lines. Profit and Loss: the final result and the lines of unmapped accounts. Balance Sheet: the two totals, the profit lines, the difference, the lines of unmapped accounts, and optionally the cash line.",بنود محمية. في قائمة الدخل: صافي النتيجة وبنود الحسابات غير المربوطة. في الميزانية العمومية: الإجماليان وبنود الربح والفرق وبنود الحسابات غير المربوطة، وبند النقدية اختياري.
+Net Result,صافي النتيجة
+Profit for the Year,ربح السنة
+Unclosed Prior Profit,أرباح سابقة غير مقفلة
+Unclassified Asset,أصول غير مصنفة
+Unclassified Liability,التزامات غير مصنفة
+Balance Difference,فرق التوازن
+Cash Line,بند النقدية
+Parent Line,البند الأب
+Code of a Heading above it (presentation only: amounts are never rolled up to a heading).,رمز عنوان يعلوه. للعرض فقط، ولا تُجمع المبالغ في العنوان.
+Allowed Account Roots,جذور الحسابات المسموحة
+"Income, Expense, or for a Balance Sheet: Asset, Liability, Equity (comma separated).",Income أو Expense، وفي الميزانية العمومية Asset أو Liability أو Equity، مفصولة بفاصلة.
+Display Sign,إشارة العرض
+Presentation only. Reversed shows a cost or deduction as a positive number.,للعرض فقط. «معكوسة» تُظهر التكلفة أو الخصم رقمًا موجبًا.
+Reversed,معكوسة
+Formula,المعادلة
+"Line codes joined by +, e.g. TOTAL_REVENUE + SCHOLARSHIP. Amounts carry their sign: a cost is already negative.",رموز بنود بينها علامة +، مثل TOTAL_REVENUE + SCHOLARSHIP. المبالغ تحمل إشارتها، والتكلفة سالبة أصلًا.
+Numerator Line,بند البسط
+Denominator Line,بند المقام
+On a Ratio line: the denominator. On another line: the base of its % column.,في بند النسبة: المقام. في غيره: أساس عمود النسبة المئوية.
+Ratio Label,مسمى النسبة
+Indent,المسافة البادئة
+Hide If Zero,إخفاء عند الصفر
+Plan is hidden: {0}.,الخطة مخفية: {0}.
+Row {0} ({1}),الصف {0} ({1})
+{0}: the code of a Balance Sheet line starts with {1}.,{0}: رمز بند الميزانية العمومية يبدأ بـ {1}.
+{0}: the Line Label is missing.,{0}: مسمى البند ناقص.
+{0}: a Balance Sheet has no {1} lines.,{0}: لا يوجد في الميزانية العمومية بند من نوع {1}.
+{0}: a Mapped line needs its Allowed Account Roots.,{0}: البند المربوط يحتاج جذور الحسابات المسموحة.
+{0}: {1} cannot be shown in a Balance Sheet; use {2}.,{0}: لا يظهر {1} في الميزانية العمومية. استخدم {2}.
+{0}: only Mapped lines take Allowed Account Roots.,{0}: جذور الحسابات للبنود المربوطة فقط.
+{0}: a Total needs a Formula.,{0}: الإجمالي يحتاج معادلة.
+{0}: only Total lines take a Formula.,{0}: المعادلة لبنود الإجمالي فقط.
+{0}: {1} does not fit a {2} line here.,{0}: الدور {1} لا يناسب بندًا من نوع {2} هنا.
+{0}: a System line needs its System Role.,{0}: بند النظام يحتاج دور النظام.
+"{0}: Reversed, ratios and Detail Only are for Profit and Loss templates.",{0}: الإشارة المعكوسة والنسب و«تفصيلي فقط» لقوالب قائمة الدخل.
+{0}: Parent Line {1} must be another Heading.,{0}: البند الأب {1} يجب أن يكون عنوانًا آخر.
+The template needs exactly one {0} line; it has {1}.,يحتاج القالب بندًا واحدًا بالضبط بدور {0}، والموجود {1}.
+Row {0} ({1}): the Balance Difference belongs to no total.,الصف {0} ({1}): فرق التوازن لا يدخل في أي إجمالي.
+"Row {0} ({1}): the line must reach either {2} or {3}, once; it reaches {4}.",الصف {0} ({1}): يجب أن يصل البند إلى {2} أو {3} مرة واحدة. وصوله الحالي: {4}.
+both,الاثنان
+neither,لا يصل لأي منهما
+Template {0} cannot be used:,لا يمكن استخدام القالب {0}:
+Both templates use the line codes {0}. Choose templates whose codes differ.,القالبان يستخدمان رموز البنود نفسها: {0}. اختر قالبين رموزهما مختلفة.
+These rules do not fit P&L template {0} and Balance Sheet template {1}; remap them:,هذه القواعد لا تناسب قالب قائمة الدخل {0} وقالب الميزانية العمومية {1}. أعد ربطها:
+Row {0}: {1} → {2} is not a line of the template,الصف {0}: {1} ← {2} ليس بندًا في القالب
+Add the statement lines.,أضف بنود القائمة.
+no code,بدون رمز
+"{0}: the Line Code must be capitals, digits and _ and start with a letter.",{0}: رمز البند حروف إنجليزية كبيرة وأرقام و_ ويبدأ بحرف.
+{0}: duplicate Line Code; also row {1}.,{0}: رمز البند مكرر في الصف {1}.
+{0}: the code is reserved for the Balance Sheet.,{0}: الرمز محجوز للميزانية العمومية.
+{0}: {1} is for Balance Sheet templates.,{0}: الدور {1} لقوالب الميزانية العمومية.
+{0}: the Formula must be line codes joined by +; amounts already carry their sign (a cost is negative).,{0}: المعادلة رموز بنود بينها علامة +، والمبالغ تحمل إشارتها (التكلفة سالبة).
+{0}: the Formula refers to the line itself.,{0}: المعادلة تشير إلى البند نفسه.
+"{0}: the Formula refers to {1}, which is not a line with amounts.",{0}: المعادلة تشير إلى {1} وهو ليس بندًا له مبالغ.
+{0}: the Formula names {1} more than once.,{0}: المعادلة تذكر {1} أكثر من مرة.
+Circular formulas: {0}.,معادلات دائرية: {0}.
+Row {0} ({1}): {2} is counted more than once in this total.,الصف {0} ({1}): البند {2} محسوب أكثر من مرة في هذا الإجمالي.
+Row {0} ({1}): the Net Result leaves out {2}; every amount must reach it once.,الصف {0} ({1}): صافي النتيجة لا يشمل {2}. يجب أن يصل إليه كل مبلغ مرة واحدة.
+Balance at {0}; template {1}; mapping {2}; plan: Budgeted Balance Sheet scenario Base.,الأرصدة في {0}. القالب {1}. بصمة الربط {2}. الخطة: الميزانية العمومية المخططة، السيناريو الأساسي.
+Not requested,غير مطلوب
+No problems: the template can be activated.,لا توجد مشكلات: يمكن تفعيل القالب.
+Formula / Accounts,المعادلة / الحسابات
+Former Balance Sheet Structure,هيكل الميزانية العمومية السابق
+Incomplete,غير مكتمل
+Complete,مكتمل
+Cash Management not installed,إدارة النقدية غير مثبتة
+No Cash Line,لا يوجد بند نقدية
+Scope Difference,فرق في النطاق
+Matched,مطابق
+"Closed months differ from {0} by {1} in all, without signs: {2}",الشهور المقفلة تختلف عن {0} بإجمالي {1} دون اعتبار الإشارة: {2}
+ and {0} more, و{0} غيرها
+a Budget cannot hold these months,لا تستطيع الموازنة القياسية تمثيل هذه الشهور
+"Not released, {0}: {1}",لم يُنشر، {0}: {1}
+"Planned at zero, and ERPNext does not check a limit of zero: {0}",المخطط صفر، وERPNext لا يراقب حدًا قيمته صفر: {0}
+{0} limits differ between months. ERPNext will hold their total for the year and spread it evenly,{0} حد تختلف قيمته بين الشهور. سيحفظ ERPNext إجماليها للسنة ويوزعه بالتساوي
+The plan has no amount to release,لا يوجد في الخطة مبلغ للنشر
+the months cancel out,الشهور تلغي بعضها
+a negative limit would stop every expense,حد سالب سيوقف كل مصروف
+These Budgets already limit the same accounts and cost centers. Cancel or delete them first: {0},هذه الموازنات تحد الحسابات والمراكز نفسها. ألغها أو احذفها أولًا: {0}
+"Budgets on a cost center above or below these, for the same accounts, stay in force: {0}",تبقى سارية موازنات على مركز أعلى أو أدنى للحسابات نفسها: {0}
+"The saved Budgets do not match the plan, so nothing was released: {0}",الموازنات المحفوظة لا تطابق الخطة، فلم يُنشر شيء: {0}
+Choose an approved plan and save. Nothing changes until you submit.,اختر خطة معتمدة واحفظ. لا يتغير شيء قبل الاعتماد.
+This plan cannot be released yet. See what to resolve below.,لا يمكن نشر هذه الخطة بعد. راجع المطلوب حله بالأسفل.
+Submitting replaces the limits of {0} with these.,الاعتماد يستبدل حدود {0} بهذه الحدود.
+Submitting puts these limits in force.,الاعتماد يجعل هذه الحدود سارية.
+These limits are in force. Cancelling this release puts the ones before it back.,هذه الحدود سارية. إلغاء هذا النشر يعيد الحدود السابقة.
+Plan Release,نشر الخطة
+Ready,جاهز
+Superseded,حل محله غيره
+Replaces,يحل محل
+Limits,الحدود
+ERPNext checks the expense limits on new entries as soon as this is submitted. Income limits are for the reports.,يراقب ERPNext حدود المصروف على القيود الجديدة فور الاعتماد. حدود الإيراد للتقارير.
+Limits For,الحدود على مستوى
+"Every Month: accounts with the same monthly shares go in one Budget, so there can be many. Year Only: one Budget for each cost center, and ERPNext spreads it evenly over the months.",كل شهر: تجتمع الحسابات المتفقة في نسب الشهور في موازنة واحدة، فقد يكثر العدد. السنة فقط: موازنة واحدة لكل مركز تكلفة، ويوزعها ERPNext على الشهور بالتساوي.
+Every Month,كل شهر
+Year Only,السنة فقط
+Also Check Material Requests and Purchase Orders,راقب طلبات المواد وأوامر الشراء أيضًا
+If the Year's Limit Is Passed,عند تجاوز حد السنة
+If the Limit to Date Is Passed,عند تجاوز الحد حتى تاريخه
+Check Before Release,الفحص قبل النشر
+Released Income,الإيراد المنشور
+Released Expense,المصروف المنشور
+Not Released,غير منشور
+"Plan amounts ERPNext cannot hold as a limit, without their signs",مبالغ في الخطة لا يستطيع ERPNext حفظها كحد، دون اعتبار الإشارة
+Points Fingerprint,بصمة النقاط
+Fingerprint,البصمة
+{0} is not approved,{0} غير معتمدة
+"{0} is a forecast, and a forecast does not change the limits",{0} توقع، والتوقع لا يغير الحدود
+{0} is newer than this plan and approved,{0} أحدث من هذه الخطة ومعتمدة
+{0} already released this plan; its Budgets will be replaced,سبق نشر هذه الخطة في {0}، وستُستبدل موازناته
+The closed months changed after the plan was approved. Make a new version and review it,تغيرت الشهور المقفلة بعد اعتماد الخطة. أنشئ نسخة جديدة وراجعها
+You need the right to {0} {1},تحتاج صلاحية {0} على {1}
+Not ready for release,غير جاهز للنشر
+"Release failed, and the limits did not change",فشل النشر ولم تتغير الحدود
+"Reversal failed, and the limits did not change",فشل الإلغاء ولم تتغير الحدود
+{0} Budgets are being written in the background. A failure is noted in the comments here.,جارٍ كتابة {0} موازنة في الخلفية. إن حدث فشل يُسجل في التعليقات هنا.
+Only the active release can be reversed,لا يُلغى إلا النشر الساري
+Plan Release Target,وجهة نشر الخطة
+The limits in force come from this plan: {0}.,الحدود السارية من هذه الخطة: {0}.
+Release the Limits,نشر الحدود
+Planning Schedule,جدول التخطيط الآلي
+Assign Drafts To,إسناد المسودات إلى
+Gets a task for every draft. Drafts still need review and approval.,تصله مهمة لكل مسودة. تظل المسودة بحاجة إلى مراجعة واعتماد.
+Last Run,آخر تشغيل
+Last Result,آخر نتيجة
+Rolling Forecast,التوقع المتجدد
+Make a Forecast After Each Month Is Closed,أنشئ توقعًا بعد إقفال كل شهر
+"Closed means frozen in Accounts Settings, or an Accounting Period or Period Closing Voucher to that date.",الإقفال يعني تجميد الحسابات في إعدادات الحسابات، أو فترة محاسبية أو سند إقفال حتى ذلك التاريخ.
+Next Year's Plan,خطة السنة القادمة
+Make a Draft Plan for Next Year,أنشئ مسودة خطة للسنة القادمة
+Months Before the Year Starts,عدد الشهور قبل بداية السنة
+{0} is not an enabled user,{0} ليس مستخدمًا مفعلًا
+Made {0},تم إنشاء {0}
+Failed: {0},فشل: {0}
+{0}: choose a balance sheet account,{0}: اختر حسابًا من الميزانية العمومية
+{0}: {1} does not fit. Choose a balance sheet account of {2} that is not a group,{0}: الحساب {1} غير مناسب. اختر حساب ميزانية عمومية من شركة {2} وليس مجموعة
+"Every month of {0} is closed, so there is no cash left to plan",كل شهور {0} مقفلة، فلا توجد سيولة متبقية للتخطيط
+"The months between {0} and the start of the year are not in the plan, so the opening balances leave them out",الشهور بين {0} وبداية السنة ليست في الخطة، فأرصدة أول السنة لا تشملها
+"Profit of earlier years, {0}, is not closed. Close it with a Period Closing Voucher, or choose an account for it in Cash Timing",ربح السنوات السابقة، {0}، غير مُقفل. أقفله بقيد إقفال الفترة، أو اختر له حسابًا في توقيت السيولة
+Cash Timing has no row for: {0},لا يوجد سطر في توقيت السيولة للحسابات: {0}
+Overdue from customers and not expected this year: {0},متأخرات على العملاء لا يُنتظر تحصيلها هذه السنة: {0}
+Overdue to suppliers and not paid this year: {0},متأخرات للموردين لن تُدفع هذه السنة: {0}
+"Advances from customers not set against their invoices, so collection may be less: {0}",دفعات مقدمة من العملاء لم تُخصم من فواتيرهم، فقد يقل التحصيل: {0}
+"Advances to suppliers not set against their invoices, so payment may be less: {0}",دفعات مقدمة للموردين لم تُخصم من فواتيرهم، فقد يقل السداد: {0}
+Cash Timing has tax percentages but no Tax Account,توقيت السيولة به نسب ضريبة وليس به حساب ضريبة
+"Other receipts and payments, row {0}: the date is not in an open month",المقبوضات والمدفوعات الأخرى، سطر {0}: التاريخ ليس في شهر مفتوح
+Cash is short of the least to keep: {0},السيولة أقل من الحد الأدنى المطلوب: {0}
+"The balance sheet of {0} is out by {1}. The ledger changed since the plan, or does not balance",ميزانية {0} بها فرق {1}. تغيّر الأستاذ بعد إعداد الخطة، أو أنه غير متوازن
+Cash Flow Section,قسم التدفق النقدي
+Planned Date,تاريخ الخطة
+Cash Effect,الأثر على النقدية
+"Positive = cash inflow, negative = cash outflow.",الموجب نقدية داخلة، والسالب نقدية خارجة.
+Related Account,الحساب المرتبط
+Set when a Cash Plan made this adjustment,يظهر عندما تُنشئ خطة السيولة هذه التسوية
+Cash Effect cannot be zero,الأثر على النقدية لا يكون صفرًا
+Account {0} does not belong to company {1},الحساب {0} لا يخص الشركة {1}
+Choose a plan and save to see its cash by month. Nothing changes until you submit.,اختر خطة واحفظ لترى سيولتها شهرًا بشهر. لا يتغير شيء قبل الاعتماد.
+These figures cannot be put in force yet. See what to resolve below.,لا يمكن تفعيل هذه الأرقام الآن. راجع المطلوب حله بالأسفل.
+Submitting replaces the figures of {0} with these.,الاعتماد يستبدل أرقام {0} بهذه الأرقام.
+Submitting puts these figures in the plan column of the balance sheet and cash flow.,الاعتماد يضع هذه الأرقام في عمود الخطة بالميزانية العمومية والتدفق النقدي.
+These figures are in force. Cancelling this cash plan puts the ones before it back.,هذه الأرقام سارية. إلغاء خطة السيولة يعيد الأرقام التي قبلها.
+Cash Budget,موازنة التدفقات النقدية
+Cash Plan,خطة السيولة
+Other Receipts and Payments,مقبوضات ومدفوعات أخرى
+"What is not income or expense: loans, capital, purchase of assets, deposits. Income and expense come from the plan.",ما ليس إيرادًا ولا مصروفًا: القروض ورأس المال وشراء الأصول والودائع. الإيرادات والمصروفات تأتي من الخطة.
+Cash by Month,السيولة شهرًا بشهر
+Lowest Month-End Cash,أقل رصيد في نهاية شهر
+Cash at Year End,السيولة في نهاية السنة
+"Due After the Year, Net",صافي المستحق بعد السنة
+Planned receipts less payments that fall after the year,المقبوضات المخططة ناقص المدفوعات التي تقع بعد نهاية السنة
+Where It Goes on Submit,أين تذهب عند الاعتماد
+Made on submit. It fills the plan column of the balance sheet and cash flow.,تُنشأ عند الاعتماد، وتملأ عمود الخطة في الميزانية العمومية والتدفق النقدي.
+Also Set the Cash Budget,حدّد موازنة التدفقات النقدية أيضًا
+"In Cash Management, where payments are checked against it",في إدارة النقدية، حيث تُراجع المدفوعات عليها
+If the Cash Budget Is Passed,عند تجاوز موازنة التدفقات النقدية
+Allow with Reason,السماح مع ذكر السبب
+Cash Budget Set,موازنة التدفقات النقدية المحددة
+Cash Budget Revision,طلب تعديل الموازنة النقدية
+Set up Cash Timing for {0} first,جهّز توقيت السيولة لشركة {0} أولًا
+"Row {0}: choose what the money changes, not a cash account",سطر {0}: اختر الحساب الذي يتغير بسبب المبلغ، وليس حساب نقدية
+"{0} set the Cash Budget {1}. Choose to set it here too, or it would stay as it is",{0} حددت موازنة التدفقات النقدية {1}. اختر تحديدها هنا أيضًا، وإلا بقيت كما هي
+"The figures changed since the last save. Save, review them, then submit",تغيّرت الأرقام منذ آخر حفظ. احفظ وراجعها ثم اعتمد
+"{0} is a forecast. Its cash is shown here, and it does not replace the budget",{0} توقع. تظهر سيولته هنا، ولا يحل محل الموازنة
+{0} is in force and was not made by a Cash Plan. Cancel it first,{0} سارية ولم تُنشئها خطة سيولة. ألغها أولًا
+Cash Flow Planning Adjustments entered by hand would count twice. Cancel them first: {0},تسويات التدفق النقدي المُدخلة يدويًا ستُحسب مرتين. ألغها أولًا: {0}
+The Cash Budget needs the app ERPNext Cash Management on this site,موازنة التدفقات النقدية تحتاج تطبيق إدارة النقدية على هذا الموقع
+The Cash Budget has no scenario {0},لا يوجد في موازنة التدفقات النقدية سيناريو باسم {0}
+Not an enabled Liquidity Category of the same direction: {0},ليس فئة سيولة مفعّلة بنفس الاتجاه: {0}
+{0} covers these months and was not made by a Cash Plan. Cancel it first,{0} تغطي هذه الشهور ولم تُنشئها خطة سيولة. ألغها أولًا
+{0} starts after the first open month,{0} تبدأ بعد أول شهر مفتوح
+Cash Plan {0},خطة السيولة {0}
+The Cash Budget does not hold the plan: {0},موازنة التدفقات النقدية لا تطابق الخطة: {0}
+"The cash plan failed, and nothing changed",تعذر تفعيل خطة السيولة، ولم يتغير شيء
+"Reversal failed, and nothing changed",تعذر التراجع، ولم يتغير شيء
+Only the active cash plan can be reversed,يمكن التراجع عن خطة السيولة السارية فقط
+Cash Plan Item,بند خطة السيولة
+Direction,الاتجاه
+Cash Category,فئة السيولة
+Balance Sheet Account,حساب الميزانية العمومية
+"What the money changes: the loan, the capital, the asset",ما يتغير بسبب المبلغ: القرض أو رأس المال أو الأصل
+Cash Plan Line,سطر خطة السيولة
+Month End,نهاية الشهر
+Open Balances,الأرصدة المفتوحة
+Cash Plan Month,شهر خطة السيولة
+Receipts,المقبوضات
+Closing,رصيد آخر الشهر
+Cash Timing,توقيت السيولة
+Cash Account of the Plan,حساب النقدية في الخطة
+Planned receipts and payments go through this account. Other cash accounts keep their last balance.,تمر المقبوضات والمدفوعات المخططة بهذا الحساب. حسابات النقدية الأخرى تحتفظ بآخر رصيد.
+Least Cash to Keep,الحد الأدنى للسيولة
+Account for Earlier Profit Not Closed,حساب أرباح السنوات السابقة غير المُقفلة
+Needed only when earlier years were not closed with a Period Closing Voucher.,مطلوب فقط إذا لم تُقفل السنوات السابقة بقيد إقفال الفترة.
+For what customers owe at the last closed month,لما على العملاء في آخر شهر مقفل
+Collection of Overdue Amounts,تحصيل المتأخرات
+Percentages by month from the first open month. What is left out of 100 stays uncollected.,نسب شهرية بدءًا من أول شهر مفتوح. الباقي من 100 يظل غير محصّل.
+For what is owed to suppliers at the last closed month,لما يستحقه الموردون في آخر شهر مقفل
+Payment of Overdue Amounts,سداد المتأخرات
+Percentages by month from the first open month. What is left out of 100 stays unpaid.,نسب شهرية بدءًا من أول شهر مفتوح. الباقي من 100 يظل غير مدفوع.
+Taxes on Sales and Purchases,ضرائب المبيعات والمشتريات
+Needed when a row below has a tax percentage.,مطلوب إذا كان لأحد السطور بالأسفل نسبة ضريبة.
+Paid After (Months),تُدفع بعد (شهور)
+Income and Expense,الإيرادات والمصروفات
+"The row of the account itself applies, or else the nearest group above it.",يُطبق سطر الحساب نفسه، وإلا فأقرب مجموعة فوقه.
+{0}: {1} is not an income or expense account of {2},{0}: الحساب {1} ليس حساب إيراد أو مصروف في شركة {2}
+{0}: {1} is listed twice,{0}: الحساب {1} مكرر
+{0}: choose the Tax Account first,{0}: اختر حساب الضريبة أولًا
+"{0}: write percentages that add up to 100, such as 60, 40","{0}: اكتب نسبًا مجموعها 100، مثل 60, 40"
+"{0}: write percentages up to 100 in all, such as 50, 30","{0}: اكتب نسبًا لا يزيد مجموعها على 100، مثل 50, 30"
+Cash Timing Rule,سطر توقيت السيولة
+Treatment,المعاملة
+No Cash,بدون نقدية
+"Percentages by month, from the month itself on: 60, 40 means 60% in the same month and 40% in the next.","نسب شهرية بدءًا من الشهر نفسه: 60, 40 تعني 60% في نفس الشهر و40% في التالي."
+Tax %,الضريبة %
+"What changes instead of cash, such as accumulated depreciation, a provision or stock",ما يتغير بدلًا من النقدية، مثل مجمع الإهلاك أو مخصص أو مخزون
+Investing,الاستثمار
+Financing,التمويل
+"Goes below zero, so a purchase or another movement is missing: {0}",رصيده يصبح أقل من الصفر، فهناك شراء أو حركة أخرى ناقصة: {0}
+Reconciled,مطابق,Planned cash
+Unreconciled,به فرق,Planned cash
+Cash In,نقدية داخلة
+Cash Out,نقدية خارجة
+Percentages by Month,النسب شهريًا
+Balance Sheet plan,خطة الميزانية العمومية
+Budget Net Change in Cash,صافي التغير المخطط في النقدية
+Budget Only (Cash Flow Planning Adjustment),في الخطة فقط (تسوية تخطيط التدفق النقدي)
+Budget is not shown: the cash flow plan is company-level and cannot be filtered by {0}.,لا تظهر الخطة: خطة التدفق النقدي على مستوى الشركة ولا تُصفّى حسب {0}.
+Budget via Cash Flow Planning Adjustments,الخطة من تسويات تخطيط التدفق النقدي
+Not Planned,غير مخطط
+Plan Incomplete for {0}: no Budgeted Balance Sheet balances (scenario {1}) at {2}.,الخطة غير مكتملة لفترة {0}: لا توجد أرصدة في الميزانية التقديرية (سيناريو {1}) في {2}.
+Plan Incomplete,الخطة غير مكتملة
+Plan Incomplete: {0},الخطة غير مكتملة: {0}
+Planned Adjustments,تسويات مخططة
+Planned Cash Reconciliation,مطابقة النقدية المخططة
+Planned Cash per Balance Sheet Plan,النقدية حسب خطة الميزانية العمومية
+Planned Closing Cash (Opening + Net Change),رصيد آخر المدة المخطط (أول المدة + صافي التغير)
+Planned Net Change in Cash,صافي التغير المخطط في النقدية
+Planned Opening Cash (Balance Sheet Plan),رصيد أول المدة المخطط (خطة الميزانية العمومية)
+Planned Profit/Loss,الربح أو الخسارة المخططة
+Unreconciled Difference,فرق غير مطابق
+You do not have access to a company of this group,ليس لك صلاحية على أي شركة في هذه المجموعة
+No Currency Exchange from {0} to {1} up to {2},لا يوجد سعر صرف من {0} إلى {1} حتى {2}
+Exchange rate missing,سعر الصرف ناقص
+Group figures cover whole companies; your access is limited by {0},أرقام المجموعة تشمل الشركات كاملة، وصلاحيتك محدودة حسب {0}
+List Missing Lines,أضف البنود الناقصة
+{0} lines added. Choose the line of the group where it is empty.,أُضيف {0} بند. اختر بند المجموعة حيث الخانة فارغة.
+Every line is listed or the same as in the group.,كل البنود مدرجة أو مطابقة لبنود المجموعة.
+Group Statement,قائمة المجموعة
+A company is listed twice,شركة مدرجة مرتين
+Choose an equity line for translation differences: {0} uses another currency,اختر بندًا من حقوق الملكية لفروق الترجمة: عملة {0} مختلفة
+The line for translation differences must be an equity line,بند فروق الترجمة لازم يكون من حقوق الملكية
+{0} is not a template of type {1},{0} ليس قالبًا من نوع {1}
+"Line Dictionary, row {0}",قاموس البنود، سطر {0}
+{0}: {1} is not in the group,{0}: {1} ليست في المجموعة
+{0}: {1} has no line {2},{0}: لا يوجد في {1} بند {2}
+{0}: the line is listed twice,{0}: البند مدرج مرتين
+{0}: {1} cannot hold the accounts of {2},{0}: البند {1} لا يقبل حسابات {2}
+"Accounts Between Companies, row {0}",حسابات بين الشركات، سطر {0}
+{0}: choose an account of {1} that is not a group,{0}: اختر حسابًا تفصيليًا من شركة {1}
+{0}: choose two different companies of the group,{0}: اختر شركتين مختلفتين من المجموعة
+{0}: the account is listed twice,{0}: الحساب مدرج مرتين
+Matching needs access to every company of the group,المطابقة تحتاج صلاحية على كل شركات المجموعة
+Lines missing from the group's dictionary: {0},بنود ناقصة من قاموس المجموعة: {0}
+{0} is approved for the same date. Cancel it first,{0} معتمدة لنفس التاريخ. ألغها أولًا
+"{0} and {1}, {2}: a difference of {3} stays in the group's figures",{0} و{1}، {2}: يبقى فرق {3} في أرقام المجموعة
+Row {0}: {1} is not a line of the group,سطر {0}: {1} ليس من بنود المجموعة
+"Other eliminations change assets by {0} more than liabilities, equity and profit",الاستبعادات الأخرى تغيّر الأصول بمقدار {0} أكثر من الالتزامات وحقوق الملكية والربح
+Profit of the eliminations,أثر الاستبعادات على الربح
+"Choose the group and the month, and save to compare both sides. Nothing is posted.",اختر المجموعة والشهر واحفظ لمقارنة الطرفين. لا يُرحّل أي قيد.
+This matching cannot be approved yet. See what to resolve below.,لا يمكن اعتماد المطابقة الآن. راجع المطلوب حله بالأسفل.
+Submitting lets the Group Statement take these amounts off.,الاعتماد يسمح لقائمة المجموعة باستبعاد هذه المبالغ.
+The Group Statement of {0} takes these amounts off.,قائمة المجموعة في {0} تستبعد هذه المبالغ.
+Save,حفظ
+Reporting Group,مجموعة التقارير
+Statement,القائمة
+Profit and Loss,الأرباح والخسائر
+Companies,الشركات
+Figures,الأرقام
+Intercompany Matching,مطابقة الشركات
+The plan is added up as it is: nothing between the companies is eliminated from it,الخطة مجمعة كما هي، ولا يُستبعد منها ما بين الشركات
+Nothing is eliminated: no Intercompany Matching is approved for {0},لم يُستبعد شيء: لا توجد مطابقة شركات معتمدة في {0}
+Nothing is eliminated: the approved matching covers companies you may not read,لم يُستبعد شيء: المطابقة المعتمدة تشمل شركات ليست في صلاحيتك
+Eliminations from {0}. Nothing is posted.,الاستبعادات من {0}. لا يُرحّل أي قيد.
+The books changed after {0} was approved. Review it and approve a new one,تغيّرت الدفاتر بعد اعتماد {0}. راجعها واعتمد مطابقة جديدة
+Differences accepted: {0},الفروق المقبولة: {0}
+"Other eliminations are left out, because only a part of the group is shown",الاستبعادات الأخرى غير مطبقة، لأن المعروض جزء من المجموعة
+A part of the group: {0} of {1} companies,جزء من المجموعة: {0} من {1} شركات
+{0}: closing rate {1} of {2}; average of the month-end rates {3},{0}: سعر الإقفال {1} بتاريخ {2}، ومتوسط أسعار نهايات الشهور {3}
+"Not in the line dictionary, shown as unclassified: {0}",ليست في قاموس البنود، وتظهر غير مصنفة: {0}
+"A management view: no minority interest, no goodwill, and equity at the closing rate",عرض إداري: بدون حقوق أقلية أو شهرة، وحقوق الملكية بسعر الإقفال
+Sum of Companies,مجموع الشركات
+Eliminations,الاستبعادات
+After Eliminations,بعد الاستبعادات
+Reporting Group Line,بند مجموعة التقارير
+Line of the Company,بند الشركة
+Line of the Group,بند المجموعة
+Reporting Group Company,شركة في مجموعة التقارير
+Reporting Group Account,حساب في مجموعة التقارير
+With Company,مع شركة
+For income and expense accounts it has no effect,لا يؤثر في حسابات الإيرادات والمصروفات
+Balances,الأرصدة
+Investment and Capital,الاستثمار ورأس المال
+Group Name,اسم المجموعة
+Presentation Currency,عملة العرض
+Lines of the Group,بنود المجموعة
+"Left empty, the built-in Manufacturing v1",لو تُرك فارغًا يُستخدم القالب الأساسي Manufacturing v1
+"Left empty, the built-in structure",لو تُرك فارغًا يُستخدم الهيكل الأساسي
+Line for Translation Differences,بند فروق الترجمة
+An equity line of the balance sheet. Needed when a company has another currency.,بند من حقوق الملكية في الميزانية. مطلوب لو عملة إحدى الشركات مختلفة.
+Line Dictionary,قاموس البنود
+Only for a company whose template is not the one of the group. A line that is not here is shown as unclassified.,للشركة التي يختلف قالبها عن قالب المجموعة فقط. البند غير المدرج هنا يظهر غير مصنف.
+Accounts Between Companies,حسابات بين الشركات
+"Accounts used only with one other company of the group: loans, current accounts, investments, recharges. Customers and suppliers that represent a company are found without being listed.",حسابات مخصصة للتعامل مع شركة أخرى من المجموعة: قروض وحسابات جارية واستثمارات وتحميلات. العملاء والموردون الذين يمثلون شركة يُكتشفون دون إدراجهم.
+Difference Accepted Without a Reason,الفرق المقبول بدون سبب
+Intercompany Matching Pair,طرفا المطابقة
+"Seller, Lender or Owner",البائع أو المُقرض أو المالك
+"Buyer, Borrower or Owned",المشتري أو المقترض أو المملوكة
+In Its Books,في دفاترها
+In the Other's Books,في دفاتر الطرف الآخر
+Eliminated,المستبعد
+Difference,الفرق
+Intercompany Matching Line,سطر المطابقة
+Change in the Line,التغيير في البند
+Up to,حتى
+What Each Side Shows,ما يظهر عند كل طرف
+Only the part both sides agree on is eliminated.,يُستبعد الجزء الذي يتفق عليه الطرفان فقط.
+Other Eliminations,استبعادات أخرى
+"For what the ledger does not show, such as profit in stock bought from the group. What they change in assets equals what they change in liabilities, equity and profit.",لما لا يظهر في الأستاذ، مثل ربح مخزون مشترى من المجموعة. التغيير في الأصول يساوي التغيير في الالتزامات وحقوق الملكية والربح.
+Intercompany Matching Entry,قيد استبعاد آخر
+As the line is shown: a positive amount raises it,بنفس إشارة البند المعروض: المبلغ الموجب يزيده
+Group of Companies,مجموعة الشركات
+Report notes ({0}),ملاحظات التقرير ({0})
+"Cost of goods sold, valuation, stock adjustment and rounding accounts are compared with the plan but never warn or stop: sales and production post them.",حسابات تكلفة المبيعات والتقييم وتسوية المخزون والتقريب تُقارن بالخطة لكن لا تحذّر ولا تمنع، لأن البيع والإنتاج يسجلانها تلقائيًا.
+"Deductions that the reports will add to the expenses or income instead of taking off, until the ledger has a figure for them. Set Balance Must Be on the account: {0}",خصومات ستجمعها التقارير مع المصروفات أو الإيرادات بدل أن تطرحها، إلى أن يظهر لها رقم في الأستاذ. حدد «الرصيد يجب أن يكون» في الحساب: {0}
+ (allocated {0}% from {1}), (موزّع {0}% من {1})
+% of {0},% من {0}
+Actual and Last Year,الفعلي والعام السابق
+Add at least one allocation rule.,أضف قاعدة توزيع واحدة على الأقل.
+After Temporary Allocation,بعد التوزيع المؤقت
+Allocate Actual (and Last Year),توزيع الفعلي (والعام السابق)
+Allocate Budget,توزيع الموازنة
+Allocation %,نسبة التوزيع %
+Allocation From,التوزيع من
+Allocation From must be on or before Allocation To.,يجب أن يكون «التوزيع من» قبل «التوزيع إلى» أو في اليوم نفسه.
+Allocation Rules,قواعد التوزيع
+Allocation To,التوزيع إلى
+Allocation View,عرض التوزيع
+Allocation row {0},صف التوزيع {0}
+Also list budgeted accounts that ERPNext hides because their actual amount is zero.,تظهر أيضًا الحسابات التي لها موازنة ويخفيها ERPNext لأن فعليها صفر.
+Annual: one balance per account at the fiscal year end. Monthly: one balance per account per month end.,سنوي: رصيد واحد لكل حساب في نهاية السنة المالية. شهري: رصيد لكل حساب في نهاية كل شهر.
+Assets - (Liabilities + Equity + Planned Profit/Loss). Must be zero to submit.,الأصول - (الالتزامات + حقوق الملكية + الربح/الخسارة المخططة). يجب أن يكون صفرًا للاعتماد.
+Balance Check,فحص التوازن
+"Balances in natural sign: assets as debit, liabilities and equity as credit. Contra accounts (e.g. accumulated depreciation) are negative. Equity excludes the current year's planned profit, which is added from the period table (no double counting).",الأرصدة بإشارتها الطبيعية: الأصول مدينة، والالتزامات وحقوق الملكية دائنة. الحسابات المقابلة (مثل مجمع الإهلاك) سالبة. لا تشمل حقوق الملكية الربح المخطط للسنة الحالية، فهو يُضاف من جدول الفترات (منعًا للاحتساب المزدوج).
+Budget Assets,الأصول حسب الموازنة
+Budget Comparison,مقارنة الموازنة
+Budget Scenario,سيناريو الموازنة
+Budget Source,مصدر الموازنة
+Budget Source must be Cost Center or Project,يجب أن يكون مصدر الموازنة: مركز التكلفة أو المشروع
+Budget columns are hidden: you need read permission on {0}.,أعمدة الموازنة مخفية: تحتاج صلاحية قراءة {0}.
+Budget columns could not be calculated; see Error Log.,تعذر حساب أعمدة الموازنة؛ راجع سجل الأخطاء.
+Budget comparison needs Accumulated Values (balances).,مقارنة الموازنة تحتاج تفعيل «القيم المتراكمة» (الأرصدة).
+Budget is not shown: the balance sheet plan is company-level and cannot be filtered by {0}.,الموازنة غير معروضة: خطة الميزانية العمومية على مستوى الشركة ولا تُفلتر بـ {0}.
+Budgeted Balance Sheet Account,حساب الميزانية التقديرية
+Budgeted Balance Sheet Period,فترة الميزانية التقديرية
+Companies use different statement templates and cannot be combined: {0}. Run each company on its own.,الشركات تستخدم قوالب قوائم مختلفة ولا يمكن جمعها: {0}. شغّل التقرير لكل شركة على حدة.
+"Correct the allocation rules, or use Original Cost Centers.",صحّح قواعد التوزيع، أو استخدم «مراكز التكلفة الأصلية».
+"Cost Center Allocation {0} ({1}, valid from {2}) overlaps the temporary allocation: end the temporary allocation before {2} or remove its source.",توزيع مركز التكلفة {0} ({1}، سارٍ من {2}) يتداخل مع التوزيع المؤقت: أنهِ التوزيع المؤقت قبل {2} أو احذف مصدره.
+Cost Center Budgets,موازنات مراكز التكلفة
+Current fiscal year profit up to this date. Read-only when the source is ERPNext Budget.,ربح السنة المالية الحالية حتى هذا التاريخ. للقراءة فقط عندما يكون المصدر موازنة ERPNext.
+Default Budget Comparison Mode,طريقة مقارنة الموازنة الافتراضية
+Display Zero-Budget Accounts,إظهار الحسابات ذات الموازنة الصفرية
+Double allocation,توزيع مزدوج
+"Drill-down also lists the entries of {0} to {1}, which are allocated to the targets",التفاصيل تعرض أيضًا قيود {0} حتى {1}، وهي موزعة على المراكز المستلمة
+ERPNext Budget,موازنة ERPNext
+"ERPNext Budget: submitted Cost Center budgets of the company (income - expense), year to date.",موازنة ERPNext: موازنات مراكز التكلفة المعتمدة للشركة (الإيراد - المصروف)، من بداية السنة حتى تاريخه.
+Enable Balance Sheet Budget,تفعيل موازنة الميزانية العمومية
+Enable Budget Charts,تفعيل رسوم الموازنة البيانية
+Enable Cash Flow Budget,تفعيل موازنة التدفقات النقدية
+Enable Financial Budget Integration,تفعيل ربط الموازنة المالية
+Enable P&L Budget,تفعيل موازنة قائمة الدخل
+Enable Temporary Allocation,تفعيل التوزيع المؤقت
+Financial Budget,الموازنة المالية
+Financial Statement Allocation Rule,قاعدة توزيع القوائم المالية
+Financial Statement Column,عمود القوائم المالية
+"First row: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (any subset; line_code required).","الصف الأول: line_code,line_label,arabic_label,line_type,system_role,parent_line,allowed_account_roots,display_sign,formula,numerator_line,denominator_line,ratio_label,indent,hide_if_zero,highlight,detail_only (أي جزء منها؛ line_code إلزامي)."
+Integration Status,حالة الربط
+Is Balanced,متوازنة
+Leaf cost centers only. The percentages of each source must total 100%. A target cannot also be a source.,مراكز التكلفة النهائية فقط. يجب أن يكون مجموع نسب كل مصدر 100%. ولا يكون المستلم مصدرًا أيضًا.
+"Master switch. When off, the three reports return exactly what ERPNext returns.",المفتاح الرئيسي. عند إيقافه تعرض التقارير الثلاثة ما يعرضه ERPNext تمامًا.
+Net Change in Other Balance Sheet Accounts,صافي التغير في حسابات الميزانية الأخرى
+No get_script override conflicts.,لا توجد تعارضات في get_script.
+Not checked,لم يُفحص
+Opening Planned Balance,الرصيد الافتتاحي المخطط
+Opening Planned Balance + Planned Movement,الرصيد الافتتاحي المخطط + الحركة المخططة
+"Optional. Cannot be an account whose movement a standard Cash Flow line already reports (Receivable, Payable, Stock, Fixed Asset, Equity, Depreciation, Accumulated Depreciation, Cash, Bank).",اختياري. لا يكون حسابًا تظهر حركته بالفعل في بند قياسي من التدفقات النقدية (مدينون، دائنون، مخزون، أصل ثابت، حقوق ملكية، إهلاك، مجمع إهلاك، نقدية، بنك).
+Original Cost Centers,مراكز التكلفة الأصلية
+Outdated: mapping of {0} changed,قديم: تغيّر ربط {0}
+Outdated: mapping of {0} deleted,قديم: حُذف ربط {0}
+Per Period,لكل فترة
+Periods,الفترات
+Plan Incomplete: no submitted Budgeted Balance Sheet (scenario {0}) for {1}.,الخطة غير مكتملة: لا توجد ميزانية تقديرية معتمدة (سيناريو {0}) لـ {1}.
+Planned Balances,الأرصدة المخططة
+Planned Closing Balance,الرصيد الختامي المخطط
+Planned Movement,الحركة المخططة
+Planned Profit/Loss (YTD),الربح/الخسارة المخططة (من بداية السنة حتى تاريخه)
+Planned Profit/Loss Source,مصدر الربح/الخسارة المخططة
+Planning Period,فترة التخطيط
+Project Budgets,موازنات المشاريع
+"Reporting only: the Advanced P&L view ""After Temporary Allocation"" shows P&L amounts of each source cost center on its targets for entries and budget days inside the date range. Nothing is posted and no budget is changed.",للتقارير فقط: عرض «بعد التوزيع المؤقت» في قائمة الدخل المتقدمة يُظهر مبالغ كل مركز تكلفة مصدر على المراكز المستلمة، للقيود وأيام الموازنة داخل المدة. لا يُرحّل أي قيد ولا تتغير أي موازنة.
+"Select Allocate Actual, Allocate Budget or both.",اختر توزيع الفعلي أو توزيع الموازنة أو كليهما.
+Select at least one cost center of {0}.,اختر مركز تكلفة واحدًا على الأقل من {0}.
+Set Allocation From and Allocation To before enabling the temporary allocation.,حدد «التوزيع من» و«التوزيع إلى» قبل تفعيل التوزيع المؤقت.
+Show Budget,إظهار الموازنة
+Show Variance,إظهار الانحراف
+Show Variance %,إظهار الانحراف %
+Show Variance Percentage by Default,إظهار نسبة الانحراف افتراضيًا
+Source Actual,فعلي المصدر
+Source Cost Center (shared),مركز التكلفة المصدر (المشترك)
+Source Last Year,العام السابق للمصدر
+Source Plan,خطة المصدر
+Target Cost Center,مركز التكلفة المستلم
+Temporary Allocation of {0} does not reconcile for {1}; the allocated view is refused.,التوزيع المؤقت لـ {0} لا يتطابق في {1}؛ لا يمكن عرض التقرير بعد التوزيع.
+"Temporary Allocation reconciliation, before the scope: {0}.",مطابقة التوزيع المؤقت قبل تطبيق النطاق: {0}.
+"Temporary Allocation: Active for {0}, {1} ({2}); {3} source cost center(s) allocated; amount moved: {4}. Shares are reporting allocations, not posted entries.",التوزيع المؤقت: سارٍ لـ {0}، {1} ({2})؛ عدد مراكز التكلفة المصدر الموزعة: {3}؛ المبلغ المنقول: {4}. الحصص توزيع للتقارير وليست قيودًا مرحّلة.
+Temporary Allocation: Inactive in this view ({0} is configured for {1}).,التوزيع المؤقت: غير سارٍ في هذا العرض ({0} معدّ لـ {1}).
+Temporary Allocation: not configured for {0}; original cost centers.,التوزيع المؤقت: غير معدّ لـ {0}؛ مراكز التكلفة الأصلية.
+Temporary Cost Center Allocation,التوزيع المؤقت لمراكز التكلفة
+"The percentages of {0} total {1}%, not 100%.",مجموع نسب {0} هو {1}% وليس 100%.
+The view After Temporary Allocation needs access to the shared cost centers {0} of {1}; use Original Cost Centers.,عرض «بعد التوزيع المؤقت» يحتاج صلاحية على مراكز التكلفة المشتركة {0} في {1}؛ استخدم «مراكز التكلفة الأصلية».
+"These apps override get_script after this app, so the budget filters will not appear:",هذه التطبيقات تستبدل get_script بعد هذا التطبيق، فلن تظهر فلاتر الموازنة:
+Total Equity,إجمالي حقوق الملكية
+Total Liabilities,إجمالي الالتزامات
+Total Only,الإجمالي فقط
+YTD Actual,الفعلي من بداية السنة
+YTD Budget,الموازنة من بداية السنة
+YTD Comparison,مقارنة من بداية السنة حتى تاريخه
+You do not have access to any cost center of {0}.,ليست لديك صلاحية على أي مركز تكلفة في {0}.
+all cost centers of {0},كل مراكز تكلفة {0}
+no read permission on {0},لا توجد صلاحية قراءة {0}
+the cost centers read for this report,مراكز التكلفة المقروءة لهذا التقرير
+your access to {0} is limited by {1},صلاحيتك على {0} مقيدة بـ {1}
+"{0} ({1}) is {2} but income minus expenses is {3}: template {4} is not reconciled, so the statement is not shown.",{0} ({1}) يساوي {2} لكن الإيرادات ناقص المصروفات تساوي {3}: القالب {4} غير متطابق، لذلك لا تُعرض القائمة.
+{0} has record-level permission rules,{0} عليه قواعد صلاحيات على مستوى السجل
+{0} is a {1} account: its movement is already in the Cash Flow plan from the Budgeted Balance Sheet. An adjustment would count it twice.,{0} حساب من نوع {1}: حركته موجودة بالفعل في خطة التدفقات النقدية من الميزانية التقديرية. التسوية ستحسبها مرتين.
+{0} is readable only by its creator,{0} لا يقرؤه إلا من أنشأه
+{0} {1} before and after ({2}),{0} {1} قبل التوزيع وبعده ({2})
+{0}: Cost Center {1} does not belong to {2}.,{0}: مركز التكلفة {1} لا يتبع {2}.
+{0}: Display Sign must be Natural or Reversed.,{0}: إشارة العرض يجب أن تكون طبيعي أو معكوسة.
+{0}: a Heading has no ratio.,{0}: العنوان ليس له نسبة.
+{0}: a Ratio needs a Numerator Line and a Denominator Line.,{0}: النسبة تحتاج بند بسط وبند مقام.
+{0}: a System line is Unclassified Income or Unclassified Expense.,{0}: بند النظام يكون إيرادًا غير مصنف أو مصروفًا غير مصنف.
+{0}: a target cannot also be a source (no cascading or circular allocation).,{0}: المستلم لا يكون مصدرًا أيضًا (لا توزيع متسلسل أو دائري).
+{0}: only Ratio lines take a Numerator Line.,{0}: بند البسط لبنود النسب فقط.
+{0}: the Net Result is a Total.,{0}: صافي النتيجة بند إجمالي.
+{0}: the numerator and the denominator are the same line.,{0}: البسط والمقام هما البند نفسه.
+{0}: the percentage must be more than 0 and at most 100.,{0}: النسبة يجب أن تكون أكبر من 0 ولا تزيد على 100.
+{0}: unknown Line Type {1}.,{0}: نوع بند غير معروف {1}.
+{0}: {1} cannot be allocated to itself.,{0}: لا يمكن توزيع {1} على نفسه.
+{0}: {1} cannot be shown in a P&L; use {2}.,{0}: لا يمكن عرض {1} في قائمة الدخل؛ استخدم {2}.
+{0}: {1} is a System line.,{0}: {1} بند نظام.
+{0}: {1} is a group; use leaf cost centers only.,{0}: {1} مجموعة؛ استخدم مراكز التكلفة النهائية فقط.
+{0}: {1} refers to the line itself.,{0}: {1} يشير إلى البند نفسه.
+{0}: {1} to {2} is listed twice.,{0}: {1} إلى {2} مكرر.
+{0}: {1} {2} is not a line with amounts in this template.,{0}: {1} {2} ليس بندًا له مبالغ في هذا القالب.

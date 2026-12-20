@@ -14,9 +14,6 @@ ROOTS = (("Income", "Credit"), ("Expense", "Debit"))
 
 
 def build(filters, result, original, opts):
-	columns, data = result[0], result[1]
-	if not data:
-		return result
 	if filters.get("selected_view") in ("Growth", "Margin"):
 		return ri.with_message(result, _("Budget comparison is only available in Report View."))
 
@@ -43,6 +40,10 @@ def build(filters, result, original, opts):
 	segments, notes = get_budget_segments(company, source, range_start, range_end, budget_scope(filters, source))
 	layer.notes.extend(notes)
 	segments = {a: s for a, s in segments.items() if a in accounts}
+	result = with_empty_sections(filters, result, original, accounts, segments, period_list)
+	columns, data = result[0], result[1]
+	if not data:
+		return result
 	actuals = {r["account"]: bv.actual_total(layer, r) for r in data if r and r.get("account") in accounts}
 	resolver = Resolver(company)
 	contra = {a for a in segments if resolver.contra(accounts[a], actuals.get(a))}
@@ -111,6 +112,31 @@ def build(filters, result, original, opts):
 		out[4] = _summary(out[4], layer, income, expense, accounts, segments, filters, rate, start_of, period_list)
 	out = tuple(out) if isinstance(result, tuple) else out
 	return ri.with_message(out, "<br>".join(layer.notes))
+
+
+def with_empty_sections(filters, result, original, accounts, segments, period_list):
+	"""ERPNext leaves out income or expense when the period has no entry of it, so a coming year would show no
+	budget at all. Its own zero rows, kept only for the budgeted accounts, give the budget a place."""
+	shown = {r["account"] for r in result[1] or [] if r and r.get("account") in accounts}
+	lacking = {accounts[a].root_type for a in segments} - {accounts[a].root_type for a in shown}
+	if not lacking:
+		return result
+	keep = set(shown)
+	for account in segments:
+		while account and account not in keep:
+			keep.add(account)
+			account = accounts[account].parent_account
+	zero = frappe._dict({**filters, "show_zero_values": 1, "show_budget": 0})
+	full = original(zero)
+	rows = [
+		r for r in full[1] or [] if not r or r.get("account") not in accounts or (r["account"] in keep)
+	]
+	net_label = "'" + _("Profit for the year") + "'"
+	if rows and not any(r and r.get("account") == net_label for r in rows):
+		net = {"account": net_label, "account_name": net_label, "warn_if_negative": True, "total": 0.0}
+		net["currency"] = next((r.get("currency") for r in rows if r), None)
+		rows.append({**net, **{p.key: 0.0 for p in period_list}})
+	return type(result)([full[0], rows, *full[2:]])
 
 
 def is_contra(account, actual):

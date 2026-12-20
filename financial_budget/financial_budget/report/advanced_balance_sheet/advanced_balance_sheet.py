@@ -1,4 +1,4 @@
-"""Advanced Balance Sheet (manufacturing template) at one date: Plan, Actual, Variance, Last Year."""
+"""Advanced Balance Sheet (the company's template) at one date: Plan, Actual, Variance, Last Year."""
 
 import frappe
 from frappe import _
@@ -91,15 +91,17 @@ def _report_summary(s, currency=None):
 			"value": _(s.cash_scope.status),
 			"label": _("Cash Line vs Cash Scope"),
 			"datatype": "Data",
-			"indicator": ind(s.cash_scope.status in ("Matched", "Cash Management not installed")),
+			"indicator": ind(
+				s.cash_scope.status in ("Matched", "Cash Management not installed", "No Cash Line")
+			),
 		},
 	]
 
 
 def _message(s, notes, currency=None):
 	parts = [
-		_("Balance at {0}; mapping {1}; plan: Budgeted Balance Sheet scenario Base.").format(
-			s.date, s.mapping_hash
+		_("Balance at {0}; template {1}; mapping {2}; plan: Budgeted Balance Sheet scenario Base.").format(
+			s.date, s.template, s.mapping_hash
 		)
 	]
 	if abs(s.profit_check.difference) > 0.005:

@@ -1,6 +1,6 @@
 {
  "creation": "2026-12-11 12:00:00.000000",
- "modified": "2026-12-17 10:00:00.000000",
+ "modified": "2026-12-19 23:45:00.000000",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "module": "Financial Budget",
@@ -26,15 +26,23 @@
    "fieldtype": "Select",
    "options": "Manufacturing v1",
    "default": "Manufacturing v1",
-   "label": "Balance Sheet Template",
-   "reqd": 1
+   "label": "Former Balance Sheet Structure",
+   "reqd": 1,
+   "hidden": 1
   },
   {
    "fieldname": "pl_template",
    "fieldtype": "Link",
    "label": "P&L Template",
    "options": "Financial Statement Template",
-   "description": "Structure of the Advanced P&L. Empty: the built-in Manufacturing v1. The Balance Sheet keeps the Template above."
+   "description": "Structure of the Advanced P&L. Empty: the built-in Manufacturing v1."
+  },
+  {
+   "fieldname": "bs_template",
+   "fieldtype": "Link",
+   "label": "Balance Sheet Template",
+   "options": "Financial Statement Template",
+   "description": "Structure of the Advanced Balance Sheet. Empty: the built-in structure, the same as Balance Sheet v1."
   },
   {
    "fieldname": "column_break_main",
@@ -224,6 +232,7 @@
   "company",
   "template",
   "pl_template",
+  "bs_template",
   "column_break_main",
   "config_hash",
   "policy_section",

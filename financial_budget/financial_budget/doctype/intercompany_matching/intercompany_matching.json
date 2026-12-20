@@ -1,0 +1,269 @@
+{
+ "actions": [],
+ "autoname": "ICM-.YYYY.-.#####",
+ "creation": "2026-12-20 01:20:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "reporting_group",
+  "fiscal_year",
+  "month",
+  "cb_main",
+  "status",
+  "to_date",
+  "currency",
+  "sb_pairs",
+  "pairs",
+  "sb_entries",
+  "entries",
+  "sb_review",
+  "problems",
+  "gaps",
+  "gaps_accepted",
+  "gaps_reason",
+  "sb_lines",
+  "lines",
+  "fingerprint",
+  "gaps_key",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "reporting_group",
+   "fieldtype": "Link",
+   "label": "Reporting Group",
+   "options": "Reporting Group",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "fiscal_year",
+   "fieldtype": "Link",
+   "label": "Fiscal Year",
+   "options": "Fiscal Year",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "month",
+   "fieldtype": "Int",
+   "label": "Up to Fiscal Month",
+   "default": "12",
+   "reqd": 1,
+   "description": "1 = first month of the fiscal year"
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nBlocked\nReady\nActive\nReversed",
+   "default": "Draft",
+   "no_copy": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "Up to",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_pairs",
+   "fieldtype": "Section Break",
+   "label": "What Each Side Shows",
+   "description": "Only the part both sides agree on is eliminated."
+  },
+  {
+   "fieldname": "pairs",
+   "fieldtype": "Table",
+   "options": "Intercompany Matching Pair",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "sb_entries",
+   "fieldtype": "Section Break",
+   "label": "Other Eliminations",
+   "description": "For what the ledger does not show, such as profit in stock bought from the group. What they change in assets equals what they change in liabilities, equity and profit."
+  },
+  {
+   "fieldname": "entries",
+   "fieldtype": "Table",
+   "options": "Intercompany Matching Entry"
+  },
+  {
+   "fieldname": "sb_review",
+   "fieldtype": "Section Break",
+   "label": "Review"
+  },
+  {
+   "fieldname": "problems",
+   "fieldtype": "Small Text",
+   "label": "To Resolve",
+   "no_copy": 1,
+   "depends_on": "problems",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps",
+   "fieldtype": "Small Text",
+   "label": "To Confirm",
+   "no_copy": 1,
+   "depends_on": "gaps",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_accepted",
+   "fieldtype": "Check",
+   "label": "These Points Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps"
+  },
+  {
+   "fieldname": "gaps_reason",
+   "fieldtype": "Small Text",
+   "label": "Why They Are Accepted",
+   "no_copy": 1,
+   "depends_on": "gaps_accepted",
+   "mandatory_depends_on": "gaps_accepted"
+  },
+  {
+   "fieldname": "sb_lines",
+   "fieldtype": "Section Break",
+   "label": "Details",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "lines",
+   "fieldtype": "Table",
+   "options": "Intercompany Matching Line",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "fingerprint",
+   "fieldtype": "Data",
+   "label": "Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gaps_key",
+   "fieldtype": "Data",
+   "label": "Points Fingerprint",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Intercompany Matching",
+   "no_copy": 1,
+   "hidden": 1,
+   "print_hide": 1,
+   "search_index": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-20 01:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Intercompany Matching",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "submit": 1,
+   "cancel": 1,
+   "delete": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1
+  }
+ ],
+ "search_fields": "reporting_group,fiscal_year,to_date",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Gray",
+   "title": "Draft"
+  },
+  {
+   "color": "Orange",
+   "title": "Blocked"
+  },
+  {
+   "color": "Blue",
+   "title": "Ready"
+  },
+  {
+   "color": "Green",
+   "title": "Active"
+  },
+  {
+   "color": "Red",
+   "title": "Reversed"
+  }
+ ],
+ "track_changes": 1
+}

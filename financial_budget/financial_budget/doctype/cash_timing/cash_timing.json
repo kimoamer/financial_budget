@@ -1,0 +1,217 @@
+{
+ "actions": [],
+ "autoname": "field:company",
+ "creation": "2026-12-20 00:30:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "cash_account",
+  "cb_main",
+  "minimum_cash",
+  "retained_account",
+  "sb_receivable",
+  "receivable_account",
+  "receivable_category",
+  "cb_receivable",
+  "receivable_overdue",
+  "sb_payable",
+  "payable_account",
+  "payable_category",
+  "cb_payable",
+  "payable_overdue",
+  "sb_tax",
+  "tax_account",
+  "tax_category",
+  "cb_tax",
+  "tax_months",
+  "sb_rules",
+  "rules"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cash_account",
+   "fieldtype": "Link",
+   "label": "Cash Account of the Plan",
+   "options": "Account",
+   "reqd": 1,
+   "description": "Planned receipts and payments go through this account. Other cash accounts keep their last balance."
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "minimum_cash",
+   "fieldtype": "Currency",
+   "label": "Least Cash to Keep",
+   "options": "Company:company:default_currency",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "retained_account",
+   "fieldtype": "Link",
+   "label": "Account for Earlier Profit Not Closed",
+   "options": "Account",
+   "description": "Needed only when earlier years were not closed with a Period Closing Voucher."
+  },
+  {
+   "fieldname": "sb_receivable",
+   "fieldtype": "Section Break",
+   "label": "Customers"
+  },
+  {
+   "fieldname": "receivable_account",
+   "fieldtype": "Link",
+   "label": "Receivable Account",
+   "options": "Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "receivable_category",
+   "fieldtype": "Autocomplete",
+   "label": "Cash Category",
+   "reqd": 1,
+   "description": "For what customers owe at the last closed month"
+  },
+  {
+   "fieldname": "cb_receivable",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receivable_overdue",
+   "fieldtype": "Data",
+   "label": "Collection of Overdue Amounts",
+   "description": "Percentages by month from the first open month. What is left out of 100 stays uncollected."
+  },
+  {
+   "fieldname": "sb_payable",
+   "fieldtype": "Section Break",
+   "label": "Suppliers"
+  },
+  {
+   "fieldname": "payable_account",
+   "fieldtype": "Link",
+   "label": "Payable Account",
+   "options": "Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payable_category",
+   "fieldtype": "Autocomplete",
+   "label": "Cash Category",
+   "reqd": 1,
+   "description": "For what is owed to suppliers at the last closed month"
+  },
+  {
+   "fieldname": "cb_payable",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payable_overdue",
+   "fieldtype": "Data",
+   "label": "Payment of Overdue Amounts",
+   "description": "Percentages by month from the first open month. What is left out of 100 stays unpaid."
+  },
+  {
+   "fieldname": "sb_tax",
+   "fieldtype": "Section Break",
+   "label": "Taxes on Sales and Purchases",
+   "collapsible": 1,
+   "collapsible_depends_on": "tax_account"
+  },
+  {
+   "fieldname": "tax_account",
+   "fieldtype": "Link",
+   "label": "Tax Account",
+   "options": "Account",
+   "description": "Needed when a row below has a tax percentage."
+  },
+  {
+   "fieldname": "tax_category",
+   "fieldtype": "Autocomplete",
+   "label": "Cash Category",
+   "depends_on": "tax_account",
+   "mandatory_depends_on": "tax_account"
+  },
+  {
+   "fieldname": "cb_tax",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tax_months",
+   "fieldtype": "Int",
+   "label": "Paid After (Months)",
+   "default": "1",
+   "non_negative": 1,
+   "depends_on": "tax_account"
+  },
+  {
+   "fieldname": "sb_rules",
+   "fieldtype": "Section Break",
+   "label": "Income and Expense",
+   "description": "The row of the account itself applies, or else the nearest group above it."
+  },
+  {
+   "fieldname": "rules",
+   "fieldtype": "Table",
+   "options": "Cash Timing Rule",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-20 00:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Cash Timing",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1
+  },
+  {
+   "role": "Auditor",
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -1,0 +1,55 @@
+{
+ "actions": [],
+ "creation": "2026-12-20 01:20:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "line_code",
+  "line_label",
+  "group_line"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "ignore_user_permissions": 1
+  },
+  {
+   "fieldname": "line_code",
+   "fieldtype": "Data",
+   "label": "Line Code",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "line_label",
+   "fieldtype": "Data",
+   "label": "Line of the Company",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "group_line",
+   "fieldtype": "Autocomplete",
+   "label": "Line of the Group",
+   "in_list_view": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-20 01:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Reporting Group Line",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

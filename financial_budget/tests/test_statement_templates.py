@@ -368,7 +368,7 @@ class TestStatementTemplates(FrappeTestCase):
 			("REVENUE, which is not", self.replace(lines, "NET_REVENUE", formula="REVENUE + SCHOLARSHIP")),
 			("more than once", self.replace(lines, "TOTAL_REVENUE", formula="TUITION + TUITION + RESEARCH")),
 			("duplicate Line Code", [*lines, dict(lines[1])]),
-			("Only Profit and Loss", None),
+			("starts with BS_", None),
 			("cannot be shown in a P&L", self.replace(lines, "TUITION", allowed_account_roots="Asset")),
 			("needs a Numerator Line", self.replace(lines, "NET_MARGIN", numerator_line="")),
 			("exactly one Net Result", self.replace(lines, "NET_SURPLUS", system_role="")),
