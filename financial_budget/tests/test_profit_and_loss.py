@@ -57,6 +57,26 @@ class TestProfitAndLossBudget(fx.BudgetTestCase, FrappeTestCase):
 		self.assertAlmostEqual(net["fb_budget_jul_2026"], 2500 - 200)
 		self.assertAlmostEqual(net["fb_budget_total"], 13200 - 2400)
 
+	def test_a_year_without_entries_shows_its_budget(self):
+		"""Nothing is posted in 2027-28 yet. Then one expense: income still has no entry of its own."""
+		year = "2027-2028"
+		if not frappe.db.exists("Fiscal Year", year):
+			frappe.get_doc(
+				doctype="Fiscal Year", year=year, year_start_date="2027-07-01", year_end_date="2028-06-30",
+				companies=[{"company": fx.COMPANY}],
+			).insert()
+		fx.budget([(acc("FB Sales"), 12000), (acc("FB Rent"), 2400)], fiscal_year=year)
+		f = fx.filters(from_fiscal_year=year, to_fiscal_year=year, periodicity="Yearly")
+		net = "'" + frappe._("Profit for the year") + "'"
+		for spent in (0, 500):
+			if spent:
+				fx.journal("2027-07-15", [(acc("FB Rent"), spent, 0), (acc("FB Cash"), 0, spent)])
+			rows = fx.rows_by_account(fx.run(pl, f)[0])
+			self.assertEqual(rows[acc("FB Sales")]["fb_budget_jun_2028"], 12000)
+			self.assertEqual(rows[acc("FB Rent")]["fb_budget_jun_2028"], 2400)
+			self.assertNotIn(acc("FB Salaries"), rows)  # neither budget nor entry
+			self.assertEqual((rows[net]["fb_budget_jun_2028"], rows[net]["jun_2028"]), (9600, -spent))
+
 	def test_budget_column_comes_before_actual(self):
 		result, _o = fx.run(pl, fx.filters(periodicity="Quarterly"))
 		cols = [(c["fieldname"], c["label"]) for c in result[0]]

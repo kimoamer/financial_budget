@@ -20,6 +20,8 @@ from financial_budget.financial_budget.budget_variance import precision
 
 TOLERANCE = 0.0101  # one hundredth of the currency in a month, when two accounts share one distribution
 SHOWN = 10  # names listed in a message
+# what sales and production post by themselves: a limit here would refuse a delivery, not a purchase
+FOLLOWING = ("Cost of Goods Sold", "Expenses Included In Valuation", "Stock Adjustment", "Round Off")
 
 
 def listed(names):
@@ -56,7 +58,7 @@ class Limits:
 		for (account, center), months in sorted(cells.items(), key=lambda x: (x[0][1] or "", x[0][0])):
 			total, node = flt(sum(months), self.digits), self.accounts[account]
 			contra = self.resolver.contra(node, total)
-			if total < 0 and self.resolver.mode == LEGACY and not node.balance_must_be:
+			if total <= -1 and self.resolver.mode == LEGACY and not node.balance_must_be:
 				unsure.append(
 					account
 				)  # ERPNext limits are positive; the report decides the sign by the actual
@@ -76,9 +78,12 @@ class Limits:
 				reasons.setdefault(_("a Budget cannot hold these months"), []).append(account)
 				continue
 			self.limits[(account, center)] = (amount, shape, months)
+			follows = node.account_type in FOLLOWING
 			group = self.groups.setdefault(
-				(center, shape),
-				frappe._dict(cost_center=center, shape=shape, accounts=[], income=0.0, expense=0.0),
+				(center, shape, follows),
+				frappe._dict(
+					cost_center=center, shape=shape, follows=follows, accounts=[], income=0.0, expense=0.0
+				),
 			)
 			group.accounts.append({"account": account, "budget_amount": amount})
 			field = "income" if node.root_type == "Income" else "expense"
@@ -94,7 +99,7 @@ class Limits:
 			self.gap(
 				["sign", sorted(unsure)],
 				_(
-					"A deduction without Balance Must Be on its account, so the reports take its sign from the actual figures: {0}"
+					"Deductions that the reports will add to the expenses or income instead of taking off, until the ledger has a figure for them. Set Balance Must Be on the account: {0}"
 				).format(listed(unsure)),
 			)
 		if uneven:
@@ -300,7 +305,7 @@ def publish(release, limits):
 			applicable_on_material_request=orders,
 			applicable_on_purchase_order=orders,
 			accounts=group.accounts,
-			**actions,
+			**(dict.fromkeys(actions, "Ignore") if group.follows else actions),
 		)
 		budget.insert().submit()
 		rows.append(

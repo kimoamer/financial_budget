@@ -640,7 +640,6 @@ Matched,مطابق
 a Budget cannot hold these months,لا تستطيع الموازنة القياسية تمثيل هذه الشهور
 "Not released, {0}: {1}",لم يُنشر، {0}: {1}
 "Planned at zero, and ERPNext does not check a limit of zero: {0}",المخطط صفر، وERPNext لا يراقب حدًا قيمته صفر: {0}
-"A deduction without Balance Must Be on its account, so the reports take its sign from the actual figures: {0}",حساب خصم لم تُحدد طبيعة رصيده، فتأخذ التقارير إشارته من الفعلي: {0}
 {0} limits differ between months. ERPNext will hold their total for the year and spread it evenly,{0} حد تختلف قيمته بين الشهور. سيحفظ ERPNext إجماليها للسنة ويوزعه بالتساوي
 The plan has no amount to release,لا يوجد في الخطة مبلغ للنشر
 the months cancel out,الشهور تلغي بعضها
@@ -918,3 +917,5 @@ Intercompany Matching Entry,قيد استبعاد آخر
 As the line is shown: a positive amount raises it,بنفس إشارة البند المعروض: المبلغ الموجب يزيده
 Group of Companies,مجموعة الشركات
 Report notes ({0}),ملاحظات التقرير ({0})
+"Cost of goods sold, valuation, stock adjustment and rounding accounts are compared with the plan but never warn or stop: sales and production post them.",حسابات تكلفة المبيعات والتقييم وتسوية المخزون والتقريب تُقارن بالخطة لكن لا تحذّر ولا تمنع، لأن البيع والإنتاج يسجلانها تلقائيًا.
+"Deductions that the reports will add to the expenses or income instead of taking off, until the ledger has a figure for them. Set Balance Must Be on the account: {0}",خصومات ستجمعها التقارير مع المصروفات أو الإيرادات بدل أن تطرحها، إلى أن يظهر لها رقم في الأستاذ. حدد «الرصيد يجب أن يكون» في الحساب: {0}

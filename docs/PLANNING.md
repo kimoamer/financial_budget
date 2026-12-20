@@ -41,6 +41,8 @@ ERPNext checks a limit.
 - What a Budget cannot hold is listed under *Not Released* and waits for a reason: an amount without a cost center,
   months that add up to zero, and a negative expense limit, which would stop every expense. ERPNext does not check a
   limit of zero, so those accounts are listed too.
+- Cost of goods sold, valuation, stock adjustment and rounding accounts get a Budget of their own whose action is
+  *Ignore*, whatever the release says: sales and production post them, so a limit would refuse a delivery.
 - ERPNext Budgets are positive. A deduction is entered positive when the company's sign policy reads it as one.
 - The release stops when: the plan is not approved or a newer version is; the closed months changed since the
   approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.

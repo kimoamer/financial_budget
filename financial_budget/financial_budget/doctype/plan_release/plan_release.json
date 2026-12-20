@@ -120,6 +120,7 @@
    "fieldname": "annual_action",
    "fieldtype": "Select",
    "label": "If the Year's Limit Is Passed",
+   "description": "Cost of goods sold, valuation, stock adjustment and rounding accounts are compared with the plan but never warn or stop: sales and production post them.",
    "options": "Warn\nStop\nIgnore",
    "default": "Warn",
    "reqd": 1
@@ -240,7 +241,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-19 23:58:00.000000",
+ "modified": "2026-12-20 07:00:00",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Release",

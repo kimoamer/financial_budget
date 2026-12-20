@@ -97,6 +97,13 @@ class TestRelease(FrappeTestCase):
 		entry("2026-09-10", RENT, 400, B)  # 1,200 to September
 		self.assertRaises(BudgetError, entry, "2026-09-11", RENT, 1, B)
 
+	def test_sales_and_production_are_never_stopped(self):
+		"""A delivery posts its own cost: it may pass the plan, and the reports still show the limit."""
+		frappe.db.set_value("Account", RENT, "account_type", "Cost of Goods Sold")
+		self.release(self.approved(), annual_action="Stop", monthly_action="Stop")
+		entry("2026-09-10", RENT, 9000, B)
+		self.assertEqual(self.held()[RENT], [400] * 12)
+
 	def test_year_only(self):
 		doc = self.release(self.approved(), submit=False, accept=False, monthly_limits="Year Only")
 		self.assertIn("1 limits differ between months", doc.gaps)
@@ -196,7 +203,7 @@ class TestRelease(FrappeTestCase):
 		)
 		doc = self.release(source, submit=False, accept=False)
 		self.assertIn(f"the months cancel out: {SERVICES}", doc.gaps)
-		self.assertIn(f"take its sign from the actual figures: {salaries}", doc.gaps)
+		self.assertIn(f"Set Balance Must Be on the account: {salaries}", doc.gaps)
 		self.assertEqual((doc.left_out, doc.expense), (200, 4300))
 		strict = lambda company: Resolver(company, mode="Deterministic")  # noqa: E731
 		with patch.object(release, "Resolver", strict):

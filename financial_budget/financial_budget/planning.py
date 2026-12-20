@@ -238,7 +238,7 @@ class Plan:
 		planned = {(account, center) for account, center, i in self.cells if i in self.open}
 		for key, amounts in sorted(self.actual.items(), key=lambda x: (x[0][0], x[0][1] or "")):
 			total = flt(sum(amounts.values()), self.digits)
-			if total and key not in planned:
+			if abs(total) >= 1 and key not in planned:  # less is rounding
 				self.gap(
 					["unplanned", *key, str(total)],
 					_("{0}, {1}: {2} in the closed months and nothing planned after them").format(

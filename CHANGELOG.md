@@ -3,6 +3,19 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.5.1 - 2026-12-20
+
+Found while running a simulated factory for five months.
+
+### Fixed
+- A released limit on cost of goods sold, valuation, stock adjustment or rounding no longer warns or stops: with *Stop*,
+  ERPNext refused a delivery once sales passed the plan. These accounts still have a Budget, so the reports compare them.
+  A release that is already active keeps its Budgets; release the plan again to change them.
+- The Profit and Loss Statement with *Show Budget* was blank for a year without entries, and left income out until the
+  first income was posted. Budgeted accounts now show in both cases.
+- The warning about a deduction without a sign now says what follows from it: the reports would add it to the expenses.
+- Amounts under one unit of currency, which come from rounding, are no longer listed as points to confirm.
+
 ## 0.5.0 - 2026-12-19
 
 Several companies under one set of lines and one currency.
