@@ -377,6 +377,34 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 		lines = {r.line_code: r for r in rows if r.row_kind != "detail"}
 		self.assertAlmostEqual(lines["NET_PROFIT"].actual, 2000 - 400)
 
+	def test_advanced_pl_month_range(self):
+		mapping()
+		fx.journal("2026-09-05", [(acc("FB Cash"), 90, 0), (acc("FB Sales"), 0, 90, cc(OPS_A))])
+		fx.journal("2026-10-05", [(acc("FB Cash"), 7, 0), (acc("FB Sales"), 0, 7, cc(OPS_A))])
+		fx.journal("2025-08-05", [(acc("FB Cash"), 5, 0), (acc("FB Sales"), 0, 5, cc(OPS_A))])
+		fx.budget([(acc("FB Sales"), 12000)])
+		f = dict(company=fx.COMPANY, fiscal_year=fx.FY, month=3, from_month=2, view="Month Range",
+			group_by="Period", show_plan=1, show_last_year=1, check_native=1)
+		rows, summary, _notes, ctx, groups = income_statement.build(f)
+		self.assertEqual((str(ctx.from_date), str(ctx.to_date)), ("2026-08-01", "2026-09-30"))
+		self.assertEqual([label for _key, label in groups], ["Aug 2026", "Sep 2026"])
+		self.assertEqual(summary.actual_match, "Matched")
+		sales = next(r for r in rows if r.line_code == "REV_LOCAL")
+		self.assertEqual((sales.actual, sales.plan, sales.last_year), (90, 2000, 705))
+		self.assertEqual((sales.g0_actual, sales.g1_actual), (0, 90))
+		self.assertEqual((sales.g0_last_year, sales.g1_last_year), (5, 700))
+		# fiscal quarters, cut at the range: September, then October
+		quarters = income_statement.build(dict(f, from_month=3, month=4, periodicity="Quarterly"))[4]
+		self.assertEqual([label for _key, label in quarters], ["Sep 2026", "Oct 2026"])
+		whole, year = (
+			[(r.line_code, r.actual, r.plan, r.last_year) for r in self.pl(**kw)[0]]
+			for kw in (dict(view="Month Range", from_month=1), {})
+		)
+		self.assertEqual(whole, year)
+		for wrong in (0, 4):
+			with self.assertRaisesRegex(frappe.ValidationError, "From Fiscal Month"):
+				income_statement.build(dict(f, from_month=wrong))
+
 	def test_advanced_pl_parent_budget_with_split_destination_is_unallocated(self):
 		mapping()
 		fx.budget(
@@ -428,6 +456,27 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 			_rows, hidden, notes = balance_sheet.build(dict(company=fx.COMPANY, date="2027-06-30", show_plan=1))
 		self.assertEqual(hidden.plan_coverage, "Not requested")
 		self.assertTrue(any("Budgeted Balance Sheet" in m for m in notes))
+
+	def test_advanced_bs_monthly_columns(self):
+		from financial_budget.financial_budget.report.advanced_balance_sheet import advanced_balance_sheet
+
+		mapping()
+		equipment, loan = acc("FB Equipment"), acc("FB Loan")
+		fx.journal("2026-09-10", [(loan, 2000, 0), (equipment, 0, 2000)])
+		f = dict(company=fx.COMPANY, date="2026-09-15", from_date="2026-07-20", show_detail=1, show_plan=1)
+		columns, rows, _message, _chart, _summary = advanced_balance_sheet.execute(f)
+		self.assertEqual([c["label"] for c in columns[:3]], ["Line", "Jul 2026", "Aug 2026"])
+		for i, end in enumerate(("2026-07-31", "2026-08-31")):  # each column is the report at that date
+			alone = {(r.line_code, r.get("account")): r.get("actual")
+				for r in balance_sheet.build(dict(company=fx.COMPANY, date=end, show_detail=1))[0]}
+			shown = {(r.line_code, r.get("account")): r.get(f"m{i}") for r in rows}
+			self.assertEqual({k: v for k, v in alone.items() if v}, {k: v for k, v in shown.items() if v})
+		gone = next(r for r in rows if r.get("account") == loan)  # repaid: only an earlier month has it
+		self.assertEqual((gone.m0, gone.m1, gone.actual), (None, 2000, 0))
+		fx.assert_tree(self, rows)
+		self.assertEqual(len(advanced_balance_sheet.execute(dict(f, from_date=None))[0]), len(columns) - 2)
+		with self.assertRaisesRegex(frappe.ValidationError, "after the Balance Date"):
+			advanced_balance_sheet.execute(dict(f, from_date="2026-10-01"))
 
 	# ---- permissions -------------------------------------------------------------------------
 	def test_restricted_user(self):

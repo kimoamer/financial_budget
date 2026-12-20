@@ -37,7 +37,7 @@ class Group:
 		self.definition = st.load(doc.pl_template) if doc.pl_template else st.legacy()
 		self.balance = bt.load(doc.bs_template) if doc.bs_template else bt.built_in()
 		self.fiscal_year, self.month = fiscal_year, cint(month)
-		self.start, self.end, months = income_statement.period_range(fiscal_year, self.month, "YTD")
+		self.start, self.end, months = income_statement.period_range(fiscal_year, self.month)
 		self.month_ends = [end for _start, end in months[: self.month]]
 		names = [r.company for r in doc.companies]
 		self.hidden = [c for c in names if not frappe.has_permission("Company", "read", doc=c)]

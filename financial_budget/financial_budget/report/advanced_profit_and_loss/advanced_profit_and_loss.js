@@ -14,7 +14,12 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 			default: frappe.defaults.get_user_default("fiscal_year") },
 		{ fieldname: "month", label: __("Up to Fiscal Month"), fieldtype: "Int", default: 12, reqd: 1,
 			description: __("1 = first month of the fiscal year") },
-		{ fieldname: "view", label: __("Period"), fieldtype: "Select", options: "YTD\nMonth", default: "YTD", reqd: 1 },
+		{ fieldname: "view", label: __("Period"), fieldtype: "Select", options: "YTD\nMonth\nMonth Range", default: "YTD", reqd: 1,
+			// a range opens with a column for each month; Columns By can then be changed
+			on_change: (report) => !report._no_refresh && (report.get_filter_value("view") === "Month Range"
+				? fb_set(report, { group_by: "Period", periodicity: "Monthly" }) : report.refresh()) },
+		{ fieldname: "from_month", label: __("From Fiscal Month"), fieldtype: "Int", default: 1,
+			description: __("1 = first month of the fiscal year"), depends_on: "eval:doc.view == 'Month Range'" },
 		{ fieldname: "group_by", label: __("Columns By"), fieldtype: "Select", default: "Combined",
 			options: [
 				{ value: "Combined", label: __("Combined") }, { value: "Company", label: __("Company") },

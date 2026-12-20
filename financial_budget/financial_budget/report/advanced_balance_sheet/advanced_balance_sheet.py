@@ -2,9 +2,10 @@
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money
+from frappe.utils import add_days, fmt_money, formatdate, get_last_day, getdate
 
 from financial_budget.financial_budget.advanced_statements import balance_sheet, notes_html
+from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 
 
 def execute(filters=None):
@@ -13,11 +14,14 @@ def execute(filters=None):
 		return get_columns(filters), []
 	frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes = balance_sheet.build(filters)
+	months = month_ends(filters)
+	if months:
+		rows = add_months(filters, months, rows, notes)
 	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
 	for row in rows:
 		row["currency"] = currency
 	return (
-		get_columns(filters),
+		get_columns(filters, months),
 		rows,
 		_message(summary, notes, currency),
 		None,
@@ -25,11 +29,53 @@ def execute(filters=None):
 	)
 
 
-def get_columns(filters=None):
+def month_ends(filters):
+	"""The month ends from the month of `from_date` to the last one before the Balance Date."""
+	if not filters.get("from_date"):
+		return []
+	if getdate(filters.from_date) > getdate(filters.date):
+		frappe.throw(_("Monthly Columns From is after the Balance Date"))
+	out, end = [], get_last_day(filters.from_date)
+	while end < getdate(filters.date):
+		out.append(end)
+		end = get_last_day(add_days(end, 1))
+	return out
+
+
+def add_months(filters, months, rows, notes):
+	"""`rows` with the balance at each month end as m0, m1, ... A line or an account that has a balance
+	only in an earlier month gets a row of its own."""
+	balance = Mapping(filters.company).balance
+	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
+	merged = {(row.line_code, row.get("account")): row for row in rows}
+	for i, end in enumerate(months):
+		month = balance_sheet.build({**filters, "date": end, "show_plan": 0, "show_last_year": 0})
+		for row in month[0]:
+			key = (row.line_code, row.get("account"))
+			if key not in merged:
+				merged[key] = frappe._dict(row, actual=0.0, variance=None, last_year=None)
+			merged[key][f"m{i}"] = row.get("actual")
+		checks = month[1]
+		if abs(checks.balance_difference) > 0.005 or checks.classification != "Complete":
+			notes.append(
+				_("{0}: assets - equity and liabilities {1}, unclassified {2}").format(
+					formatdate(end),
+					fmt_money(checks.balance_difference, currency=currency),
+					fmt_money(checks.unclassified_actual, currency=currency),
+				)
+			)
+	order = {r.line_code: i for i, r in enumerate(balance.rows)}
+	return [merged[key] for key in sorted(merged, key=lambda k: (order[k[0]], k[1] or ""))]
+
+
+def get_columns(filters=None, months=()):
 	"""Plan and Last Year columns only when their checkbox is ticked (an unticked box is absent)."""
 	f = filters or {}
 	cur = {"fieldtype": "Currency", "options": "currency", "width": 150}
 	cols = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
+	cols += [
+		{"fieldname": f"m{i}", "label": formatdate(end, "MMM YYYY"), **cur} for i, end in enumerate(months)
+	]
 	if f.get("show_plan"):
 		cols.append({"fieldname": "plan", "label": _("Plan"), **cur})
 	cols.append({"fieldname": "actual", "label": _("Actual"), **cur})

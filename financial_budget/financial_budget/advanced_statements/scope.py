@@ -152,7 +152,7 @@ def _check_currency(slices):
 
 
 def check_fiscal_years(slices, fiscal_year, view, from_date, notes):
-	"""All companies must share the reference fiscal year when amounts run from its start (YTD).
+	"""All companies must share the reference fiscal year when amounts cover several of its months.
 
 	A single month is the same dates in every company and may be combined; the difference is noted."""
 	ref = frappe.get_cached_doc("Fiscal Year", fiscal_year)
@@ -169,10 +169,10 @@ def check_fiscal_years(slices, fiscal_year, view, from_date, notes):
 			differ.append(f"{s.company} ({fy.year_start_date} - {fy.year_end_date})")
 	if not differ:
 		return False
-	if view == "YTD":
+	if view != "Month":
 		frappe.throw(
 			_(
-				"Year to date is not comparable across different fiscal years: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year."
+				"Year to date is not comparable across different fiscal years, nor is a range of months: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year."
 			).format(", ".join(differ), fiscal_year, ref.year_start_date, ref.year_end_date),
 			title=_("Different fiscal years"),
 		)
