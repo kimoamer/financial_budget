@@ -638,3 +638,16 @@ Acceptance figures (`test_scoped_allocation`, 22 tests):
 - C: only OPERATIONS: 400,000 shared; salaries 500,000, depreciation 100,000 and income 300,000 retained; every line total unchanged.
 
 Not run for this change: the UAT scripts, a newer Frappe/ERPNext version, and a performance measurement.
+
+## 13. Month ranges (2026-12-20)
+
+Base `738222a` (0.6.0), on the two disposable sites.
+
+| Check | Result |
+|---|---|
+| FB, full app | 278 tests OK, 1 skipped, on afs-test.local and on afs-fbonly.local. New: `test_advanced_pl_month_range`, `test_advanced_bs_monthly_columns` |
+| Advanced P&L of 0.6.0 and of this change: 7 mappings, 204 report runs, 5,906 rows | Identical |
+| Both reports in a browser (headless Chromium, afs-test.local) | Filters, a column for each month, Configured Columns over a range; no page errors |
+
+Not run: the UAT scripts, a performance measurement, and the new filters in the Arabic interface. The balance sheet is
+calculated once for each month shown.

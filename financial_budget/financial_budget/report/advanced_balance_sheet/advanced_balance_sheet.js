@@ -6,6 +6,8 @@ frappe.query_reports["Advanced Balance Sheet"] = {
 		{ fieldname: "company", label: __("Company"), fieldtype: "Link", options: "Company", reqd: 1,
 			default: frappe.defaults.get_user_default("Company") },
 		{ fieldname: "date", label: __("Balance Date"), fieldtype: "Date", reqd: 1, default: frappe.datetime.month_end() },
+		{ fieldname: "from_date", label: __("Monthly Columns From"), fieldtype: "Date",
+			description: __("Adds the balance at the end of each month before the Balance Date") },
 		{ fieldname: "finance_book", label: __("Finance Book"), fieldtype: "Link", options: "Finance Book" },
 		{ fieldname: "include_default_book_entries", label: __("Include Default FB Entries"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_plan", label: __("Show Plan"), fieldtype: "Check", default: 1 },

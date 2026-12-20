@@ -3,6 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.7.0 - 2026-12-20
+
+### Added
+- Advanced Profit and Loss: the Period **Month Range**, from one fiscal month to another. It opens with a column for each
+  month and the total of the range; Columns By can then be changed. Plan and Last Year cover the same months.
+- Advanced Balance Sheet: **Monthly Columns From** adds the balance at the end of each month before the Balance Date.
+
+A month range is refused for companies with different fiscal years, like year to date. The Group Statement still runs from
+the start of the year, because its eliminations are approved up to a month end.
+
 ## 0.6.0 - 2026-12-20
 
 A shared or research cost center can give away its expenses and keep its income, and still be shown as posted.

@@ -9,7 +9,7 @@ The same current mapping is applied to Actual, Plan and Last Year.
 
 import frappe
 from frappe import _
-from frappe.utils import add_years, flt, getdate
+from frappe.utils import add_years, cint, flt, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers, scope
 from financial_budget.financial_budget.advanced_statements import reporting_view as rv
@@ -26,17 +26,27 @@ from financial_budget.financial_budget.budget_periods import allocate, fiscal_ye
 from financial_budget.financial_budget.budget_reader import COVERED_BY_PARENT, get_budget_rows
 
 TOLERANCE = 0.005
+MONTH_RANGE = "Month Range"  # from_month to month
 PLANNED, PARTIAL, NO_PLAN = "Planned", "Partial Plan", "No Plan"
 
 
-def period_range(fiscal_year, month_index, view):
-	"""(from, to, months) of fiscal month `month_index` (1-based): that month, or YTD to it."""
+def first_month(month_index, view, from_month=None):
+	"""The fiscal month (1-based) the amounts start in, for a report up to `month_index`."""
+	if view != MONTH_RANGE:
+		return 1 if view == "YTD" else month_index
+	from_month = cint(from_month)
+	if not 1 <= from_month <= month_index:
+		frappe.throw(_("From Fiscal Month must be between 1 and {0}").format(month_index))
+	return from_month
+
+
+def period_range(fiscal_year, month_index, first=1):
+	"""(from, to, months) of fiscal months `first` to `month_index` (1-based)."""
 	fy = frappe.get_cached_doc("Fiscal Year", fiscal_year)
 	months = fiscal_year_months(fy.year_start_date, fy.year_end_date)
 	if not 1 <= month_index <= len(months):
 		frappe.throw(_("Fiscal year {0} has {1} months").format(fiscal_year, len(months)))
-	start = months[0][0] if view == "YTD" else months[month_index - 1][0]
-	return start, months[month_index - 1][1], months
+	return months[first - 1][0], months[month_index - 1][1], months
 
 
 DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", "Period", rv.CONFIGURED)
@@ -71,7 +81,8 @@ def build(filters):
 		frappe.throw(_("Unknown view {0}").format(dimension))
 	month_index = int(f.get("month") or 1)
 	view = f.get("view") or "YTD"
-	from_date, to_date, months = period_range(f.fiscal_year, month_index, view)
+	first = first_month(month_index, view, f.get("from_month"))
+	from_date, to_date, months = period_range(f.fiscal_year, month_index, first)
 	notes = [n for s in slices for n in s.notes] + view_notes
 	labels = {}  # group key -> (sort key, text)
 	columns = rv.for_report(slices, dimension, labels, notes)
@@ -80,10 +91,10 @@ def build(filters):
 		finance_book=f.get("finance_book"),
 		include_default_book_entries=f.get("include_default_book_entries"),
 	)
-	buckets = _buckets(months, month_index, view, f.get("periodicity") or "Monthly")
+	buckets = _buckets(months, first, month_index, f.get("periodicity") or "Monthly")
 	periodic = dimension == "Period"
 	ly_range, ly_months = _ly_range(
-		slices[0].company, f.fiscal_year, months, month_index, view, fy_differs, notes
+		slices[0].company, f.fiscal_year, months, first, month_index, fy_differs, notes
 	)
 	definition = _definition(slices)
 
@@ -448,15 +459,14 @@ def _grouper(dimension, s, order, multi, level, labels, buckets, columns=None):
 	return group
 
 
-def _buckets(months, month_index, view, periodicity):
+def _buckets(months, first, month_index, periodicity):
 	"""Columns of the Period view: fiscal months grouped by `periodicity`, within the report range."""
-	first = 0 if view == "YTD" else month_index - 1
 	size = PERIODICITY.get(periodicity)
 	if not size:
 		frappe.throw(_("Unknown periodicity {0}").format(periodicity))
 	out = []
-	for i in range(first, month_index):
-		n = i // size if view == "YTD" else 0
+	for i in range(first - 1, month_index):
+		n = i // size
 		if out and out[-1].n == n:
 			out[-1].to_date = months[i][1]
 			out[-1].months.append(i)
@@ -478,8 +488,8 @@ def _bucket(posting_date, months, buckets):
 	return 0
 
 
-def _ly_range(company, fiscal_year, months, month_index, view, fy_differs, notes):
-	if fy_differs:  # Month view only (YTD is refused): the same calendar month one year earlier
+def _ly_range(company, fiscal_year, months, first, month_index, fy_differs, notes):
+	if fy_differs:  # Month view only (the others are refused): the same calendar month one year earlier
 		start, end = months[month_index - 1]
 		return (add_years(start, -1), add_years(end, -1)), [
 			(add_years(a, -1), add_years(b, -1)) for a, b in months
@@ -502,8 +512,7 @@ def _ly_range(company, fiscal_year, months, month_index, view, fy_differs, notes
 				"Last Year: fiscal years have different lengths ({0} vs {1} months); compared by fiscal month."
 			).format(len(prev_months), len(months))
 		)
-	start = prev_months[0][0] if view == "YTD" else prev_months[month_index - 1][0]
-	return (start, prev_months[month_index - 1][1]), prev_months
+	return (prev_months[first - 1][0], prev_months[month_index - 1][1]), prev_months
 
 
 def _definition(slices):

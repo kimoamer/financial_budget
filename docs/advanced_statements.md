@@ -30,7 +30,7 @@ No other site was installed into, migrated or written to.
 | Sign resolver (D03) | `advanced_statements/sign_policy.py` | Explicit Plan Sign Policy > Balance Must Be > natural root sign. Never reads actuals |
 | Overlap policy (D04) | `budget_reader.get_budget_rows` | `get_budget_segments()` keeps its contract. Normalized mode decides parent/child on the whole company before the scope filter |
 | Detailed actual reader | `advanced_statements/readers.py` | GL by account + cost center with ERPNext's own `apply_additional_conditions` (PCV, finance book, cost center, dimensions) and GL match conditions (user permissions) |
-| Advanced P&L | `report/advanced_profit_and_loss` | Plan / Actual / Variance / Var% / Favourable / Last Year / margins; Month or YTD; cost center filter; drill to General Ledger; checks itself against ERPNext's P&L |
+| Advanced P&L | `report/advanced_profit_and_loss` | Plan / Actual / Variance / Var% / Favourable / Last Year / margins; Month, YTD or a range of months; cost center filter; drill to General Ledger; checks itself against ERPNext's P&L |
 | Advanced Balance Sheet | `report/advanced_balance_sheet` | Leaf balances from ERPNext's Balance Sheet; plan from submitted Budgeted Balance Sheet (Base); cash line vs Cash Management scope |
 | Policy Impact (read-only) | `report/financial_statement_policy_impact` | Per account legacy vs deterministic sign and plan delta; submitted Budgeted Balance Sheets whose stored profit would differ; child budgets covered by a parent |
 

@@ -166,6 +166,12 @@ Unclassified balances {0} are shown in the Unclassified lines.,الأرصدة غ
 Cash line {0} vs cash scope {1}. Only in the Cash line: {2}. Only in the cash scope: {3}.,بند النقدية {0} مقابل نطاق النقدية {1}. في بند النقدية فقط: {2}. في نطاق النقدية فقط: {3}.
 Fiscal Year,السنة المالية
 Up to Fiscal Month,حتى الشهر المالي
+From Fiscal Month,من الشهر المالي
+From Fiscal Month must be between 1 and {0},يجب أن يكون «من الشهر المالي» بين 1 و{0}
+Monthly Columns From,أعمدة شهرية من
+Adds the balance at the end of each month before the Balance Date,يضيف رصيد نهاية كل شهر قبل تاريخ الرصيد
+Monthly Columns From is after the Balance Date,«أعمدة شهرية من» بعد تاريخ الرصيد
+"{0}: assets - equity and liabilities {1}, unclassified {2}","{0}: الأصول - حقوق الملكية والالتزامات {1}، غير المصنف {2}"
 1 = first month of the fiscal year,1 = أول شهر في السنة المالية
 View,العرض
 Cost Center,مركز التكلفة
@@ -226,6 +232,7 @@ Advanced Statements,القوائم المالية المتقدمة
 Cash Flow Statement (Cash Management),قائمة التدفقات النقدية (إدارة النقدية)
 YTD,من بداية السنة حتى تاريخه
 Month,شهر
+Month Range,من شهر إلى شهر
 Invalid reporting scope.,نطاق التقرير غير صالح.
 Select a company or a reporting scope.,اختر شركة أو نطاق تقرير.
 You do not have access to entries without a cost center in {0}.,ليس لديك صلاحية على القيود التي بلا مركز تكلفة في {0}.
@@ -235,7 +242,7 @@ You do not have access to Cost Center {0}.,ليس لديك صلاحية على �
 Companies with different currencies cannot be added together without a translation policy: {0}. Select companies with one currency.,لا يمكن جمع شركات بعملات مختلفة دون سياسة تحويل عملات: {0}. اختر شركات بعملة واحدة.
 Different currencies,عملات مختلفة
 {0} has no fiscal year covering {1}.,لا توجد سنة مالية لـ {0} تغطي {1}.
-"Year to date is not comparable across different fiscal years: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year.",لا يمكن مقارنة الرصيد من بداية السنة بين سنوات مالية مختلفة: {0} مقابل {1} ({2} - {3}). استخدم عرض الشهر أو اختر شركات لها نفس السنة المالية.
+"Year to date is not comparable across different fiscal years, nor is a range of months: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year.",لا يمكن مقارنة الرصيد من بداية السنة ولا مدى من الشهور بين سنوات مالية مختلفة: {0} مقابل {1} ({2} - {3}). استخدم عرض الشهر أو اختر شركات لها نفس السنة المالية.
 Different fiscal years,سنوات مالية مختلفة
 Different fiscal years ({0}): the Month view uses the same calendar dates for every company; Last Year is the same month a year earlier.,سنوات مالية مختلفة ({0}): عرض الشهر يستخدم نفس التواريخ لكل الشركات؛ والسنة الماضية هي نفس الشهر قبل سنة.
 Entire company,الشركة بالكامل

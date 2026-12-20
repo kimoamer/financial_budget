@@ -351,6 +351,8 @@ class TestFlexibleScope(FrappeTestCase):
 		mapping("Deterministic", "Normalized", rules(CAL), company=CAL)
 		with self.assertRaisesRegex(frappe.ValidationError, "Year to date is not comparable"):
 			self.run_pl([entry(FOODS), entry(CAL)])
+		with self.assertRaisesRegex(frappe.ValidationError, "nor is a range of months"):
+			self.run_pl([entry(FOODS), entry(CAL)], view="Month Range", from_month=1)
 		month = self.run_pl([entry(FOODS), entry(CAL)], view="Month")
 		self.assertEqual(month.lines["REV_LOCAL"].actual, 1550)
 		self.assertEqual(month.lines["REV_LOCAL"].last_year, 800)
