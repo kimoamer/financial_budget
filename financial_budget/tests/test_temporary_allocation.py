@@ -17,7 +17,7 @@ Business 5,790; Physical Therapy 23,680; Organic Agriculture 12,460; IT and Libr
 import frappe
 from frappe.desk.query_report import _export_query, generate_report_result, run
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import flt
+from frappe.utils import flt, formatdate
 
 from financial_budget.financial_budget.advanced_statements import income_statement
 from financial_budget.financial_budget.advanced_statements import mapping as mapping_module
@@ -243,6 +243,47 @@ class TestTemporaryAllocation(FrappeTestCase):
 		by_month = self.pl(month=12, group_by="Period", periodicity="Monthly")
 		self.assert_same_totals(original, by_month)
 
+	def test_dates_and_periodicity(self):
+		"""From/To Date and Periodicity After Temporary Allocation: each GL row is split by its own date,
+		so a month holds only its own shares and the periods add up to the Total Period."""
+		fs.post(UNI, "2026-08-04", [("Marketing Expenses", "IT", -5000)])  # before the dates
+		self.allocate(from_date="2026-08-10", to_date="2027-02-14")  # cuts two months
+		dates = dict(fiscal_year=None, month=None, view=None, from_date="2026-08-05", to_date="2027-02-20")
+		whole, original = self.pl(**dates), self.pl(allocated=False, **dates)
+		self.assertAlmostEqual(original.lines["OPEX_SELL"].actual, 120000)  # August 4 is outside
+		self.assertAlmostEqual(whole.at("Pharmacy"), 120000 * 0.4944, 6)
+		self.assertFalse(whole.summary.allocation_difference)
+		self.assert_same_totals(original, whole)
+		monthly = self.pl(**dates, periodicity="Monthly")
+		self.assert_same_totals(whole, monthly)
+
+		def cell(cc, period):
+			label = f"{uni(cc)} · {period}"
+			return flt(monthly.lines["OPEX_SELL"].get(f"g{monthly.labels.index(label)}_actual"))
+
+		aug = f"{formatdate('2026-08-05')} - {formatdate('2026-08-31')}"
+		feb = f"{formatdate('2027-02-01')} - {formatdate('2027-02-20')}"
+		self.assertAlmostEqual(cell("Pharmacy", aug), 100000 * 0.4944, 6)
+		self.assertAlmostEqual(cell("Pharmacy", "Sep 2026"), 0, 6)  # never the whole period again
+		self.assertAlmostEqual(cell("Pharmacy", feb), 20000 * 0.4944, 6)
+		for cc in [*FACULTIES, "IT", "Library"]:  # a cost center's months = its Total Period column
+			parts = [i for i, x in enumerate(monthly.labels) if x.startswith(f"{uni(cc)} · ")]
+			for code in ("REV_LOCAL", "OPEX_SELL", "OPEX_ADMIN", "NET_PROFIT"):
+				for m in ("actual", "plan", "last_year"):
+					self.assertAlmostEqual(
+						sum(flt(monthly.lines[code].get(f"g{i}_{m}")) for i in parts),
+						flt(whole.at(cc, code, m)),
+						6,
+						(cc, code, m),
+					)
+		quarterly = self.pl(**dates, group_by="Combined", periodicity="Quarterly")
+		for m in ("actual", "plan", "last_year"):
+			self.assertAlmostEqual(
+				sum(flt(quarterly.lines["OPEX_SELL"].get(f"g{i}_{m}")) for i in range(len(quarterly.labels))),
+				flt(whole.lines["OPEX_SELL"].get(m)),
+				6,
+			)
+
 	def test_date_boundaries(self):
 		fs.post(UNI, "2026-09-15", [("Marketing Expenses", "IT", -1000)])
 		fs.post(UNI, "2026-09-16", [("Marketing Expenses", "IT", -3000)])
@@ -439,8 +480,8 @@ class TestTemporaryAllocation(FrappeTestCase):
 		)
 		for result in (api, prepared):
 			shares = [r for r in result["result"] if isinstance(r, dict) and r.get("allocated_from")]
-			self.assertTrue(shares)
-			self.assertIn("allocated_from", [c["fieldname"] for c in result["columns"]])
+			self.assertTrue(shares)  # the share's source stays row data, for drill-down
+			self.assertNotIn("allocated_from", [c["fieldname"] for c in result["columns"]])
 		params = frappe._dict(
 			report_name="Advanced Profit and Loss",
 			file_format_type="CSV",
@@ -450,7 +491,7 @@ class TestTemporaryAllocation(FrappeTestCase):
 		)
 		csv = _export_query(params, {"delimiter": ",", "quoting": 2}, populate_response=False)[2].decode()
 		self.assertIn("49440", csv.replace(",", "").replace(".00", ""))
-		self.assertIn("Allocated From", csv)
+		self.assertNotIn("Allocated From", csv)  # a technical field, not a report column
 
 	def test_no_entry_or_budget_is_changed(self):
 		def snapshot():
@@ -644,12 +685,12 @@ class TestTemporaryAllocation(FrappeTestCase):
 		sheet = load_workbook(BytesIO(content)).active
 		header = [c.value for c in sheet[1]]
 		rows = [dict(zip(header, (c.value for c in row), strict=False)) for row in sheet.iter_rows(min_row=2)]
+		# the share says its source and percentage in its Line; the technical columns are not exported
+		self.assertFalse({"Allocated From", "Allocation %", "Source Actual", "Amount Type"} & set(header))
 		share = next(
 			x
 			for x in rows
-			if x.get("Allocated From") == uni("IT")
-			and (x.get("Line") or "").startswith(uni("Marketing Expenses") + " / " + uni("Pharmacy"))
+			if (x.get("Line") or "")
+			== f"{uni('Marketing Expenses')} / {uni('Pharmacy')} (allocated 49.44% from {uni('IT')})"
 		)
 		self.assertEqual(flt(share["Total: Actual"]), 49440)
-		self.assertEqual(flt(share["Allocation %"]), 49.44)
-		self.assertEqual(flt(share["Source Actual"]), 100000)

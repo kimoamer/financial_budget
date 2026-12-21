@@ -2,60 +2,81 @@
 // For license information, please see license.txt
 
 const FB_VIEW = "financial_budget.financial_budget.advanced_statements.reporting_view";
+const FB_REPORT = "financial_budget.financial_budget.report.advanced_profit_and_loss.advanced_profit_and_loss";
+
+// [name, start, end] of the current fiscal year (ERPNext's boot value): the default dates
+const fb_fiscal_year = () => erpnext.utils.get_fiscal_year(frappe.datetime.get_today(), true) || [];
+
+// Date shortcuts: they only fill in From Date and To Date.
+function fb_date_buttons(report) {
+	const day = (m) => m.format("YYYY-MM-DD");
+	const month = (m) => fb_set(report, { from_date: day(m.clone().startOf("month")), to_date: day(m.clone().endOf("month")) });
+	// the fiscal year of To Date (the company's own): Year to Date runs from its start to To Date,
+	// so any past year to date is a To Date away; Full Fiscal Year is that whole year
+	const fiscal = (ytd) => {
+		const date = report.get_filter_value("to_date") || frappe.datetime.get_today();
+		frappe.xcall(`${FB_REPORT}.fiscal_year_dates`, { company: report.get_filter_value("company"), date })
+			.then(([start, end]) => fb_set(report, { from_date: start, to_date: ytd ? date : end }));
+	};
+	const dates = __("Dates");
+	report.page.add_inner_button(__("This Month"), () => month(moment()), dates);
+	report.page.add_inner_button(__("Last Month"), () => month(moment().subtract(1, "month")), dates);
+	report.page.add_inner_button(__("Year to Date"), () => fiscal(true), dates);
+	report.page.add_inner_button(__("Full Fiscal Year"), () => fiscal(false), dates);
+}
 
 frappe.query_reports["Advanced Profit and Loss"] = {
 	filters: [
+		// primary
 		{ fieldname: "company", label: __("Company"), fieldtype: "Link", options: "Company", reqd: 1,
 			default: frappe.defaults.get_user_default("Company"),
 			// a company the user picks opens on its Default Reporting View; others keep their current view.
 			// Frappe also calls this while it applies saved or URL filters (_no_refresh): those are kept.
 			on_change: (report) => !report._no_refresh && fb_apply_view(report, "Default View", true) },
-		{ fieldname: "fiscal_year", label: __("Fiscal Year"), fieldtype: "Link", options: "Fiscal Year", reqd: 1,
-			default: frappe.defaults.get_user_default("fiscal_year") },
-		{ fieldname: "month", label: __("Up to Fiscal Month"), fieldtype: "Int", default: 12, reqd: 1,
-			description: __("1 = first month of the fiscal year") },
-		{ fieldname: "view", label: __("Period"), fieldtype: "Select", options: "YTD\nMonth\nMonth Range", default: "YTD", reqd: 1,
-			// a range opens with a column for each month; Columns By can then be changed
-			on_change: (report) => !report._no_refresh && (report.get_filter_value("view") === "Month Range"
-				? fb_set(report, { group_by: "Period", periodicity: "Monthly" }) : report.refresh()) },
-		{ fieldname: "from_month", label: __("From Fiscal Month"), fieldtype: "Int", default: 1,
-			description: __("1 = first month of the fiscal year"), depends_on: "eval:doc.view == 'Month Range'" },
+		// inclusive dates in one fiscal year; Dates (page buttons) only fills them in
+		{ fieldname: "from_date", label: __("From Date"), fieldtype: "Date", reqd: 1, default: fb_fiscal_year()[1] },
+		{ fieldname: "to_date", label: __("To Date"), fieldtype: "Date", reqd: 1, default: fb_fiscal_year()[2] },
 		{ fieldname: "group_by", label: __("Columns By"), fieldtype: "Select", default: "Combined",
 			options: [
 				{ value: "Combined", label: __("Combined") }, { value: "Company", label: __("Company") },
 				{ value: "Business Unit", label: __("Business Unit") }, { value: "Cost Center", label: __("Cost Center") },
-				{ value: "Period", label: __("Period") }, { value: "Configured Columns", label: __("Configured Columns") },
+				{ value: "Configured Columns", label: __("Configured Columns") },
 			] },
+		// the time breakdown of every column of Columns By, within the dates
+		{ fieldname: "periodicity", label: __("Periodicity"), fieldtype: "Select", default: "Total Period",
+			options: [{ value: "Total Period", label: __("Total Period") }, { value: "Monthly", label: __("Monthly") },
+				{ value: "Quarterly", label: __("Quarterly") }, { value: "Yearly", label: __("Yearly") }] },
 		{ fieldname: "reporting_view", label: __("Reporting View"), fieldtype: "Select", read_only: 1,
 			options: [{ value: "", label: "" }, { value: "Default View", label: __("Default View") },
 				{ value: "Custom Scope", label: __("Custom Scope") }, { value: "Full Scope", label: __("Full Scope") }],
 			description: __("Set by Reset to Default, Full Scope and Reporting Scope") },
+		{ fieldname: "allocation_view", label: __("Allocation View"), fieldtype: "Select", default: "Original Cost Centers",
+			options: [{ value: "Original Cost Centers", label: __("Original Cost Centers") },
+				{ value: "After Temporary Allocation", label: __("After Temporary Allocation") }],
+			hidden: 1 },
+		// scope
+		{ fieldname: "cost_center", label: __("Cost Center"), fieldtype: "MultiSelectList",
+			get_data: (txt) => frappe.db.get_link_options("Cost Center", txt, { company: frappe.query_report.get_filter_value("company") }),
+			on_change: (report) => fb_cost_center_changed(report) },
 		{ fieldname: "cc_level", label: __("Cost Center Level"), fieldtype: "Int", default: 0,
 			description: __("0 = each cost center as posted; 1 = business units; 2 = one level below"),
 			depends_on: "eval:doc.group_by == 'Cost Center'" },
-		{ fieldname: "periodicity", label: __("Periodicity"), fieldtype: "Select", default: "Monthly",
-			options: [{ value: "Monthly", label: __("Monthly") }, { value: "Quarterly", label: __("Quarterly") },
-				{ value: "Yearly", label: __("Yearly") }],
-			depends_on: "eval:doc.group_by == 'Period'" },
 		{ fieldname: "scope", label: __("Reporting Scope"), fieldtype: "Small Text", hidden: 1,
 			// Frappe turns a URL filter value starting with "[" into an array (a reloaded or bookmarked
 			// scoped report): shown as JSON instead of failing, and read with fb_scope
 			formatter: (v) => (v && typeof v === "object" ? JSON.stringify(v) : v || "") },
-		{ fieldname: "cost_center", label: __("Cost Center"), fieldtype: "MultiSelectList",
-			get_data: (txt) => frappe.db.get_link_options("Cost Center", txt, { company: frappe.query_report.get_filter_value("company") }),
-			on_change: (report) => fb_cost_center_changed(report) },
-		{ fieldname: "finance_book", label: __("Finance Book"), fieldtype: "Link", options: "Finance Book" },
-		{ fieldname: "include_default_book_entries", label: __("Include Default FB Entries"), fieldtype: "Check", default: 1 },
+		// display
 		{ fieldname: "show_plan", label: __("Show Plan"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_last_year", label: __("Show Last Year"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_ratios", label: __("Show Ratios"), fieldtype: "Check", default: 1 },
 		{ fieldname: "in_thousands", label: __("Amounts in Thousands"), fieldtype: "Check", default: 0 },
 		{ fieldname: "show_detail", label: __("Show Accounts / Cost Centers"), fieldtype: "Check", default: 0 },
+		// advanced
+		{ fieldname: "finance_book", label: __("Finance Book"), fieldtype: "Link", options: "Finance Book" },
+		{ fieldname: "include_default_book_entries", label: __("Include Default FB Entries"), fieldtype: "Check", default: 1 },
 		{ fieldname: "check_native", label: __("Check against ERPNext P&L"), fieldtype: "Check", default: 1 },
-		{ fieldname: "allocation_view", label: __("Allocation View"), fieldtype: "Select", default: "Original Cost Centers",
-			options: [{ value: "Original Cost Centers", label: __("Original Cost Centers") },
-				{ value: "After Temporary Allocation", label: __("After Temporary Allocation") }],
-			hidden: 1 },
+		// month filters of before, read from saved reports and links only: turned into dates on load
+		...["fiscal_year", "month", "view", "from_month"].map((fieldname) => ({ fieldname, fieldtype: "Data", hidden: 1 })),
 	],
 	onload(report) {
 		// the Allocation View filter is offered only where a temporary allocation is configured
@@ -66,6 +87,13 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		report.page.add_inner_button(__("Reset to Default"), () => fb_apply_view(report, "Default View"));
 		report.page.add_inner_button(__("Full Scope"), () => fb_apply_view(report, "Full Scope"));
 		report.page.add_inner_button(__("Clear Scope"), () => fb_set(report, { scope: "", reporting_view: "" }));
+		fb_date_buttons(report);
+		// a saved report or link with the month filters of before: the same dates, then run as saved
+		if (report.get_filter_value("month") || report.get_filter_value("fiscal_year")) {
+			return frappe.xcall(`${FB_REPORT}.legacy_filters`, { filters: report.get_filter_values() })
+				// set while Frappe holds _no_refresh: the report then runs once, on the converted filters
+				.then((values) => Promise.all(Object.entries(values).map(([k, v]) => report.get_filter(k).set_value(v))));
+		}
 		// first load: the Default View, unless the filters already say something else (URL filters,
 		// a saved Custom Report, whose filters Frappe applies only while these are the defaults, or a
 		// prepared result being viewed)
@@ -80,10 +108,8 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 		let out = fb_format(value, row, column, data, default_formatter);
 		if (!data) return out;
 		if (data.bold) out = `<b>${out}</b>`;
-		if (column.fieldname === "favourable" && value) {
-			out = `<span class="indicator-pill ${value === __("Favourable") ? "green" : "red"}">${out}</span>`;
-		}
-		// a reference row has no Total: its original amount is the Actual of its reference column
+		// a reference row has no Total: its original amount is the Actual of its reference column.
+		// account, cost center, company and allocation source are row data, not columns
 		const amount = column.fieldname === "actual"
 			|| (data.reference && value != null && /^g\d+_actual$/.test(column.fieldname));
 		if (amount && data.row_kind === "detail" && data.account) {

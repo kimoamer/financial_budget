@@ -154,7 +154,8 @@ def _check_currency(slices):
 def check_fiscal_years(slices, fiscal_year, view, from_date, notes):
 	"""All companies must share the reference fiscal year when amounts cover several of its months.
 
-	A single month is the same dates in every company and may be combined; the difference is noted."""
+	Dates within one month ("Month") are the same dates in every company and may be combined; the
+	difference is noted."""
 	ref = frappe.get_cached_doc("Fiscal Year", fiscal_year)
 	from erpnext.accounts.utils import get_fiscal_year
 
@@ -172,13 +173,13 @@ def check_fiscal_years(slices, fiscal_year, view, from_date, notes):
 	if view != "Month":
 		frappe.throw(
 			_(
-				"Year to date is not comparable across different fiscal years, nor is a range of months: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year."
+				"Dates across several months are not comparable across different fiscal years: {0} vs {1} ({2} - {3}). Select dates within one month, or companies with the same fiscal year."
 			).format(", ".join(differ), fiscal_year, ref.year_start_date, ref.year_end_date),
 			title=_("Different fiscal years"),
 		)
 	notes.append(
 		_(
-			"Different fiscal years ({0}): the Month view uses the same calendar dates for every company; Last Year is the same month a year earlier."
+			"Different fiscal years ({0}): the same calendar dates are used for every company; Last Year is the same dates a year earlier."
 		).format(", ".join(differ))
 	)
 	return True

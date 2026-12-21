@@ -9,7 +9,7 @@ The same current mapping is applied to Actual, Plan and Last Year.
 
 import frappe
 from frappe import _
-from frappe.utils import add_years, cint, flt, getdate
+from frappe.utils import add_days, add_years, cint, date_diff, flt, formatdate, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers, scope
 from financial_budget.financial_budget.advanced_statements import reporting_view as rv
@@ -23,7 +23,11 @@ from financial_budget.financial_budget.advanced_statements.mapping import (
 )
 from financial_budget.financial_budget.advanced_statements.sign_policy import Resolver, signed_plan
 from financial_budget.financial_budget.budget_periods import allocate, fiscal_year_months
-from financial_budget.financial_budget.budget_reader import COVERED_BY_PARENT, get_budget_rows
+from financial_budget.financial_budget.budget_reader import (
+	COVERED_BY_PARENT,
+	get_budget_rows,
+	get_fiscal_years,
+)
 
 TOLERANCE = 0.005
 MONTH_RANGE = "Month Range"  # from_month to month
@@ -49,8 +53,43 @@ def period_range(fiscal_year, month_index, first=1):
 	return months[first - 1][0], months[month_index - 1][1], months
 
 
-DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", "Period", rv.CONFIGURED)
-PERIODICITY = {"Monthly": 1, "Quarterly": 3, "Yearly": 12}
+def report_dates(f, company):
+	"""(from_date, to_date, fiscal months, fiscal year) of the report.
+
+	From Date and To Date are inclusive and never widened to whole months; they must lie in one fiscal
+	year of `company`. Without them, the filters of before: Fiscal Year, Up to Fiscal Month and YTD /
+	Month / Month Range, as whole fiscal months (saved reports, links, Group Statement)."""
+	if not f.get("from_date"):
+		if not f.get("fiscal_year"):
+			frappe.throw(_("Select From Date and To Date."))
+		month_index = int(f.get("month") or 1)
+		first = first_month(month_index, f.get("view") or "YTD", f.get("from_month"))
+		return (*period_range(f.fiscal_year, month_index, first), f.fiscal_year)
+	if not f.get("to_date"):
+		frappe.throw(_("Select To Date."))
+	from_date, to_date = getdate(f.from_date), getdate(f.to_date)
+	if from_date > to_date:
+		frappe.throw(_("From Date {0} is after To Date {1}.").format(from_date, to_date))
+	years = get_fiscal_years(company, from_date, to_date)
+	if len(years) > 1:
+		frappe.throw(
+			_(
+				"{0} to {1} covers several fiscal years ({2}); the report compares Plan and Last Year within one fiscal year. Run each fiscal year on its own."
+			).format(from_date, to_date, ", ".join(y.name for y in years)),
+			title=_("Several fiscal years"),
+		)
+	if not years or not getdate(years[0].year_start_date) <= from_date <= to_date <= getdate(
+		years[0].year_end_date
+	):
+		frappe.throw(_("{0} has no fiscal year covering {1} to {2}.").format(company, from_date, to_date))
+	fy = years[0]
+	return from_date, to_date, fiscal_year_months(fy.year_start_date, fy.year_end_date), fy.name
+
+
+PERIOD = "Period"  # Columns By of before: now Combined with a Periodicity
+DIMENSIONS = ("Combined", "Company", "Business Unit", "Cost Center", PERIOD, rv.CONFIGURED)
+TOTAL_PERIOD = "Total Period"
+PERIODICITY = {TOTAL_PERIOD: None, "Monthly": 1, "Quarterly": 3, "Yearly": 12}
 
 
 def build(filters):
@@ -79,28 +118,45 @@ def build(filters):
 	dimension = f.get("group_by") or "Combined"
 	if dimension not in DIMENSIONS:
 		frappe.throw(_("Unknown view {0}").format(dimension))
-	month_index = int(f.get("month") or 1)
-	view = f.get("view") or "YTD"
-	first = first_month(month_index, view, f.get("from_month"))
-	from_date, to_date, months = period_range(f.fiscal_year, month_index, first)
+	periodicity = f.get("periodicity") or TOTAL_PERIOD
+	if dimension == PERIOD:
+		dimension, periodicity = "Combined", periodicity if periodicity != TOTAL_PERIOD else "Monthly"
+	elif not f.get("from_date"):  # month filters of before: Periodicity applied to the Period view only
+		periodicity = TOTAL_PERIOD
+	periodic = periodicity != TOTAL_PERIOD
+	# a column per group and period; Combined has the periods alone
+	timed = periodic and dimension != "Combined"
+	from_date, to_date, months, fiscal_year = report_dates(f, slices[0].company)
+	one_month = _month_of(from_date, months) == _month_of(to_date, months)
 	notes = [n for s in slices for n in s.notes] + view_notes
 	labels = {}  # group key -> (sort key, text)
 	columns = rv.for_report(slices, dimension, labels, notes)
-	fy_differs = len(slices) > 1 and scope.check_fiscal_years(slices, f.fiscal_year, view, from_date, notes)
+	fy_differs = len(slices) > 1 and scope.check_fiscal_years(
+		slices, fiscal_year, "Month" if one_month else "Range", from_date, notes
+	)
 	src_filters = frappe._dict(
 		finance_book=f.get("finance_book"),
 		include_default_book_entries=f.get("include_default_book_entries"),
 	)
-	buckets = _buckets(months, first, month_index, f.get("periodicity") or "Monthly")
-	periodic = dimension == "Period"
-	ly_range, ly_months = _ly_range(
-		slices[0].company, f.fiscal_year, months, first, month_index, fy_differs, notes
-	)
+	buckets = _buckets(months, from_date, to_date, periodicity)
+	ly_of = _ly_dates(slices[0].company, fiscal_year, months, to_date, fy_differs, notes)
+	ly_range = (ly_of(from_date), ly_of(to_date, True)) if ly_of else None
+	ranges = {"actual": [(b.from_date, b.to_date) for b in buckets]}
+	ranges["ly"] = [(ly_of(a), ly_of(b, True)) for a, b in ranges["actual"]] if ly_of else []
 	definition = _definition(slices)
 
+	def in_period(key, bucket):
+		"""Column of group `key` in period `bucket`: groups in their order, each with its periods."""
+		out = (key, bucket)
+		if out not in labels:
+			order, text = labels[key]
+			labels[out] = ((order, bucket), f"{text} · {buckets[bucket].label}")
+		return out
+
 	books = Books(definition)  # group key -> Book; None = the combined total
-	for key in labels:  # configured columns are shown even without amounts, in their order
-		books.book(key)
+	for key in list(labels):  # configured columns are shown even without amounts, in their order
+		for b in range(len(buckets)) if timed else (None,):
+			books.book(in_period(key, b) if timed else key)
 	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
 	review_accounts, plan_flags, reference_flags = set(), {}, {}
 	show_plan = f.get("show_plan")
@@ -116,9 +172,17 @@ def build(filters):
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
 		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
 		ctx_sign.append((s.company, resolver.mode))
-		group = _grouper(
-			dimension, s, order, len(slices) > 1, int(f.get("cc_level") or 0), labels, buckets, columns
+		base = _grouper(
+			PERIOD if periodic and dimension == "Combined" else dimension,
+			s,
+			order,
+			len(slices) > 1,
+			int(f.get("cc_level") or 0),
+			labels,
+			buckets,
+			columns,
 		)
+		group = (lambda cc, b, base=base: in_period(base(cc, b), b)) if timed else base
 
 		# temporary allocation (reporting only): shares are made before the scope is applied, so a
 		# selected target gets its share of a shared cost center, never all of it
@@ -140,8 +204,8 @@ def build(filters):
 				source.update({("ly", *k): v for k, v in ly_source.items()})
 			ly = _in_scope(ly, s)
 
-		def bucket_of(key, month_starts):
-			return _bucket(key[2], month_starts, buckets) if periodic else 0
+		def bucket_of(key, field):
+			return _bucket(key[2], ranges[field]) if periodic else 0
 
 		def via(key, field):  # (source cost center, %, source amount) of an allocated share
 			if not a or not key[-1]:
@@ -153,7 +217,7 @@ def build(filters):
 			by_account[key[0]] = by_account.get(key[0], 0.0) + amount
 			_put(
 				books,
-				group(key[1], bucket_of(key, months)),
+				group(key[1], bucket_of(key, "actual")),
 				mapping,
 				key[0],
 				key[1],
@@ -165,7 +229,7 @@ def build(filters):
 		for key, amount in (ly or {}).items():
 			_put(
 				books,
-				group(key[1], bucket_of(key, ly_months)),
+				group(key[1], bucket_of(key, "ly")),
 				mapping,
 				key[0],
 				key[1],
@@ -175,8 +239,7 @@ def build(filters):
 				via=via(key, "ly"),
 			)
 		if show_plan:
-			ranges = [(b.from_date, b.to_date) for b in buckets] if periodic else [(from_date, to_date)]
-			plan, flags, plan_source = _plan(s, ranges, mapping, resolver, notes, by_account, a)
+			plan, flags, plan_source = _plan(s, ranges["actual"], mapping, resolver, notes, by_account, a)
 			for key, amount in plan.items():
 				account, cc, code, unallocated, bucket, share = key
 				# a share is classified like in _plan: on its source under the Source basis
@@ -205,14 +268,14 @@ def build(filters):
 					books,
 					s,
 					reference,
-					columns.column,
+					lambda cc, b: in_period(columns.column(cc), b) if timed else columns.column(cc),
 					mapping,
 					resolver,
 					posted,
 					ly_posted,
 					show_plan,
-					from_date,
-					to_date,
+					ranges["actual"],
+					bucket_of,
 				)
 			)
 		if a:
@@ -221,6 +284,9 @@ def build(filters):
 		if f.get("check_native"):  # the GL as posted: shares are not entries ERPNext could show
 			checks.append(_native_check(s, from_date, to_date, src_filters, _in_scope(posted, s)))
 
+	for key, _b in [k for k in books if k is not None] if timed else ():  # a group shows all its periods
+		for b in range(len(buckets)):
+			books.book(in_period(key, b))
 	books.book(None)
 	trees = {s.company: s.tree for s in slices}
 
@@ -240,7 +306,8 @@ def build(filters):
 		return plan_flag
 
 	for key in columns.reference if columns else ():
-		books.book(key).reference = True
+		for b in range(len(buckets)) if timed else (None,):
+			books.book(in_period(key, b) if timed else key).reference = True
 	for book in books.values():
 		flags = reference_flags if book.reference else plan_flags
 		_line_plan_status(book.lines, book.details, flag_in(flags) if show_plan else None)
@@ -250,7 +317,7 @@ def build(filters):
 	margins_open = total.unclassified["actual"] > TOLERANCE or total.unclassified["plan"] > TOLERANCE
 	groups = (
 		[]
-		if dimension == "Combined"
+		if dimension == "Combined" and not periodic
 		else sorted((k for k in books if k is not None), key=lambda k: labels[k][0])
 	)
 	rows = _rows(books, groups, f, margins_open, bool(show_plan), ly_range is not None, definition)
@@ -296,9 +363,9 @@ def build(filters):
 		combined=len(slices) > 1,
 		from_date=from_date,
 		to_date=to_date,
-		view=view,
+		view=periodicity,
 		group_by=dimension,
-		fiscal_year=f.fiscal_year,
+		fiscal_year=fiscal_year,
 		mapping_hash=_per_company(ctx_mapping),
 		sign_mode=_per_company(ctx_sign),
 		allocated=bool(windows),
@@ -391,12 +458,10 @@ def _put(
 				book.unclassified["conflict"] += abs(amount)
 
 
-def _reference(
-	books, s, members, column, mapping, resolver, posted, ly_posted, show_plan, from_date, to_date
-):
+def _reference(books, s, members, column, mapping, resolver, posted, ly_posted, show_plan, ranges, bucket_of):
 	"""Reference columns: a copy of their members' own amounts as posted and budgeted, before any
-	temporary allocation, in their own groups only (column(cost center) -> group key). The regular
-	scope, totals, plan flags and checks are computed without it. Returns their plan flags."""
+	temporary allocation, in their own groups only (column(cost center, period) -> group key). The
+	regular scope, totals, plan flags and checks are computed without it. Returns their plan flags."""
 	by_account = {}
 	for field, rows in (("actual", posted), ("ly", ly_posted)):
 		for key, amount in rows.items():
@@ -405,16 +470,20 @@ def _reference(
 				continue
 			if field == "actual":
 				by_account[account] = by_account.get(account, 0.0) + amount
-			_put(books, column(cc), mapping, account, cc, field, amount, s, total=False)
+			_put(
+				books, column(cc, bucket_of(key, field)), mapping, account, cc, field, amount, s, total=False
+			)
 	if not show_plan:
 		return {}
 	part = scope.Slice(s, cost_centers=set(members), unassigned=False)
-	plan, flags, _source = _plan(part, [(from_date, to_date)], mapping, resolver, [], by_account)
-	for (account, cc, code, unallocated, _bucket, _share), amount in plan.items():
+	plan, flags, _source = _plan(part, ranges, mapping, resolver, [], by_account)
+	for (account, cc, code, unallocated, bucket, _share), amount in plan.items():
 		res = mapping.resolve(account, cc)
 		if code != res.code:
 			res = frappe._dict(res, code=code, status="Unallocated Plan")
-		_put(books, column(cc), mapping, account, cc, "plan", amount, s, res, unallocated, total=False)
+		_put(
+			books, column(cc, bucket), mapping, account, cc, "plan", amount, s, res, unallocated, total=False
+		)
 	return flags
 
 
@@ -459,60 +528,85 @@ def _grouper(dimension, s, order, multi, level, labels, buckets, columns=None):
 	return group
 
 
-def _buckets(months, first, month_index, periodicity):
-	"""Columns of the Period view: fiscal months grouped by `periodicity`, within the report range."""
-	size = PERIODICITY.get(periodicity)
-	if not size:
+def _buckets(months, from_date, to_date, periodicity):
+	"""Time columns: fiscal months grouped by `periodicity` (Total Period: one), cut at the report
+	dates, so a partial first or last period holds only its own days."""
+	if periodicity not in PERIODICITY:
 		frappe.throw(_("Unknown periodicity {0}").format(periodicity))
+	size = PERIODICITY[periodicity]
 	out = []
-	for i in range(first - 1, month_index):
-		n = i // size
+	for i, (start, end) in enumerate(months):
+		lo, hi = max(getdate(start), from_date), min(getdate(end), to_date)
+		if lo > hi:
+			continue
+		n = i // size if size else 0
 		if out and out[-1].n == n:
-			out[-1].to_date = months[i][1]
+			out[-1].to_date = hi
 			out[-1].months.append(i)
 		else:
-			out.append(frappe._dict(n=n, from_date=months[i][0], to_date=months[i][1], months=[i]))
+			out.append(frappe._dict(n=n, from_date=lo, to_date=hi, months=[i]))
 	for b in out:
-		b.label = f"{getdate(b.from_date).strftime('%b %Y')}" + (
-			f" - {getdate(b.to_date).strftime('%b %Y')}" if len(b.months) > 1 else ""
+		whole = b.from_date == getdate(months[b.months[0]][0]) and b.to_date == getdate(
+			months[b.months[-1]][1]
 		)
+		if whole:
+			b.label = b.from_date.strftime("%b %Y") + (
+				f" - {b.to_date.strftime('%b %Y')}" if len(b.months) > 1 else ""
+			)
+		else:  # a cut period says its dates
+			b.label = formatdate(b.from_date) + (
+				f" - {formatdate(b.to_date)}" if b.to_date != b.from_date else ""
+			)
 	return out
 
 
-def _bucket(posting_date, months, buckets):
-	"""Index of the bucket holding `posting_date`, by fiscal month position (current or last year)."""
+def _bucket(posting_date, ranges):
+	"""Index of the period [(from, to)] holding `posting_date` (current or last year)."""
 	day = getdate(posting_date)
-	for i, (start, end) in enumerate(months):
-		if getdate(start) <= day <= getdate(end):
-			return next(n for n, b in enumerate(buckets) if i in b.months)
-	return 0
+	return next((i for i, (lo, hi) in enumerate(ranges) if getdate(lo) <= day <= getdate(hi)), 0)
 
 
-def _ly_range(company, fiscal_year, months, first, month_index, fy_differs, notes):
-	if fy_differs:  # Month view only (the others are refused): the same calendar month one year earlier
-		start, end = months[month_index - 1]
-		return (add_years(start, -1), add_years(end, -1)), [
-			(add_years(a, -1), add_years(b, -1)) for a, b in months
-		]
+def _month_of(day, months):
+	"""Index of the fiscal month holding `day`."""
+	day = getdate(day)
+	return next(i for i, (start, end) in enumerate(months) if getdate(start) <= day <= getdate(end))
+
+
+def _ly_dates(company, fiscal_year, months, to_date, fy_differs, notes):
+	"""ly_of(day, end=False): the Last Year date of a report date, or None when not comparable.
+
+	The same day of the same fiscal month of the previous fiscal year; a month end stays a month end,
+	so whole months compare with whole months and a cut period with the same days a year earlier."""
+	if fy_differs:  # one month only (several are refused): the same calendar dates a year earlier
+		return lambda day, end=False: add_years(day, -1)
 	prev = readers.previous_fiscal_year(company, fiscal_year)
 	if not prev:
 		notes.append(_("Last Year: no previous fiscal year for {0}.").format(company))
-		return None, None
+		return None
 	prev_months = fiscal_year_months(prev.year_start_date, prev.year_end_date)
-	if month_index > len(prev_months):
+	if _month_of(to_date, months) >= len(prev_months):
 		notes.append(
 			_("Last Year: the previous fiscal year has only {0} months; not comparable.").format(
 				len(prev_months)
 			)
 		)
-		return None, None
+		return None
 	if len(prev_months) != len(months):
 		notes.append(
 			_(
 				"Last Year: fiscal years have different lengths ({0} vs {1} months); compared by fiscal month."
 			).format(len(prev_months), len(months))
 		)
-	return (prev_months[first - 1][0], prev_months[month_index - 1][1]), prev_months
+
+	def ly_of(day, end=False):
+		i = _month_of(day, months)
+		start, stop = (getdate(d) for d in months[i])
+		ly_start, ly_stop = (getdate(d) for d in prev_months[i])
+		if end and getdate(day) == stop:
+			return ly_stop
+		return min(add_days(ly_start, date_diff(day, start)), ly_stop)
+
+	return ly_of
 
 
 def _definition(slices):

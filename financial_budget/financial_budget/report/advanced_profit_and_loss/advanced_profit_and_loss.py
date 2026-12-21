@@ -5,12 +5,13 @@ from frappe import _
 from frappe.utils import flt, fmt_money
 
 from financial_budget.financial_budget.advanced_statements import income_statement, notes_html
-from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
+from financial_budget.financial_budget.budget_reader import get_fiscal_years
 
 
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
-	if not filters.get("fiscal_year") or not (filters.get("company") or filters.get("scope")):
+	dates = filters.get("from_date") or filters.get("fiscal_year")  # fiscal year: month filters of before
+	if not dates or not (filters.get("company") or filters.get("scope")):
 		return get_columns(), []
 	if filters.get("company") and not filters.get("scope"):
 		frappe.has_permission("Company", "read", doc=filters.company, throw=True)
@@ -80,53 +81,59 @@ def get_columns(groups=(), filters=None, total_scope=None):
 		({"fieldname": "variance", "label": total + _("Variance (Actual - Plan)"), **cur}, plan),
 		({"fieldname": "variance_pct", "label": total + _("Variance %"), **pct}, plan),
 		({"fieldname": "growth_pct", "label": total + _("Growth %"), **pct}, ly),
-		({"fieldname": "favourable", "label": _("Favourable?"), "fieldtype": "Data", "width": 110}, plan),
 		({"fieldname": "ratio_base", "label": _("Ratio Base"), "fieldtype": "Data", "width": 140}, ratios),
 		({"fieldname": "plan_pct", "label": _("Plan %"), **pct}, ratios + plan),
 		({"fieldname": "actual_pct", "label": _("Actual %"), **pct}, ratios),
 		({"fieldname": "ly_pct", "label": _("Last Year %"), **pct}, ratios + ly),
-		({"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 200}, plan),
 	]
-	if f.get("allocation_view") == ta.ALLOCATED:  # drill-down of temporary allocation shares
-		cc = {"fieldtype": "Link", "options": "Cost Center", "width": 160}
-		totals += [
-			({"fieldname": "amount_type", "label": _("Amount Type"), "fieldtype": "Data", "width": 110}, ()),
-			({"fieldname": "allocated_from", "label": _("Allocated From"), **cc}, ()),
-			({"fieldname": "allocation_pct", "label": _("Allocation %"), **pct}, ()),
-			({"fieldname": "source_line", "label": _("Source Line"), "fieldtype": "Data", "width": 180}, ()),
-			({"fieldname": "source_actual", "label": _("Source Actual"), **cur}, ()),
-			({"fieldname": "source_plan", "label": _("Source Plan"), **cur}, plan),
-			({"fieldname": "source_last_year", "label": _("Source Last Year"), **cur}, ly),
-		]
-	return [
-		*out,
-		*(col for col, needs in totals if all(f.get(n) for n in needs)),
-		{"fieldname": "status", "label": _("Control"), "fieldtype": "Data", "width": 220},
-		{
-			"fieldname": "account",
-			"label": _("Account"),
-			"fieldtype": "Link",
-			"options": "Account",
-			"width": 200,
-		},
-		{
-			"fieldname": "cost_center",
-			"label": _("Cost Center"),
-			"fieldtype": "Link",
-			"options": "Cost Center",
-			"width": 160,
-		},
-		{
-			"fieldname": "company",
-			"label": _("Company"),
-			"fieldtype": "Link",
-			"options": "Company",
-			"width": 140,
-		},
-		{"fieldname": "mapping_rule", "label": _("Mapping Rule"), "fieldtype": "Data", "width": 130},
-		{"fieldname": "shadowed_rules", "label": _("Shadowed Rules"), "fieldtype": "Data", "width": 120},
-		{"fieldname": "line_code", "label": _("Line Code"), "fieldtype": "Data", "width": 110},
-	]
+	# financial measures only: the rows keep account, cost center, company, line code, plan status and
+	# allocation source for drill-down and checks (TECHNICAL_FIELDS), but they are not report columns,
+	# so they are neither shown nor exported nor printed
+	return [*out, *(col for col, needs in totals if all(f.get(n) for n in needs))]
+
+
+TECHNICAL_FIELDS = (
+	"favourable",
+	"plan_status",
+	"amount_type",
+	"allocated_from",
+	"allocation_pct",
+	"source_line",
+	"source_actual",
+	"source_plan",
+	"source_last_year",
+	"status",
+	"account",
+	"cost_center",
+	"company",
+	"mapping_rule",
+	"shadowed_rules",
+	"line_code",
+)
+
+
+@frappe.whitelist()
+def legacy_filters(filters):
+	"""From Date, To Date and Periodicity for the month filters of a saved report or a link from before
+	them (Fiscal Year, Up to Fiscal Month, YTD / Month / Month Range, Columns By Period)."""
+	given = {k: v for k, v in frappe.parse_json(filters).items() if v not in (None, "")}
+	f = frappe._dict({"month": 12, "view": "YTD", "from_month": 1, **given})  # the defaults of before
+	from_date, to_date, _months, _fy = income_statement.report_dates(frappe._dict(f, from_date=None), None)
+	out = {"from_date": str(from_date), "to_date": str(to_date), "periodicity": "Total Period"}
+	out.update(fiscal_year="", month="", view="", from_month="")
+	if f.get("group_by") == income_statement.PERIOD:
+		out.update(group_by="Combined", periodicity=f.get("periodicity") or "Monthly")
+	return out
+
+
+@frappe.whitelist()
+def fiscal_year_dates(company, date):
+	"""[start, end] of the fiscal year of `company` holding `date`, for the date shortcuts."""
+	frappe.has_permission("Company", "read", doc=company, throw=True)
+	years = get_fiscal_years(company, date, date)
+	if not years:
+		frappe.throw(_("{0} has no fiscal year covering {1}.").format(company, date))
+	return [str(years[0].year_start_date), str(years[0].year_end_date)]
 
 
 def _report_summary(s):
@@ -169,8 +176,8 @@ def _message(s, notes, currency=None):
 	parts = [
 		_("Scope: {0}").format(s.scope),
 		_(
-			"Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
-		).format(s.from_date, s.to_date, _(s.view), s.mapping_hash, _(s.sign_mode)),
+			"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}; company sign policy for existing reports: {5}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
+		).format(s.from_date, s.to_date, s.fiscal_year, _(s.view), s.mapping_hash, _(s.sign_mode)),
 		_("P&L template {0}.").format(s.template),
 	]
 	if s.get("reporting_view"):

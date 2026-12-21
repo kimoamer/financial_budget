@@ -8,9 +8,17 @@ from unittest.mock import patch
 import frappe
 from erpnext.accounts.report.profit_and_loss_statement import profit_and_loss_statement as pl
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import flt
 
 from financial_budget.financial_budget.advanced_statements import balance_sheet, income_statement
-from financial_budget.financial_budget.advanced_statements.mapping import CONFLICT, MAPPED, UNMAPPED, Mapping
+from financial_budget.financial_budget.advanced_statements import statement_template as st
+from financial_budget.financial_budget.advanced_statements.mapping import (
+	CONFLICT,
+	MAPPED,
+	UNMAPPED,
+	Mapping,
+	get_mapping_doc,
+)
 from financial_budget.financial_budget.advanced_statements.sign_policy import Resolver
 from financial_budget.financial_budget.budget_reader import (
 	COUNTED,
@@ -404,6 +412,230 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 		for wrong in (0, 4):
 			with self.assertRaisesRegex(frappe.ValidationError, "From Fiscal Month"):
 				income_statement.build(dict(f, from_month=wrong))
+
+	def values(self, rows):
+		"""Every amount of every row, to compare two runs."""
+		return [{k: v for k, v in r.items() if k not in ("from_date", "to_date")} for r in rows]
+
+	def test_date_range_filters(self):
+		from financial_budget.financial_budget.report.advanced_profit_and_loss import (
+			advanced_profit_and_loss as apl,
+		)
+
+		mapping()
+		fx.budget([(acc("FB Sales"), 12000)])
+		base = dict(fiscal_year=None, month=None, view=None)
+
+		def by_dates(start, end, **kw):
+			return self.pl(**base, from_date=start, to_date=end, **kw)
+
+		# whole months by date give exactly the month filters of before
+		for (start, end), legacy in (
+			(("2026-07-01", "2027-06-30"), {}),  # full fiscal year
+			(("2026-07-01", "2026-07-31"), dict(month=1, view="Month")),  # single month
+			(("2026-08-01", "2026-09-30"), dict(month=3, view="Month Range", from_month=2)),  # months
+		):
+			rows, summary, _n, ctx = by_dates(start, end)
+			self.assertEqual((str(ctx.from_date), str(ctx.to_date), ctx.fiscal_year), (start, end, fx.FY))
+			self.assertEqual(self.values(rows), self.values(self.pl(**legacy)[0]), (start, end))
+		# a partial month: the selected days only, never widened to the month
+		rows, summary, _n, ctx = by_dates("2026-07-11", "2026-07-20")
+		self.assertEqual(summary.actual_match, "Matched")  # = ERPNext's P&L for the same dates
+		lines = {r.line_code: r for r in rows if r.row_kind != "detail"}
+		self.assertAlmostEqual(lines["REV_LOCAL"].actual, 0)  # the sale of July 10 is outside
+		self.assertAlmostEqual(lines["NET_PROFIT"].actual, 300 - 250 - 500)
+		self.assertAlmostEqual(lines["REV_LOCAL"].plan, 1000 * 10 / 31, 6)  # budget days, as before
+		self.assertEqual(summary.last_year_range, ["2025-07-11", "2025-07-20"])
+		for d in (r for r in rows if r.row_kind == "detail"):  # drill-down on the same dates
+			self.assertEqual((d.from_date, d.to_date), ("2026-07-11", "2026-07-20"))
+		# a single day
+		rows, summary, _n, _c = by_dates("2026-07-10", "2026-07-10")
+		lines = {r.line_code: r for r in rows if r.row_kind != "detail"}
+		self.assertEqual((lines["NET_PROFIT"].actual, summary.actual_match), (2000, "Matched"))
+		self.assertAlmostEqual(lines["REV_LOCAL"].plan, 1000 / 31, 6)
+		# Last Year: the same days of the same fiscal month a year earlier
+		rows, summary, _n, _c = by_dates("2026-09-01", "2026-09-15")
+		self.assertEqual(summary.last_year_range, ["2025-09-01", "2025-09-15"])
+		self.assertAlmostEqual(next(r for r in rows if r.line_code == "REV_LOCAL").last_year, 700)
+		# invalid ranges are refused with a clear message, never answered with other dates
+		for (start, end), message in (
+			(("2026-08-01", "2026-07-31"), "is after"),
+			(("2026-06-15", "2026-07-15"), "covers several fiscal years"),  # fiscal-year boundary
+			(("2099-01-01", "2099-01-31"), "no fiscal year covering"),
+		):
+			with self.assertRaisesRegex(frappe.ValidationError, message):
+				by_dates(start, end)
+		with self.assertRaisesRegex(frappe.ValidationError, "To Date"):
+			self.pl(**base, from_date="2026-07-01")
+		# saved reports and links with the month filters of before open on the same dates
+		self.assertEqual(
+			apl.legacy_filters(
+				frappe.as_json(
+					dict(
+						fiscal_year=fx.FY,
+						month=3,
+						view="Month Range",
+						from_month=2,
+						group_by="Period",
+						periodicity="Quarterly",
+					)
+				)
+			),
+			dict(
+				from_date="2026-08-01",
+				to_date="2026-09-30",
+				group_by="Combined",
+				periodicity="Quarterly",
+				fiscal_year="",
+				month="",
+				view="",
+				from_month="",
+			),
+		)
+		converted = apl.legacy_filters(frappe.as_json(dict(fiscal_year=fx.FY, group_by="Cost Center")))
+		self.assertEqual(  # the defaults of before: YTD up to month 12; no Period view, no time columns
+			(converted["from_date"], converted["to_date"], converted["periodicity"]),
+			("2026-07-01", "2027-06-30", "Total Period"),
+		)
+		self.assertNotIn("group_by", converted)
+		self.assertEqual(apl.fiscal_year_dates(fx.COMPANY, "2026-11-05"), ["2026-07-01", "2027-06-30"])
+
+	def test_periodicity_is_independent_of_columns_by(self):
+		from frappe.utils import formatdate
+
+		mapping()
+		fx.budget([(acc("FB Sales"), 12000), (acc("FB Rent"), 2400)])
+		base = dict(fiscal_year=None, month=None, view=None, show_ratios=1, show_detail=0)
+
+		def run(start, end, **kw):
+			rows, summary, _n, _c, groups = income_statement.build(
+				dict(company=fx.COMPANY, from_date=start, to_date=end, show_plan=1, show_last_year=1,
+					check_native=1, **base, **kw)
+			)  # fmt: skip
+			lines = {r.line_code: r for r in rows if r.row_kind not in ("detail", "disclosure")}
+			return frappe._dict(lines=lines, labels=[label for _k, label in groups], summary=summary)
+
+		def added(r, code, measure, indexes=None):
+			idx = range(len(r.labels)) if indexes is None else indexes
+			return sum(flt(r.lines[code].get(f"g{i}_{measure}")) for i in idx)
+
+		def reconcile(r, total):  # additive amounts: the periods add up to the total, nothing twice
+			for code in ("REV_LOCAL", "OPEX_ADMIN", "NET_PROFIT"):
+				for m in ("actual", "plan", "last_year"):
+					self.assertAlmostEqual(added(r, code, m), flt(total.lines[code].get(m)), 6, (code, m))
+					self.assertAlmostEqual(flt(r.lines[code].get(m)), flt(total.lines[code].get(m)), 6)
+
+		start, end = "2026-07-11", "2026-09-15"  # partial first and last month
+		total = run(start, end)
+		self.assertEqual(total.labels, [])  # Combined + Total Period: one result
+		monthly = run(start, end, periodicity="Monthly")
+		cut = (f"{formatdate('2026-07-11')} - {formatdate('2026-07-31')}",
+			f"{formatdate('2026-09-01')} - {formatdate('2026-09-15')}")  # fmt: skip
+		self.assertEqual(monthly.labels, [cut[0], "Aug 2026", cut[1]])
+		reconcile(monthly, total)
+		self.assertAlmostEqual(monthly.lines["REV_LOCAL"].g0_plan, 1000 * 21 / 31, 6)  # its own days
+		self.assertEqual(monthly.lines["REV_LOCAL"].g0_actual, 0)  # July 10 is before the dates
+		self.assertEqual(run(start, end, group_by="Period").labels, monthly.labels)  # Period of before
+		year = run("2026-07-01", "2027-06-30")
+		quarterly = run("2026-07-01", "2027-06-30", periodicity="Quarterly")
+		self.assertEqual(
+			quarterly.labels,
+			["Jul 2026 - Sep 2026", "Oct 2026 - Dec 2026", "Jan 2027 - Mar 2027", "Apr 2027 - Jun 2027"],
+		)
+		reconcile(quarterly, year)
+		by_month = run("2026-07-01", "2027-06-30", periodicity="Monthly")
+		reconcile(by_month, year)
+		for code in ("REV_LOCAL", "NET_PROFIT"):  # a quarter = its three months
+			for m in ("actual", "plan"):
+				self.assertAlmostEqual(
+					flt(quarterly.lines[code].get(f"g0_{m}")), added(by_month, code, m, range(3)), 6
+				)
+		yearly = run("2026-07-01", "2027-06-30", periodicity="Yearly")
+		self.assertEqual(yearly.labels, ["Jul 2026 - Jun 2027"])
+		reconcile(yearly, year)
+		# a ratio of a period comes from that period's own totals, never a sum of percentages
+		definition = st.for_mapping(get_mapping_doc(fx.COMPANY))
+		checked = 0
+		for r in (quarterly, by_month):
+			for row in definition.rows:
+				line, den = r.lines.get(row.line_code), row.denominator_line
+				if not den or row.line_type == st.RATIO or not line:
+					continue
+				for i in range(len(r.labels)):
+					den_actual = flt(r.lines[den].get(f"g{i}_actual"))
+					if abs(den_actual) > 0.005 and line.get(f"g{i}_actual") is not None:
+						got = line[f"g{i}_actual_pct"]
+						self.assertAlmostEqual(got, line[f"g{i}_actual"] / den_actual * 100, 6)
+						checked += 1
+		self.assertTrue(checked)
+		# Cost Center + Monthly: each cost center with its periods, in the cost center order
+		by_cc = run(start, end, group_by="Cost Center")
+		cc_monthly = run(start, end, group_by="Cost Center", periodicity="Monthly")
+		self.assertEqual(
+			cc_monthly.labels,
+			[f"{cc} · {p}" for cc in by_cc.labels for p in (cut[0], "Aug 2026", cut[1])],
+		)
+		reconcile(cc_monthly, total)
+		for i, cc in enumerate(by_cc.labels):  # a cost center's months = its Total Period column
+			parts = [j for j, label in enumerate(cc_monthly.labels) if label.startswith(f"{cc} · ")]
+			for code in ("REV_LOCAL", "OPEX_ADMIN", "NET_PROFIT"):
+				for m in ("actual", "plan", "last_year"):
+					self.assertAlmostEqual(
+						added(cc_monthly, code, m, parts), flt(by_cc.lines[code].get(f"g{i}_{m}")), 6
+					)
+		# the month filters of before keep Periodicity for the Period view only
+		legacy = income_statement.build(
+			dict(company=fx.COMPANY, fiscal_year=fx.FY, month=3, view="YTD", group_by="Cost Center",
+				periodicity="Monthly")
+		)[4]  # fmt: skip
+		self.assertTrue(legacy and all(" · " not in label for _k, label in legacy))
+
+	def test_report_columns_leave_out_technical_fields(self):
+		from frappe.desk.query_report import _export_query
+
+		from financial_budget.financial_budget.report.advanced_profit_and_loss import (
+			advanced_profit_and_loss as apl,
+		)
+
+		mapping()
+		fx.budget([(acc("FB Sales"), 12000)])
+		labels = {"Favourable?", "Plan Status", "Amount Type", "Allocated From", "Allocation %",
+			"Source Line", "Source Actual", "Source Plan", "Source Last Year", "Control", "Account",
+			"Cost Center", "Company", "Mapping Rule", "Shadowed Rules", "Line Code"}  # fmt: skip
+		self.assertEqual(len(apl.TECHNICAL_FIELDS), 16)
+		f = dict(company=fx.COMPANY, from_date="2026-07-01", to_date="2026-12-31", show_plan=1,
+			show_last_year=1, show_ratios=1, show_detail=1, check_native=1,
+			allocation_view="After Temporary Allocation")  # fmt: skip
+		for kw in ({}, {"group_by": "Cost Center", "periodicity": "Monthly"}, {"show_detail": 0}):
+			columns, data = apl.execute(dict(f, **kw))[:2]
+			fields = {c["fieldname"] for c in columns}
+			self.assertFalse(fields & set(apl.TECHNICAL_FIELDS), kw)
+			self.assertFalse({c["label"] for c in columns} & labels, kw)
+			self.assertTrue({"line", "actual", "plan", "variance", "last_year", "actual_pct"} <= fields)
+		# Show Details: the rows still carry what drill-down needs, as row data
+		columns, data = apl.execute(f)[:2]
+		details = [r for r in data if r.get("row_kind") == "detail"]
+		self.assertTrue(details)
+		for d in details:
+			self.assertTrue(d.account and d.company == fx.COMPANY and d.line_code)
+			self.assertEqual((d.from_date, d.to_date), ("2026-07-01", "2026-12-31"))
+		self.assertTrue(any(d.cost_center for d in details))
+		# standard exports carry the report columns only
+		for file_format in ("Excel", "CSV"):
+			params = frappe._dict(report_name="Advanced Profit and Loss", file_format_type=file_format,
+				filters=f, visible_idx=[], include_indentation=0)  # fmt: skip
+			_name, ext, content = _export_query(params, {}, populate_response=False)
+			if ext == "xlsx":
+				from io import BytesIO
+
+				from openpyxl import load_workbook
+
+				header = [c.value for c in load_workbook(BytesIO(content)).active[1]]
+			else:
+				text = content.decode() if isinstance(content, bytes) else content
+				header = next(iter(__import__("csv").reader(text.splitlines())))
+			self.assertEqual(header, [c["label"] for c in columns], file_format)
+			self.assertFalse(set(header) & labels, file_format)
 
 	def test_advanced_pl_parent_budget_with_split_destination_is_unallocated(self):
 		mapping()

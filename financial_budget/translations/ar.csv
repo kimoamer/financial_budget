@@ -171,7 +171,7 @@ From Fiscal Month must be between 1 and {0},يجب أن يكون «من الشه
 Monthly Columns From,أعمدة شهرية من
 Adds the balance at the end of each month before the Balance Date,يضيف رصيد نهاية كل شهر قبل تاريخ الرصيد
 Monthly Columns From is after the Balance Date,«أعمدة شهرية من» بعد تاريخ الرصيد
-"{0}: assets - equity and liabilities {1}, unclassified {2}","{0}: الأصول - حقوق الملكية والالتزامات {1}، غير المصنف {2}"
+"{0}: assets - equity and liabilities {1}, unclassified {2}",{0}: الأصول - حقوق الملكية والالتزامات {1}، غير المصنف {2}
 1 = first month of the fiscal year,1 = أول شهر في السنة المالية
 View,العرض
 Cost Center,مركز التكلفة
@@ -187,7 +187,7 @@ Plan %,الخطة %
 Actual %,الفعلي %
 Last Year %,العام السابق %
 Actual vs ERPNext P&L,الفعلي مقابل قائمة الدخل في ERPNext
-Period {0} to {1} ({2}); mapping {3}; company sign policy for existing reports: {4}. This report always uses the deterministic sign policy and the normalized parent/child budget policy.,الفترة من {0} إلى {1} ({2})؛ الربط {3}؛ سياسة إشارة الشركة للتقارير الحالية: {4}. هذا التقرير يستخدم دائمًا سياسة الإشارة المحددة وسياسة تداخل الموازنات الموحدة.
+"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}; company sign policy for existing reports: {5}. This report always uses the deterministic sign policy and the normalized parent/child budget policy.",الفترة من {0} إلى {1} (السنة المالية {2}، {3})؛ الربط {4}؛ سياسة إشارة الشركة للتقارير الحالية: {5}. هذا التقرير يستخدم دائمًا سياسة الإشارة المحددة وسياسة تداخل الموازنات الموحدة.
 "Actual does not match the standard P&L (native net {0}, detail net {1}); accounts: {2}",الفعلي لا يطابق قائمة الدخل القياسية (الصافي القياسي {0}، صافي التفاصيل {1})؛ الحسابات: {2}
 Unclassified actual {0} / plan {1} (of which conflicting rules {2}): margins above Profit Before Tax are not verified.,فعلي غير مصنف {0} / خطة {1} (منها قواعد متعارضة {2}): الهوامش فوق الربح قبل الضريبة غير متحقق منها.
 Plan coverage: {0},تغطية الخطة: {0}
@@ -242,9 +242,9 @@ You do not have access to Cost Center {0}.,ليس لديك صلاحية على �
 Companies with different currencies cannot be added together without a translation policy: {0}. Select companies with one currency.,لا يمكن جمع شركات بعملات مختلفة دون سياسة تحويل عملات: {0}. اختر شركات بعملة واحدة.
 Different currencies,عملات مختلفة
 {0} has no fiscal year covering {1}.,لا توجد سنة مالية لـ {0} تغطي {1}.
-"Year to date is not comparable across different fiscal years, nor is a range of months: {0} vs {1} ({2} - {3}). Use the Month view, or select companies with the same fiscal year.",لا يمكن مقارنة الرصيد من بداية السنة ولا مدى من الشهور بين سنوات مالية مختلفة: {0} مقابل {1} ({2} - {3}). استخدم عرض الشهر أو اختر شركات لها نفس السنة المالية.
+"Dates across several months are not comparable across different fiscal years: {0} vs {1} ({2} - {3}). Select dates within one month, or companies with the same fiscal year.",لا يمكن مقارنة تواريخ تمتد عبر عدة شهور بين سنوات مالية مختلفة: {0} مقابل {1} ({2} - {3}). اختر تواريخ داخل شهر واحد، أو شركات لها نفس السنة المالية.
 Different fiscal years,سنوات مالية مختلفة
-Different fiscal years ({0}): the Month view uses the same calendar dates for every company; Last Year is the same month a year earlier.,سنوات مالية مختلفة ({0}): عرض الشهر يستخدم نفس التواريخ لكل الشركات؛ والسنة الماضية هي نفس الشهر قبل سنة.
+Different fiscal years ({0}): the same calendar dates are used for every company; Last Year is the same dates a year earlier.,سنوات مالية مختلفة ({0}): تُستخدم نفس التواريخ لكل الشركات؛ والسنة الماضية هي نفس التواريخ قبل سنة.
 Entire company,الشركة بالكامل
 no cost center,بدون مركز تكلفة
 Unassigned Cost Center,بدون مركز تكلفة محدد
@@ -1087,3 +1087,20 @@ Allocated,موزع
 Retained,محتجز
 Direct,مباشر
 Allocation Difference,فرق التوزيع
+From Date,من تاريخ
+To Date,إلى تاريخ
+Total Period,إجمالي الفترة
+Monthly,شهري
+Quarterly,ربع سنوي
+Yearly,سنوي
+Dates,التواريخ
+This Month,هذا الشهر
+Last Month,الشهر الماضي
+Year to Date,من بداية السنة حتى تاريخه
+Full Fiscal Year,السنة المالية كاملة
+Select From Date and To Date.,اختر من تاريخ وإلى تاريخ.
+Select To Date.,اختر إلى تاريخ.
+From Date {0} is after To Date {1}.,من تاريخ {0} بعد إلى تاريخ {1}.
+{0} to {1} covers several fiscal years ({2}); the report compares Plan and Last Year within one fiscal year. Run each fiscal year on its own.,الفترة من {0} إلى {1} تمتد عبر عدة سنوات مالية ({2})؛ يقارن التقرير الخطة والسنة الماضية داخل سنة مالية واحدة. شغّل كل سنة مالية وحدها.
+Several fiscal years,عدة سنوات مالية
+{0} has no fiscal year covering {1} to {2}.,لا توجد لدى {0} سنة مالية تغطي الفترة من {1} إلى {2}.

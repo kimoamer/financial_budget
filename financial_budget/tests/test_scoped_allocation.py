@@ -605,14 +605,12 @@ class TestScopedAllocation(FrappeTestCase):
 			include_indentation=0,
 		)  # fmt: skip
 		text = _export_query(params, {"delimiter": ",", "quoting": 2}, populate_response=False)[2].decode()
-		for part in (
-			REFERENCE,
-			RETAINED,
-			"Amount Type",
-			"Source Line",
-			"Retained: outside the allocation scope",
-		):
+		for part in (REFERENCE, RETAINED, "(allocated 49.44% from"):  # a share names its source in its Line
 			self.assertIn(part, text)
+		header = text.splitlines()[0]
+		for part in ("Amount Type", "Source Line", "Control"):  # technical fields: row data, not exported
+			self.assertNotIn(part, header)
+		self.assertNotIn("Retained: outside the allocation scope", text)
 
 	# validation
 	def test_invalid_scopes_are_refused(self):

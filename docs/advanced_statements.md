@@ -30,9 +30,34 @@ No other site was installed into, migrated or written to.
 | Sign resolver (D03) | `advanced_statements/sign_policy.py` | Explicit Plan Sign Policy > Balance Must Be > natural root sign. Never reads actuals |
 | Overlap policy (D04) | `budget_reader.get_budget_rows` | `get_budget_segments()` keeps its contract. Normalized mode decides parent/child on the whole company before the scope filter |
 | Detailed actual reader | `advanced_statements/readers.py` | GL by account + cost center with ERPNext's own `apply_additional_conditions` (PCV, finance book, cost center, dimensions) and GL match conditions (user permissions) |
-| Advanced P&L | `report/advanced_profit_and_loss` | Plan / Actual / Variance / Var% / Favourable / Last Year / margins; Month, YTD or a range of months; cost center filter; drill to General Ledger; checks itself against ERPNext's P&L |
+| Advanced P&L | `report/advanced_profit_and_loss` | Plan / Actual / Variance / Var% / Last Year / margins; From Date to To Date (see below); Columns By × Periodicity; cost center filter; drill to General Ledger; checks itself against ERPNext's P&L |
 | Advanced Balance Sheet | `report/advanced_balance_sheet` | Leaf balances from ERPNext's Balance Sheet; plan from submitted Budgeted Balance Sheet (Base); cash line vs Cash Management scope |
 | Policy Impact (read-only) | `report/financial_statement_policy_impact` | Per account legacy vs deterministic sign and plan delta; submitted Budgeted Balance Sheets whose stored profit would differ; child budgets covered by a parent |
+
+### Advanced P&L dates, Periodicity and columns
+
+- **From Date / To Date** are inclusive and never widened to whole months. They must lie in one
+  fiscal year of the company (derived from the dates); a range across fiscal years is refused with
+  a message. The Dates buttons (This Month, Last Month, Year to Date, Full Fiscal Year) only fill
+  in the two dates; Year to Date and Full Fiscal Year use the fiscal year of To Date.
+- **Last Year** is the same days of the same fiscal months of the previous fiscal year; a month end
+  stays a month end, so whole months compare with whole months.
+- **Plan of a partial month**: the existing budget rule, unchanged: a month's budget is spread over
+  its days (`budget_periods.allocate`), so 10 of 31 days get 10/31 of the month. Variance on a
+  partial month compares against that day share; there is no other proration.
+- **Columns By** (Combined, Company, Business Unit, Cost Center, Configured Columns) and
+  **Periodicity** (Total Period, Monthly, Quarterly, Yearly) are independent. With both, each group
+  gets one column per period, in the group order; the periods are fiscal months / quarters cut at
+  the dates. Every amount is counted once in its group and once in the Total; ratios are computed
+  from each column's own totals. Reference Only columns stay outside the Total in every period.
+- Temporary Allocation splits each GL row by its own posting date and each budget month by its
+  days, so a month holds only its own shares and the periods add up to the Total Period.
+- Saved reports and links with the month filters of before (Fiscal Year, Up to Fiscal Month,
+  YTD / Month / Month Range, Columns By Period) open on the same dates; Group Statement still calls
+  the engine with them.
+- The report columns are financial measures only. Account, cost center, company, line code, plan
+  status, Favourable, Control and the allocation source fields stay in the row data (drill-down,
+  checks, Group Statement) but are not columns, so they are neither shown, exported nor printed.
 
 Activation is per company on the mapping document: `sign_policy_mode` and `overlap_policy_mode`,
 both default **Legacy**. Changing either needs a review note; who and when are recorded.

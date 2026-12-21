@@ -328,6 +328,44 @@ class TestReportingView(FrappeTestCase):
 		full = [self.pl(rv.FULL, allocation_view=v) for v in (ta.ORIGINAL, ta.ALLOCATED)]
 		self.assert_same_totals(*full)
 
+	def test_configured_columns_by_dates_and_periodicity(self):
+		"""Configured Columns x Periodicity: the configured columns in their order, each with its periods,
+		nothing added; a Reference Only column (RESEARCH, as agreed for the university) is never in
+		the Total, in any period."""
+		doc = self.configure()
+		for row in doc.reporting_columns:
+			if row.column_code == "RESEARCH":
+				row.include_by_default, row.reference_only = 0, 1
+		doc.save()
+		dates = dict(fiscal_year=None, month=None, from_date="2026-07-01", to_date="2026-12-31")
+		research = "Research (reference, not in Total)"
+		total = self.pl(**dates)
+		self.assertEqual(total.labels, [*LABELS[:-1], research])
+		self.assertEqual(total.at(research), -13000)
+		self.assertEqual(total.lines["NET_PROFIT"].actual, 80000)  # Pharmacy + Engineering, not Research
+		months = ["Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026"]
+		quarters = ["Jul 2026 - Sep 2026", "Oct 2026 - Dec 2026"]
+		for periodicity, periods, august in (("Monthly", months, 1), ("Quarterly", quarters, 0)):
+			r = self.pl(**dates, periodicity=periodicity)
+			self.assertEqual(r.labels, [f"{c} · {p}" for c in total.labels for p in periods], periodicity)
+			self.assertEqual(list(r.lines), list(total.lines))  # the same lines: hidden ones stay hidden
+			self.assertEqual(r.at(f"{research} · {periods[august]}"), -13000)
+			regular = [j for j, x in enumerate(r.labels) if "(reference" not in x]
+			for code in LINES:
+				for m in MEASURES:
+					got = flt(r.lines[code].get(m))
+					self.assertAlmostEqual(got, flt(total.lines[code].get(m)), 2, (periodicity, code, m))
+					added = sum(flt(r.lines[code].get(f"g{j}_{m}")) for j in regular)
+					self.assertAlmostEqual(added, got, 2, (periodicity, code, m))  # Research left out
+					for i, label in enumerate(total.labels):  # a column's periods = the column
+						parts = [j for j, x in enumerate(r.labels) if x.startswith(f"{label} · ")]
+						self.assertAlmostEqual(
+							sum(flt(r.lines[code].get(f"g{j}_{m}")) for j in parts),
+							flt(total.lines[code].get(f"g{i}_{m}")),
+							2,
+							(periodicity, label, code, m),
+						)
+
 	def test_custom_scope_extra_excluded_and_partial(self):
 		self.configure()
 		before = frappe.get_doc(MAPPING, self.mapping).config_hash
@@ -527,7 +565,9 @@ class TestReportingView(FrappeTestCase):
 		)
 		rows = [dict(zip(header, (c.value for c in row), strict=False)) for row in sheet.iter_rows(min_row=2)]
 		self.assertTrue(rows[0]["Line"].startswith("Reporting View: Default View"))
-		net = next(x for x in rows if x.get("Line Code") == "NET_PROFIT")
+		self.assertNotIn("Line Code", header)  # technical fields are row data, not exported columns
+		data = rv_execute(params.filters)[1]  # the sheet has the report rows in their order
+		net = rows[next(i for i, r in enumerate(data) if r.get("line_code") == "NET_PROFIT")]
 		self.assertEqual(flt(net["Research: Actual"]), -13000)
 		self.assertEqual(flt(net["Total (Selected Scope): Actual"]), 67000)
 
@@ -660,7 +700,9 @@ class TestReportingView(FrappeTestCase):
 		rows = [dict(zip(header, (c.value for c in row), strict=False)) for row in sheet.iter_rows(min_row=2)]
 		self.assertIn("Reporting View: Custom Scope", rows[0]["Line"])
 		self.assertIn("Research (own entries only)", rows[0]["Line"])
-		net = next(x for x in rows if x.get("Line Code") == "NET_PROFIT")
+		self.assertNotIn("Line Code", header)  # technical fields are row data, not exported columns
+		data = rv_execute(params.filters)[1]  # the sheet has the report rows in their order
+		net = rows[next(i for i, r in enumerate(data) if r.get("line_code") == "NET_PROFIT")]
 		self.assertEqual(flt(net["Research: Actual"]), -5000)
 		self.assertEqual(flt(net["Total (Selected Scope): Actual"]), 75000)  # 50,000 + 30,000 - 5,000
 		params.filters = dict(f, reporting_view=rv.DEFAULT, scope=None, cost_center=[uni("Pharmacy")])
