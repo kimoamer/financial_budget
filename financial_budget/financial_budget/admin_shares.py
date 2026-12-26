@@ -172,7 +172,9 @@ class File:
 			if row.sales_row_id
 			else []
 		)
-		item = next((r for r in self.sales[row.period_start] if r.item_code == row.item_code), frappe._dict())
+		# what the item is comes from its sales: the cost of goods sold does not say its product center
+		own = [r for r in self.sales[row.period_start] if r.item_code == row.item_code]
+		item = next(iter(mine or sorted(own, key=lambda r: r.event != "SALES_GROSS")), frappe._dict())
 		who = mine[0] if mine else frappe._dict()
 		out = dict.fromkeys(FIELDS)
 		out.update(

@@ -525,6 +525,23 @@ class TestAdministration(RevenueCase):
 				(cells(doc)[("5301", "A01")], doc.profit, doc.status), (1000, 8800, "Calculated")
 			)
 
+	def test_a_share_goes_to_the_center_of_the_sales_of_its_item(self):
+		"""The cost of goods sold of an item may come without a product center, and may be read before its sales."""
+		doc = self.draft()
+		read = revenue_plan.details
+
+		def cost_first(name, **filters):
+			rows = [dict(r, product_cost_center=None) if r.event == "COGS" else r for r in read(name, **filters)]
+			return sorted((frappe._dict(r) for r in rows), key=lambda r: r.event)
+
+		with patch.object(revenue_plan, "details", cost_first):
+			for shares in ([("FSP-A", 600), ("FSP-B", 400)], [("FSP-A", 600), ("", 400, "Idle office")]):
+				admin_shares.import_shares(doc.name, self.file(doc, *shares))
+				found = {r.item_code: r.receiving_cost_center for r in read(doc.name, layer=revenue_plan.ADMIN)}
+				named = {item: center("S01") for item, *_rest in shares if item}
+				self.assertEqual({k: v for k, v in found.items() if k}, named)
+				self.assertFalse(found.get(None))
+
 	def test_what_a_file_may_not_say(self):
 		doc = self.draft()
 		good = [("FSP-A", 600), ("FSP-B", 400)]
