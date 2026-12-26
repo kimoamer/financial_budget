@@ -18,13 +18,19 @@ MATCH = (
 	"match_customer_group",
 	"customer",
 	"account",
+	"replaces_item_account",
 	"center_source",
 	"cost_center",
 )
 # what the source does not know about an amount cannot be asked for in a rule
 UNKNOWN = {
-	"Commercial Discount": ("match_item_group", "item_code", "sales_channel"),
-	"Cost of Goods Sold": ("match_customer_group", "customer", "sales_channel"),
+	"Factory Cost Absorbed": (
+		"match_item_group",
+		"item_code",
+		"match_customer_group",
+		"customer",
+		"sales_channel",
+	),
 }
 
 
@@ -36,6 +42,8 @@ class RevenueBudgetMapping(Document):
 
 	def validate(self):
 		self.sales_channel = (self.sales_channel or "").strip().upper()
+		if self.event != "Gross Sales":
+			self.replaces_item_account = 0
 		if self.center_source == "Product":
 			self.cost_center = None
 		if self.item_code:

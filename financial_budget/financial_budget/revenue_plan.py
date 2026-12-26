@@ -6,6 +6,9 @@ each sum becomes one Monthly Amount assumption that this module owns. The other 
 
 Rows carry the effect on profit: income is positive and cost is negative. The planning engine works with the
 natural sign of the account, so an expense is turned over once, here (`to_natural`).
+
+Three questions are kept apart: what the source plans (`summary`), where each amount goes (`route`), and whether
+the result may be applied (errors) or approved (`holds`).
 """
 
 import json
@@ -24,12 +27,30 @@ SCHEMA = "epm.v1"
 ORIGIN = "Revenue Budget"
 DETAIL, REQUEST, RULES = "Revenue Plan Detail", "Revenue Plan Request", "Revenue Budget Mapping"
 POSTING, ADMIN = "POSTING", "ADMIN_ANALYTIC"
-EVENTS = {  # amounts that Revenue Budget sends without an account, and how the mapping calls them
-	"GROSS_SALES": "Gross Sales",
+EVENTS = {  # postings that come without an account, or with one that finance may replace, as the mapping calls them
+	"SALES_GROSS": "Gross Sales",
 	"LINE_DISCOUNT": "Line Discount",
+	"SALES_RETURN": "Sales Return",
 	"COMMERCIAL_DISCOUNT": "Commercial Discount",
 	"COGS": "Cost of Goods Sold",
+	"ABSORPTION": "Factory Cost Absorbed",
 }
+SALES = ("SALES_GROSS", "LINE_DISCOUNT", "SALES_RETURN", "COMMERCIAL_DISCOUNT")
+SUMMARY = {  # the lines of the source's own statement, from its postings alone
+	"gross_sales": ("SALES_GROSS",),
+	"line_discount": ("LINE_DISCOUNT",),
+	"returns": ("SALES_RETURN",),
+	"commercial_discount": ("COMMERCIAL_DISCOUNT",),
+	"net_sales": SALES,
+	"cogs": ("COGS",),
+	"factory": ("FACTORY_EXPENSE", "ABSORPTION"),
+	"selling": ("SELLING_EXPENSE",),
+}
+COMPLETE, PENDING = "COMPLETE", "ACCOUNT_PENDING"
+SETTLED = (COMPLETE, "RETAINED", "UNIDENTIFIED")  # what a row may say about itself in a plan that is applied
+NO_COST, UNSURE_COST = ("NO_COST_PLAN",), ("NO_COST_PLAN", "COST_PLAN_STALE", "ITEM_WITHOUT_COST")
+HOLDS = ("DRAFT_BUDGETS_PENDING",)  # a draft may take the plan, and is not approved before this is settled
+ANSWERED_HERE = ("MISSING_INCOME_ACCOUNT",)  # the source leaves it to the mapping, which refuses it by itself
 ZERO = "CONFIRMED_ZERO"
 # fields of the Plan Version that only this module writes
 OWNED = (
@@ -76,7 +97,7 @@ NOTES = (
 )  # not in the fingerprint: written for a reader, in the language of whoever applied the plan
 FIELDS = ("period_start", *KEYS, *TEXTS, *NUMBERS, *NOTES)
 BATCH = 2000
-ERROR, WARNING = "Error", "Warning"
+ERROR, WARNING = "ERROR", "WARNING"
 
 
 def to_natural(amount, account):
@@ -125,7 +146,8 @@ def source_reader():
 		return None
 
 
-def read_source(company, start, end):
+def read_source(company, start, end, manifest=None):
+	"""The answer of Revenue Budget. With a manifest, the documents it names must still be the approved ones."""
 	reader = source_reader()
 	if not reader:
 		frappe.throw(
@@ -134,14 +156,24 @@ def read_source(company, start, end):
 			),
 			title=_("Revenue Budget is not available"),
 		)
-	envelope = frappe._dict(reader(company, start, end))
+	envelope = frappe._dict(reader(company, start, end, manifest=manifest))
 	if envelope.schema_version != SCHEMA:
 		frappe.throw(
 			_("Revenue Budget answered in the format {0}, and this app reads {1}").format(
 				envelope.schema_version, SCHEMA
 			)
 		)
+	envelope.rows = [
+		dict(r, component=r.get("statement_line"), sales_channel=channel(r.get("sales_channel")))
+		for r in envelope.rows or []
+	]
+	envelope.issues = [frappe._dict(i) for i in envelope.issues or []]
 	return envelope
+
+
+def channel(value):
+	"""One spelling of the channel in this app, whatever a source or a file writes."""
+	return cstr(value).strip().upper() or None
 
 
 class Router:
@@ -219,22 +251,38 @@ class Router:
 class Source:
 	"""Whole months of the approved plan, with a place in the ledger for every posting."""
 
-	def __init__(self, company, months):
+	def __init__(self, company, months, manifest=None):
 		self.company, self.months, self.digits = company, months, precision()
-		self.envelope = read_source(company, months[0][0], months[-1][1])
+		self.envelope = read_source(company, months[0][0], months[-1][1], manifest)
 		self.router, self.mapping = Router(company), Mapping(company)
-		self.issues, self.places = [], {}
+		self.issues, self.holds, self.pending, self.places = [], [], {}, {}
 		self.ends = {start: end for start, end in months}
-		for issue in self.envelope.issues or []:
-			self.issue(issue["severity"], issue["message"], issue["code"], issue["period_start"])
+		self.read_issues()
 		self.check_envelope()
-		self.rows = self.place([dict(r) for r in self.envelope.rows or []])
+		self.rows = self.place(self.envelope.rows)
 		self.check_layers()
 
 	def issue(self, severity, message, code=None, month=None):
 		entry = {"severity": severity, "message": message, "code": code, "month": cstr(month or "")}
 		if entry not in self.issues:
 			self.issues.append(entry)
+
+	def read_issues(self):
+		self.doubts = {}  # sales row: why its account is in doubt. A rule may settle it.
+		for found in self.envelope.issues:
+			if found.code == "CHANNEL_ACCOUNT_CONFLICT":
+				self.doubts[found.ref] = found.message
+			elif found.code not in ANSWERED_HERE:
+				self.issue(found.severity, found.message, found.code, found.period_start)
+			if found.code in HOLDS:
+				self.holds.append(self.issues[-1])
+		if self.envelope.status != COMPLETE and not self.errors():
+			self.issue(
+				ERROR, _("Revenue Budget says that its plan is {0}").format(self.envelope.status), "STATUS"
+			)
+
+	def errors(self):
+		return [i for i in self.issues if i["severity"] == ERROR]
 
 	def check_envelope(self):
 		found, currency = self.envelope, frappe.get_cached_value("Company", self.company, "default_currency")
@@ -245,92 +293,204 @@ class Source:
 					"Revenue Budget plans in {0} with {1} decimals, and this company's books are in {2} with {3}"
 				).format(found.currency, found.precision, currency, self.digits),
 			)
-		strange = {cstr(r["period_start"]) for r in found.rows or []} - {cstr(s) for s in self.ends}
+		strange = {cstr(r["period_start"]) for r in found.rows} - {cstr(s) for s in self.ends}
 		if strange:
 			self.issue(ERROR, _("Rows outside the months asked for: {0}").format(", ".join(sorted(strange))))
-		keys = [r["source_key"] for r in found.rows or []]
+		keys = [r["source_key"] for r in found.rows]
 		if len(keys) != len(set(keys)):
 			self.issue(ERROR, _("Revenue Budget sent one row twice"))
 
+	def summary(self):
+		"""What the source plans in each month, before any account is chosen. None: the source does not know it."""
+		out = []
+		for start, _end in self.months:
+			rows = [r for r in self.envelope.rows if cstr(r["period_start"]) == cstr(start)]
+			codes = {i["code"] for i in self.errors() if i["month"] in ("", cstr(start))}
+			month = {
+				"month": cstr(start),
+				"qty": flt(sum(flt(r["qty"]) for r in rows if r["event"] == "SALES_QTY"), 6),
+			}
+			posted = [r for r in rows if r["layer"] == POSTING]
+			for line, events in SUMMARY.items():
+				amount = flt(
+					sum(r["signed_base_amount"] for r in posted if r["event"] in events), self.digits
+				)
+				month[line] = amount if events[0] in SALES or not codes.intersection(NO_COST) else None
+			whole = flt(sum(r["signed_base_amount"] for r in posted), self.digits)
+			month["before_admin"] = whole if posted and not codes.intersection(UNSURE_COST) else None
+			out.append(month)
+		return out
+
 	def place(self, rows):
-		"""Rows with the account and cost center of their posting. A discount without an item, sent to the
-		cost centers of the products, is divided as its shares are."""
-		shares = {}
+		"""Rows with the account and cost center of their posting."""
+		self.find_shared_accounts(rows)
+		below = {}
 		for row in rows:
 			if row["layer"] != POSTING:
-				shares.setdefault(row["root_key"], []).append(row)
+				below.setdefault(row["root_key"], []).append(row)
 		out = []
 		for row in (r for r in rows if r["layer"] == POSTING):
-			parts = [(row, shares.pop(row["source_key"], []))]
-			if not row.get("account"):
-				parts = self.route(row, parts[0][1])
-			for posting, below in parts:
+			mine = below.pop(row["source_key"], [])
+			for posting, under in self.route(row, mine) if row["event"] in EVENTS else [(row, mine)]:
+				if posting["coverage"] not in (*SETTLED, PENDING):
+					self.issue(
+						ERROR,
+						_("Revenue Budget says that {0} is {1}").format(
+							posting["source_key"], posting["coverage"]
+						),
+						"COVERAGE",
+						posting["period_start"],
+					)
 				self.check_place(posting)
 				line = self.statement_line(posting)
 				out.append(dict(posting, **line))
 				same = {f: posting.get(f) for f in ("account", "original_cost_center", "mapping_rule")}
-				out += [dict(r, **same, **line) for r in below]
-		for left in shares.values():  # quantities, and shares whose posting is missing
+				out += [dict(r, **same, **line) for r in under]
+		for left in below.values():  # stock and its quantities, and shares whose posting is missing
 			for row in left:
 				if row["layer"] != "DRIVER":
 					self.issue(ERROR, _("A share has no posting: {0}").format(row["source_key"]))
-				out.append(row)
+				out.append(dict(row, statement_line=None))
 		return out
 
-	def route(self, row, shares):
+	def find_shared_accounts(self, rows):
+		"""Accounts that came with the sales of more than one channel, and no rule speaks about them."""
+		found = {}
+		for row in rows:
+			if row["event"] == "SALES_GROSS" and row.get("account"):
+				found.setdefault(row["account"], set()).add(row["sales_channel"])
+		self.shared = {account for account, channels in found.items() if len(channels) > 1}
+
+	def route(self, row, below):
+		"""[(posting, rows below it)]: the posting where the mapping sends it.
+
+		The cost of goods sold comes added up by item. Its sales say which channel and customer it was for, so when
+		the rules send them to different places it is divided as those shares are, and never by one of them."""
 		start = getdate(row["period_start"])
-		found = self.router.resolve(row, start, self.ends.get(start, start))
-		if not found.rule:
-			what = ", ".join(
-				cstr(row[f]) for f in ("item_code", "item_group", "customer", "sales_channel") if row.get(f)
-			)
+		leaves = [r for r in below if r["layer"] == "ATTRIBUTION"] if row["event"] == "COGS" else []
+		if not leaves:
+			return [self.settle(row, self.destination(row, start), below)]
+		if flt(sum(r["signed_base_amount"] for r in leaves) - row["signed_base_amount"], self.digits):
 			self.issue(
 				ERROR,
-				(
-					_("Rules {0} send {1} ({2}) to different places and none is closer").format(
-						", ".join(found.conflict), _(EVENTS.get(row["event"], row["event"])), what
-					)
-					if found.conflict
-					else _("No rule says where {0} goes ({1})").format(
-						_(EVENTS.get(row["event"], row["event"])), what
-					)
+				_("The sales of {0} do not explain its cost, so it cannot be sent anywhere").format(
+					row["item_code"]
 				),
-				"MAPPING",
+				"DIVISION",
 				start,
 			)
-			return [(row, shares)]
-		rule = found.rule
-		row.update(account=rule.account, mapping_rule=f"{rule.name} v{rule.revision}")
-		if rule.center_source == "This Rule":
-			row["original_cost_center"] = rule.cost_center
-			return [(row, shares)]
-		row["original_cost_center"] = row.get("product_cost_center")
-		if row["original_cost_center"] or not shares:
-			return [(row, shares)]
-		leaves = [r for r in shares if r["layer"] == "ATTRIBUTION"]
-		total = sum(r["signed_base_amount"] for r in leaves)
-		if len(leaves) != len(shares) or flt(total - row["signed_base_amount"], self.digits):
-			return [(row, shares)]  # no center: refused below
-		out = []
-		for center in sorted({cstr(r.get("product_cost_center")) for r in leaves}):
-			below = [r for r in leaves if cstr(r.get("product_cost_center")) == center]
-			amount = flt(sum(r["signed_base_amount"] for r in below), self.digits)
-			key = f"{row['source_key']}|CENTER|{center}"
-			part = dict(
-				row,
-				source_key=key,
-				root_key=key,
-				original_cost_center=center or None,
-				signed_base_amount=amount,
-				source_amount=amount,
+			return [self.settle(row, None, below)]
+		groups = {}
+		for leaf in leaves:
+			sale = dict(
+				leaf, event=row["event"], account=None, original_cost_center=leaf["product_cost_center"]
 			)
-			out.append((part, [dict(r, parent_key=key, root_key=key) for r in below]))
+			place = self.destination(sale, start)
+			groups.setdefault(place and (place.account, place.center), (place, []))[1].append(leaf)
+		if None in groups:
+			return [self.settle(row, None, below)]
+		if len(groups) == 1:
+			return [self.settle(row, next(iter(groups.values()))[0], below)]
+		out = []
+		for (account, center), (place, mine) in sorted(
+			groups.items(), key=lambda g: (g[0][0], g[0][1] or "")
+		):
+			key = f"{row['source_key']}|TO|{account}|{center or ''}"
+			names = {r["source_key"] for r in mine}
+			under = [dict(r, parent_key=key, root_key=key) for r in mine]
+			under += [dict(r, root_key=key) for r in below if r["parent_key"] in names]
+			amount = flt(sum(r["signed_base_amount"] for r in mine), self.digits)
+			part = dict(row, source_key=key, root_key=key, signed_base_amount=amount, source_amount=amount)
+			out.append(self.settle(part, place, under))
 		return out
+
+	def settle(self, row, place, below):
+		if place:
+			row = dict(
+				row,
+				account=place.account,
+				original_cost_center=place.center,
+				mapping_rule=place.rule and f"{place.rule.name} v{place.rule.revision}",
+				coverage=COMPLETE if row["coverage"] == PENDING else row["coverage"],
+			)
+			return row, below
+		key = tuple(
+			row.get(f)
+			for f in ("event", "component", "item_code", "sales_channel", "account", "original_cost_center")
+		)
+		self.pending[key] = flt(self.pending.get(key, 0.0) + row["signed_base_amount"], self.digits)
+		return dict(row, account=None, coverage=PENDING), below
+
+	def pending_amounts(self):
+		names = ("event", "component", "item_code", "sales_channel", "account", "cost_center")
+		return [
+			dict(zip(names, key, strict=True), label=EVENTS[key[0]], amount=amount)
+			for key, amount in sorted(self.pending.items(), key=str)
+		]
+
+	def destination(self, row, start):
+		"""The account and cost center of an amount, or None after saying why there is no single answer."""
+		found, given = self.router.resolve(row, start, self.ends.get(start, start)), row.get("account")
+		label, rule = _(EVENTS[row["event"]]), found.rule
+		what = ", ".join(
+			cstr(row[f])
+			for f in ("item_code", "item_group", "customer", "sales_channel", "component")
+			if row.get(f)
+		)
+		if found.conflict:
+			return self.refuse(
+				"MAPPING",
+				start,
+				_("Rules {0} send {1} ({2}) to different places and none is closer").format(
+					", ".join(found.conflict), label, what
+				),
+			)
+		if given and (why := self.account_in_doubt(row, given, rule, what)):
+			return self.refuse("ACCOUNT_CONFLICT", start, why)
+		if not rule and not given:
+			return self.refuse("MAPPING", start, _("No rule says where {0} goes ({1})").format(label, what))
+		fixed = rule and rule.center_source == "This Rule"
+		return frappe._dict(
+			account=rule.account if rule else given,
+			center=rule.cost_center if fixed else row.get("original_cost_center"),
+			rule=rule,
+		)
+
+	def refuse(self, code, start, message):
+		self.issue(ERROR, message, code, start)
+
+	def account_in_doubt(self, row, given, rule, what):
+		"""Why the account that came with a sale may not be used as it is. A rule for its channel settles it."""
+		if rule and rule.replaces_item_account:
+			return None
+		if rule and rule.account != given:
+			return _(
+				"The account {0} came with {1}, and rule {2} says {3}. Correct the item's account, or let the rule replace it"
+			).format(given, what, rule.name, rule.account)
+		if rule and rule.sales_channel:
+			return None
+		if row.get("sales_row_id") in self.doubts:
+			return self.doubts[row["sales_row_id"]]
+		if given in self.shared:
+			return _(
+				"The account {0} came with the sales of more than one channel. Make a rule of Gross Sales for each channel"
+			).format(given)
+		others = {
+			r.sales_channel
+			for r in self.router.rules
+			if r.event == EVENTS["SALES_GROSS"] and r.account == given and r.sales_channel
+		}
+		if not rule and others and row["sales_channel"] not in others:
+			return _("The account {0} came with {1}, and the rules keep it for {2}").format(
+				given, what, ", ".join(sorted(others))
+			)
 
 	def check_place(self, row):
 		"""The destination must be an open account and cost center of this company that can take entries."""
 		if not row.get("account"):
-			return  # already refused for want of a rule
+			if row["event"] not in EVENTS:
+				self.issue(ERROR, _("{0} came without an account").format(row["source_key"]), "DESTINATION")
+			return  # the others were refused for want of a rule
 		for doctype, name in (("Account", row["account"]), ("Cost Center", row.get("original_cost_center"))):
 			if (doctype, name) not in self.places:
 				self.places[(doctype, name)] = self.why_not(doctype, name)
@@ -385,17 +545,18 @@ class Source:
 				self.issue(ERROR, _("The shares of {0} do not agree with it").format(row["source_key"]))
 
 	def month_record(self, start, rows):
-		"""What is kept about an applied month: its sources, and a fingerprint of its rows."""
+		"""What is kept about an applied month: its documents, the costing policy, and a fingerprint of its rows."""
 		rows = [r for r in rows if cstr(r["period_start"]) == cstr(start)]
-		kinds, used = self.envelope.manifest or {}, {r.get("source_name") for r in rows}
-		sources = [
-			[kind, e["name"], cstr(e["revision"]), e["fingerprint"] if kind != "commercial" else ""]
-			for kind in sorted(kinds)
-			for e in kinds[kind]
-			# a commercial plan is for the year; its amounts are in the rows of each month
-			if (e["name"] in used if kind == "commercial" else cstr(e["period_start"]) == cstr(start))
-		]
-		return {"sources": sources, "rows": rows_fingerprint(rows)}
+		entries = (self.envelope.manifest or {}).get("months") or []
+		entry = next((m for m in entries if cstr(m["period_start"]) == cstr(start)), None)
+		return {"manifest": entry, "policy": self.envelope.policy_id, "rows": rows_fingerprint(rows)}
+
+
+def documents(record):
+	"""[(document, revision)] behind an applied month."""
+	entry = record.get("manifest") or {}
+	found = [*(entry.get("sales") or []), *(entry.get("commercial") or []), entry.get("cost")]
+	return [(e["name"], cstr(e["revision"])) for e in found if e]
 
 
 # preview and apply
@@ -418,10 +579,10 @@ class Preview:
 		self.cells = self.add_up()
 		self.keep_zeros()
 		self.check_ownership()
-		if self.source.envelope.fiscal_year != doc.fiscal_year:
+		if (years := self.source.envelope.fiscal_year) != [doc.fiscal_year]:
 			self.stop(
 				_("Revenue Budget has these months in the fiscal year {0}, and this plan is for {1}").format(
-					self.source.envelope.fiscal_year, doc.fiscal_year
+					", ".join(years), doc.fiscal_year
 				)
 			)
 		self.records = {cstr(s): self.source.month_record(s, self.rows) for s, _e in self.months}
@@ -460,14 +621,14 @@ class Preview:
 	def keep_zeros(self):
 		"""A cell planned at zero by the source must not go back to last year's amount.
 
-		Revenue Budget holds all the sales of a month, so every other cost center of a sales account is zero
-		in it. A cell this link wrote before and the source no longer has is zero too. For the other costs,
+		Revenue Budget holds all the sales of a month and their cost, so every other cost center of those
+		accounts is zero in it. A cell this link wrote before and the source no longer has is zero too. For the other costs,
 		last year's amounts on other cost centers stay and are listed."""
 		sales = {
 			r["account"]
 			for r in self.rows
-			if r["layer"] == POSTING and r["event"] in EVENTS and r.get("account")
-		} | {r.account for r in self.source.router.rules}
+			if r["layer"] == POSTING and r["event"] in (*SALES, "COGS") and r.get("account")
+		} | {r.account for r in self.source.router.rules if r.event != EVENTS["ABSORPTION"]}
 		others = {account for account, _center, _start in self.cells} - sales
 		wanted = {key for key in self.owned if key not in self.cells and self.baseline(key)}
 		for account, center in self.current.baseline:
@@ -507,7 +668,7 @@ class Preview:
 				account=account,
 				original_cost_center=center,
 				signed_base_amount=0.0,
-				coverage="Confirmed Zero",
+				coverage=ZERO,
 				reason=_("Not in the approved plan, which covers the whole month"),
 				**self.source.statement_line({"account": account, "original_cost_center": center}),
 			)
@@ -616,13 +777,15 @@ class Preview:
 			"to_month": cstr(self.months[-1][1]),
 			"currency": self.doc.currency,
 			"status": envelope.status,
+			"summary": self.source.summary(),
+			"pending": self.source.pending_amounts(),
+			"holds": self.source.holds,
 			"blocked": self.blocked,
 			"fingerprint": self.fingerprint,
 			"issues": self.issues,
 			"notes": self.notes,
 			"months": [
-				{"month": month, "sources": [s[:3] for s in record["sources"]]}
-				for month, record in self.records.items()
+				{"month": month, "sources": documents(record)} for month, record in self.records.items()
 			],
 			"cells": self.table(),
 			"rows": len(self.rows),
@@ -948,13 +1111,22 @@ def check(plan):
 				"The plan differs from the approved Revenue Budget it was given. Look for an adjustment on: {0}"
 			).format("; ".join(wrong[:10]))
 		)
-	missing = [plan.months[i][0] for i in plan.open if cstr(plan.months[i][0]) not in months]
+	missing = [i for i in plan.open if cstr(plan.months[i][0]) not in months]
+	sold = {(a, c) for a, c, _start in cells if plan.accounts[a].root_type == "Income"}
+	empty = [i for i in missing if not any(planned(plan, account, center, i) for account, center in sold)]
+	if sold and empty:
+		plan.add_problem(
+			_(
+				"These months have no sales in the plan: {0}. Apply the Revenue Budget for them, or enter their sales as assumptions, zero included"
+			).format(", ".join(formatdate(plan.months[i][0], "MMM YYYY") for i in empty))
+		)
 	if missing:
+		starts_missing = [plan.months[i][0] for i in missing]
 		plan.gap(
-			["revenue months", *map(str, missing)],
+			["revenue months", *map(str, starts_missing)],
 			_(
 				"These months are not from the Revenue Budget; they keep the baseline and the other assumptions: {0}"
-			).format(", ".join(formatdate(m, "MMM YYYY") for m in missing)),
+			).format(", ".join(formatdate(m, "MMM YYYY") for m in starts_missing)),
 		)
 	accounts = {account for account, _center, _start in cells}
 	beside = sorted(
@@ -978,6 +1150,19 @@ def check(plan):
 		)
 
 
+def planned(plan, account, center, i):
+	"""Whether the month has an amount in this cell, or an assumption that says what it is. A zero nobody wrote
+	is a month that was forgotten."""
+	cell = plan.cells.get((account, center, i))
+	return bool(cell and cell["amount"]) or any(
+		r.origin != ORIGIN
+		and r.method != "Growth"
+		and i in plan.rows_months(r)
+		and plan.covers(r, account, center)
+		for r in plan.doc.rules
+	)
+
+
 def check_source(doc):
 	"""What changed in the source, its mapping or the stored details since they were applied. A list of texts;
 	reading fails here as it does in a preview, so a plan whose source cannot be read is not approved."""
@@ -986,7 +1171,7 @@ def check_source(doc):
 		return []
 	if stored_fingerprint(doc) != doc.detail_fingerprint:
 		return [_("The details of the revenue plan changed after they were applied")]
-	ends, changed, runs = months_ends(doc), [], []
+	ends, changed, reasons, runs = months_ends(doc), [], [], []
 	for start in sorted(map(getdate, months)):
 		if runs and frappe.utils.add_days(runs[-1][-1][1], 1) == start:
 			runs[-1].append((start, ends[start]))
@@ -994,14 +1179,15 @@ def check_source(doc):
 			runs.append([(start, ends[start])])
 	try:
 		for run in runs:
-			source = Source(doc.company, run)
-			errors = [i["message"] for i in source.issues if i["severity"] == ERROR]
+			entries = [months[cstr(start)]["manifest"] for start, _end in run]
+			source = Source(doc.company, run, {"schema_version": SCHEMA, "months": entries})
+			errors = [i["message"] for i in source.errors()]
+			reasons += [i["message"] for i in source.holds]
 			kept = [r for r in details(doc.name, event=ZERO) if getdate(r.period_start) in dict(run)]
 			for start, _end in run:
 				if errors or source.month_record(start, [*source.rows, *kept]) != months[cstr(start)]:
 					changed.append(formatdate(start, "MMM YYYY"))
-			if errors:
-				changed.append("; ".join(errors[:3]))
+			reasons += errors[:3]
 	except frappe.PermissionError:
 		frappe.clear_messages()
 		return [_("You may not read the whole revenue plan of this company, so you cannot confirm this one")]
@@ -1009,9 +1195,10 @@ def check_source(doc):
 		frappe.clear_messages()
 		return [cstr(error)]
 	if changed:
-		return [
+		reasons.insert(
+			0,
 			_(
 				"The Revenue Budget or its mapping changed after it was applied: {0}. Preview and apply it again."
-			).format(", ".join(changed))
-		]
-	return []
+			).format(", ".join(changed)),
+		)
+	return reasons

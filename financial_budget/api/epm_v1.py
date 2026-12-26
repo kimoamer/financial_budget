@@ -46,9 +46,12 @@ def read_released_plan(
 	finance_book=None,
 	include_default_book_entries=True,
 ):
-	"""status: Complete, the release in force and its Budgets still hold it; Archived, a release that was
-	replaced or reversed; Conflict, a limit changed after the release, and no rows; Incomplete, part of what
-	was asked cannot be given, and `issues` says which."""
+	"""status: COMPLETE, the release in force and its Budgets still hold it; ARCHIVED, a release that was
+	replaced or reversed; CONFLICT, a limit changed after the release, and no rows; PARTIAL, part of what
+	was asked cannot be given, and `issues` says which.
+
+	`manifest` names the plan and, for each month, the documents of Revenue Budget it was applied from. A reader
+	that has other documents in front of it must not put these shares beside them."""
 	if view not in VIEWS:
 		frappe.throw(_("Unknown view {0}").format(view))
 	doc = permitted_release(company, release_id)
@@ -72,7 +75,8 @@ def read_released_plan(
 		finance_book=finance_book,
 		include_default_book_entries=include_default_book_entries,
 		release_id=doc.name,
-		manifest=revenue_plan.applied(plan),
+		manifest=reader.manifest(),
+		policy_id=reader.policy(),
 		mapping_revision=reader.mapping.hash,
 		status=reader.status(),
 		rows=rows,
@@ -113,17 +117,31 @@ class Released:
 				"code": code,
 				"severity": severity,
 				"period_start": cstr(month or self.start),
-				"source": self.doc.name,
 				"message": message,
+				"ref": self.doc.name,
 			}
 		)
 
+	def manifest(self):
+		months = revenue_plan.applied(self.plan)
+		return {
+			"schema_version": SCHEMA,
+			"plan_version": self.plan.name,
+			"plan_revision": self.plan.revision,
+			"months": [months[m]["manifest"] for m in sorted(months)],
+			"fingerprint": self.doc.detail_fingerprint,
+		}
+
+	def policy(self):
+		"""How the source valued its stock. None when no month came from it."""
+		return next(iter({m["policy"] for m in revenue_plan.applied(self.plan).values()}), None)
+
 	def status(self):
 		if self.conflict:
-			return "Conflict"
-		if any(i["severity"] == "Error" for i in self.issues):
-			return "Incomplete"
-		return "Complete" if self.doc.status == "Active" else "Archived"
+			return "CONFLICT"
+		if any(i["severity"] == "ERROR" for i in self.issues):
+			return "PARTIAL"
+		return "COMPLETE" if self.doc.status == "Active" else "ARCHIVED"
 
 	def check_book(self, finance_book, include_default):
 		"""A Budget belongs to no finance book. The plan was made from entries without one and from those of
@@ -134,7 +152,7 @@ class Released:
 		):
 			self.issue(
 				"FINANCE_BOOK",
-				"Error",
+				"ERROR",
 				_(
 					"The plan is for the entries of the default finance book, so it cannot be compared with this one"
 				),
@@ -145,7 +163,7 @@ class Released:
 		if self.doc.status != "Active":
 			return self.issue(
 				"ARCHIVED",
-				"Warning",
+				"WARNING",
 				_("{0} is no longer in force ({1}). These are its figures when it was approved").format(
 					self.doc.name, _(self.doc.status)
 				),
@@ -153,7 +171,7 @@ class Released:
 		if not self.doc.limits_fingerprint:
 			return self.issue(
 				"NOT_CHECKED",
-				"Warning",
+				"WARNING",
 				_("{0} was released before its limits were kept for comparison").format(self.doc.name),
 			)
 		held = release.read_back(self.doc, self.limits)
@@ -162,7 +180,7 @@ class Released:
 			found = release.differences(self.limits, held)
 			self.issue(
 				"LIMITS_CHANGED",
-				"Error",
+				"ERROR",
 				_("The Budgets of {0} changed after the release: {1}").format(
 					self.doc.name,
 					"; ".join(
@@ -198,7 +216,7 @@ class Released:
 		if not self.whole:
 			self.issue(
 				"DAILY_SHARE",
-				"Warning",
+				"WARNING",
 				_("Parts of a month are taken by days, for each account and cost center without its details"),
 			)
 			posted, details = {}, []
@@ -209,7 +227,7 @@ class Released:
 		self.check_mapping(details)
 		if posted and not shared:
 			self.issue(
-				"ADMIN_NOT_SHARED", "Warning", _("No administration cost was shared between the items")
+				"ADMIN_NOT_SHARED", "WARNING", _("No administration cost was shared between the items")
 			)
 
 	def read_lines(self, lines, posted, shared):
@@ -252,11 +270,11 @@ class Released:
 				source_currency=self.plan.currency,
 				exchange_rate=1.0,
 				statement_line=self.mapping.resolve(line.account, line.cost_center).code,
-				coverage="Closed Month"
+				coverage="CLOSED_MONTH"
 				if line.kind == "Actual"
-				else "Complete"
+				else "COMPLETE"
 				if self.whole
-				else "Daily Share",
+				else "DAILY_SHARE",
 				reason=reason,
 			)
 			if line.kind == "Actual":
@@ -265,7 +283,7 @@ class Released:
 		if closed:
 			self.issue(
 				"CLOSED_MONTHS",
-				"Warning",
+				"WARNING",
 				_(
 					"These months were closed when the plan was made, so they hold actual figures and not a plan: {0}"
 				).format(", ".join(formatdate(m, "MMM YYYY") for m in sorted(closed))),
@@ -276,8 +294,8 @@ class Released:
 		out["period_start"] = cstr(row.period_start)
 		if row.layer == revenue_plan.ADMIN:  # a share like the others, of a cost that this app holds
 			out["layer"] = "ATTRIBUTION"
-		if row.layer == "DRIVER":
-			out["signed_base_amount"] = out["source_amount"] = None
+		if row.layer == "DRIVER":  # a quantity or a value of stock, never added to money
+			out["signed_base_amount"] = None
 		return out
 
 	def check_details(self, lines, posted):
@@ -291,7 +309,7 @@ class Released:
 			self.rows = []
 			self.issue(
 				"DETAILS_CHANGED",
-				"Error",
+				"ERROR",
 				_("The details of {0} are not the plan any more").format(self.plan.name),
 			)
 
@@ -305,7 +323,7 @@ class Released:
 		if moved:
 			self.issue(
 				"STATEMENT_LINES_MOVED",
-				"Warning",
+				"WARNING",
 				_(
 					"The financial statement now puts these accounts elsewhere; the plan keeps its own lines: {0}"
 				).format(release.listed(moved)),
@@ -313,33 +331,41 @@ class Released:
 
 
 def after(rows, digits):
-	"""Every posting once: divided ones as their shares and what is left, the others as they are."""
-	shares, out = {}, []
+	"""Every posting once: divided ones as their shares and what is left, the others as they are. Quantities stay.
+
+	Factory cost that went into stock is met by its own credit, so what is left of it is not waiting for anyone."""
+	shares, absorbed, out = {}, {}, []
 	for row in rows:
 		if row["layer"] == "ATTRIBUTION":
 			shares.setdefault(row["root_key"], []).append(row)
+		elif row["event"] == "ABSORPTION":
+			absorbed[row["root_key"]] = absorbed.get(row["root_key"], 0.0) + row["signed_base_amount"]
 	for row in rows:
+		if row["layer"] == "DRIVER":
+			out.append(row)
 		if row["layer"] != revenue_plan.POSTING:
 			continue
-		mine = shares.get(row["source_key"])
-		if not mine:
+		mine = shares.get(row["source_key"], [])
+		stocked = -absorbed.get(row["source_key"], 0.0) if row["event"] != "ABSORPTION" else 0.0
+		if not mine and not stocked:
 			out.append(
 				dict(row, receiving_cost_center=row["receiving_cost_center"] or row["original_cost_center"])
 			)
 			continue
 		out += mine
-		left = flt(row["signed_base_amount"] - sum(s["signed_base_amount"] for s in mine), digits)
-		if left:
-			out.append(
-				dict(
-					row,
-					source_key=f"{row['source_key']}|LEFT",
-					parent_key=row["source_key"],
-					signed_base_amount=left,
-					source_amount=left,
-					qty=None,
-					receiving_cost_center=row["original_cost_center"],
-					coverage="Unallocated",
+		left = flt(row["signed_base_amount"] - sum(s["signed_base_amount"] for s in mine) - stocked, digits)
+		for name, amount in (("ABSORBED", stocked), ("UNALLOCATED", left)):
+			if amount:
+				out.append(
+					dict(
+						row,
+						source_key=f"{row['source_key']}|{name}",
+						parent_key=row["source_key"],
+						signed_base_amount=amount,
+						source_amount=amount,
+						qty=None,
+						receiving_cost_center=row["original_cost_center"],
+						coverage=name,
+					)
 				)
-			)
 	return out

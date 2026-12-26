@@ -371,6 +371,36 @@ def publish(release, limits):
 	)
 
 
+def restore(release, limits):
+	"""Put the Budgets of an earlier release back as they were written, and prove it by reading them.
+
+	They are copied, not calculated: the template, the sign policy or the mapping may have changed since, and
+	today's settings are not what was approved. When the copies do not read as the release did, nothing is
+	changed and the later release stays in force."""
+	rows = []
+	for old in release.targets:
+		budget = frappe.copy_doc(frappe.get_doc("Budget", old.budget))
+		budget.update({"docstatus": 0, "amended_from": None})
+		for line in budget.accounts:
+			line.docstatus = 0
+		budget.insert().submit()
+		rows.append(dict(old.as_dict(), name=None, docstatus=1, budget=budget.name))
+	kept = release.limits_fingerprint
+	release.set("targets", rows)
+	release.update_child_table("targets")
+	held = read_back(release, limits)
+	if kept and limits_fingerprint(held, limits.digits) == kept:
+		return
+	if not kept and not differences(limits, held):  # released before its limits were kept
+		return
+	frappe.throw(
+		_(
+			"The limits of {0} cannot be put back as they were: its Budgets, their monthly shares or the sign of their accounts changed since. Nothing was reversed. Release a new version of the plan instead"
+		).format(release.name),
+		title=_("The earlier limits do not match"),
+	)
+
+
 def target(group):
 	return {
 		"cost_center": group.cost_center,

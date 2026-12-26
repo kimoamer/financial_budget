@@ -5,6 +5,7 @@ test_revenue_integration, on a site with both."""
 
 import copy
 import json
+from datetime import timedelta
 
 import frappe
 from frappe.utils import cstr, flt, get_last_day, getdate
@@ -28,6 +29,7 @@ ACCOUNTS = {  # number: root, name, more
 }
 ITEMS = {"FSP-A": "FSP Herbs", "FSP-B": "FSP Teas"}
 CUSTOMERS = ("FSP North", "FSP South")
+NO_SALES = "No sales planned in this test"
 
 
 def acc(number):
@@ -108,7 +110,9 @@ def setup():
 		)
 	rule("Gross Sales", "4101", "S01")
 	rule("Line Discount", "4101", "S01")
+	rule("Sales Return", "4101", "S01")
 	rule("Cost of Goods Sold", "5101", "S01")
+	rule("Factory Cost Absorbed", "5199", None)
 
 
 def rule(event, account, place, **values):
@@ -126,7 +130,9 @@ def rule(event, account, place, **values):
 
 
 def row(month, event, key, amount, layer="POSTING", parent=None, **values):
-	out = dict.fromkeys(f for f in revenue_plan.FIELDS if f not in ("mapping_rule", "statement_rule"))
+	out = dict.fromkeys(
+		f for f in revenue_plan.FIELDS if f not in ("mapping_rule", "statement_rule", "component")
+	)
 	source_key = f"RB|{key}|{event}|{layer}|{month}"
 	out.update(
 		source_key=source_key,
@@ -143,7 +149,7 @@ def row(month, event, key, amount, layer="POSTING", parent=None, **values):
 		source_amount=amount,
 		exchange_rate=1.0,
 		signed_base_amount=amount,
-		coverage="Complete",
+		coverage="COMPLETE",
 	)
 	for field in ("account", "original_cost_center"):
 		if values.get(field):
@@ -155,18 +161,31 @@ def row(month, event, key, amount, layer="POSTING", parent=None, **values):
 def sale(month, item, customer, amount, **values):
 	return row(
 		month,
-		"GROSS_SALES",
+		"SALES_GROSS",
 		f"{item}-{customer}",
 		amount,
 		item_code=item,
 		item_group=ITEMS[item],
 		customer=customer,
-		sales_channel="LOCAL",
-		qty=amount / 10,
-		uom="Nos",
+		**{"sales_channel": "Local", "coverage": "ACCOUNT_PENDING", **values},
 		sales_row_id=f"{item}-{customer}",
 		product_cost_center=center("S01"),
-		**values,
+	)
+
+
+def quantity(row):
+	"""The quantity of a sale: a row of its own, which is never added to money."""
+	key = row["source_key"].replace("SALES_GROSS|POSTING", "SALES_QTY|DRIVER")
+	more = dict(
+		source_key=key, parent_key=None, root_key=row["source_key"], layer="DRIVER", event="SALES_QTY"
+	)
+	return dict(
+		row,
+		**more,
+		qty=row["signed_base_amount"] / 10,
+		uom="Nos",
+		source_amount=None,
+		signed_base_amount=None,
 	)
 
 
@@ -182,18 +201,29 @@ def two_months():
 		(FEB, (6000, 4000, 4000, 6000), 12800, 1800),
 	):
 		places = [(i, c) for i in ITEMS for c in CUSTOMERS]
-		out += [
+		sold_rows = [
 			sale(month, item, customer, amount)
 			for (item, customer), amount in zip(places, sales, strict=True)
 		]
-		out.append(row(month, "COGS", "FSP-A", -sold, item_code="FSP-A", item_group="FSP Herbs"))
-		shipping = cost(month, "SELLING", "FREIGHT", -freight, "5201", "S01")
+		out += [*sold_rows, *map(quantity, sold_rows)]
+		out.append(
+			row(
+				month,
+				"COGS",
+				"FSP-A",
+				-sold,
+				item_code="FSP-A",
+				item_group="FSP Herbs",
+				coverage="ACCOUNT_PENDING",
+			)
+		)
+		shipping = cost(month, "SELLING_EXPENSE", "FREIGHT", -freight, "5201", "S01")
 		out += [
 			shipping,
 			*(
 				row(
 					month,
-					"SELLING",
+					"SELLING_SHARE",
 					f"FREIGHT-{c}",
 					-freight / 2,
 					"ATTRIBUTION",
@@ -207,20 +237,35 @@ def two_months():
 				for c in CUSTOMERS
 			),
 		]
-		out.append(cost(month, "SELLING", "CAMPAIGN", -2000, "5202", "S01"))
+		out.append(cost(month, "SELLING_EXPENSE", "CAMPAIGN", -2000, "5202", "S01"))
 		out += [
-			cost(month, "CONVERSION", k, -v, a, "P01")
+			cost(month, "FACTORY_EXPENSE", k, -v, a, "P01")
 			for k, v, a in (("WAGES", 5000, "5111"), ("POWER", 2000, "5112"), ("FIXED", 3400, "5113"))
 		]
-		out.append(cost(month, "LOADING_CREDIT", "LOADED", 10000, "5199", "P01"))
+		out.append(
+			row(
+				month,
+				"ABSORPTION",
+				"LOADED",
+				10000,
+				original_cost_center="P01",
+				statement_line="LABOR_ABSORBED",
+				coverage="ACCOUNT_PENDING",
+			)
+		)
 	return out
 
 
 class Source:
-	"""Answers for the months asked. Change `rows` or `issues` to change the plan of the other app."""
+	"""Answers for the months asked. Change `rows`, `issues` or `cost` to change the plan of the other app."""
 
 	def __init__(self, rows=None):
-		self.rows, self.issues, self.calls = two_months() if rows is None else rows, [], 0
+		self.rows, self.issues, self.calls, self.cost = (
+			two_months() if rows is None else rows,
+			[],
+			0,
+			"ICP-R1",
+		)
 
 	def __call__(self, company, start, end, *, manifest=None):
 		self.calls += 1
@@ -230,24 +275,42 @@ class Source:
 			if getdate(start) <= getdate(r["period_start"]) <= getdate(end)
 		]
 		months = sorted({cstr(r["period_start"]) for r in rows})
-		found = [i for i in self.issues if i["period_start"] in months]
+		found = [dict(i, ref=i.get("ref")) for i in self.issues if i["period_start"] in months]
 		return {
 			"schema_version": "epm.v1",
 			"company": company,
 			"period_start": cstr(start),
 			"period_end": cstr(end),
-			"fiscal_year": year(YEAR),
+			"fiscal_year": [year(YEAR)],
 			"currency": "EGP",
 			"precision": 2,
-			"view": "ORIGINAL",
+			"view": None,
+			"policy_id": "TEST.POLICY.1",
 			"manifest": {
-				"sales": [],
-				"commercial": [],
-				"cost": [
-					{"period_start": m, "name": "ICP-R1", "revision": 1, "fingerprint": "1"} for m in months
+				"schema_version": "epm.v1",
+				"months": [
+					{
+						"period_start": m,
+						"sales": [
+							{"doctype": "Customer", "name": CUSTOMERS[0], "revision": 1, "series": "S"}
+						],
+						"commercial": [],
+						"cost": {
+							"doctype": "Item Cost Plan",
+							"name": self.cost,
+							"revision": 1,
+							"fingerprint": "1",
+						},
+					}
+					for m in months
 				],
+				"fingerprint": "1",
 			},
-			"status": "Incomplete" if any(i["severity"] == "Error" for i in found) else "Complete",
+			"status": "EMPTY"
+			if not rows
+			else "PARTIAL"
+			if any(i["severity"] == "ERROR" for i in found)
+			else "COMPLETE",
 			"fingerprint": "1",
 			"rows": rows,
 			"issues": found,
@@ -280,7 +343,25 @@ def apply(doc, start=JAN, end="2027-02-28", **values):
 	return seen, answer
 
 
+def other_months(doc):
+	"""Say in the plan that the months nobody planned have no sales. An empty month is a mistake until then."""
+	if doc.doctype != "Plan Version" or "have no sales in the plan" not in (doc.problems or ""):
+		return
+	last = max(stored(doc))
+	after = cstr(getdate(month_end(last)) + timedelta(days=1))
+	places = {
+		(r.account, r.cost_center)
+		for r in doc.rules
+		if r.origin and frappe.get_cached_value("Account", r.account, "root_type") == "Income"
+	}
+	for account, place in places:
+		more = dict(account=account, cost_center=place, method="Monthly Amount", amount=0, source=NO_SALES)
+		doc.append("rules", dict(more, from_date=after, to_date=f"{YEAR}-12-31"))
+	doc.save()
+
+
 def accept(doc):
+	other_months(doc)
 	if doc.gaps:
 		doc.update({"gaps_accepted": 1, "gaps_reason": "Test"})
 		doc.save()

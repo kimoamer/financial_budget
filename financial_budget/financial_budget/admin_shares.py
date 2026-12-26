@@ -23,7 +23,7 @@ COLUMNS = (
 	"item_code",
 	"amount",
 )
-OPTIONAL = ("customer", "sales_channel", "reason")
+OPTIONAL = ("customer", "sales_channel", "reason", "sales_row_id")
 SHOWN = 50
 
 
@@ -39,7 +39,7 @@ class File:
 		self.errors, self.rows, self.roots = [], [], {}
 		self.assets = {r.source_key: r for r in self.doc.rules if r.source_key and r.origin != ORIGIN}
 		self.sales = {}
-		for r in revenue_plan.details(self.doc.name, layer=POSTING, event=("in", ["GROSS_SALES", "COGS"])):
+		for r in revenue_plan.details(self.doc.name, layer=POSTING, event=("in", ["SALES_GROSS", "COGS"])):
 			self.sales.setdefault(cstr(r.period_start), []).append(r)
 		self.read(content)
 		self.check_totals()
@@ -64,6 +64,7 @@ class File:
 				self.error(line, _("it does not have the columns of the first row"))
 				continue
 			row = frappe._dict({k: v.strip() for k, v in raw.items()})
+			row.sales_channel = revenue_plan.channel(row.sales_channel)
 			if not any(row.values()):
 				continue
 			before = len(self.errors)
@@ -112,17 +113,20 @@ class File:
 				if r.item_code == row.item_code
 				and (not row.customer or r.customer == row.customer)
 				and (not row.sales_channel or r.sales_channel == row.sales_channel)
+				and (not row.sales_row_id or r.sales_row_id == row.sales_row_id)
 			]
 			if not known:
 				self.error(
 					line,
 					_("the revenue plan of the month has no {0}").format(
-						", ".join(filter(None, (row.item_code, row.customer, row.sales_channel)))
+						", ".join(
+							filter(None, (row.item_code, row.customer, row.sales_channel, row.sales_row_id))
+						)
 					),
 				)
 		elif not row.reason:
 			self.error(line, _("a part that no item carries needs a reason"))
-		elif row.customer or row.sales_channel:
+		elif row.customer or row.sales_channel or row.sales_row_id:
 			self.error(line, _("a part without an item cannot name a customer or a channel"))
 		try:
 			amount = float(row.amount)
@@ -153,13 +157,21 @@ class File:
 				r
 				for r in self.sales[row.period_start]
 				if r.item_code == row.item_code
-				and r.event == "GROSS_SALES"
+				and r.event == "SALES_GROSS"
 				and (not row.sales_channel or r.sales_channel == row.sales_channel)
+				and (not row.sales_row_id or r.sales_row_id == row.sales_row_id)
 			]
 			if row.item_code
 			else []
 		)
-		mine = [r for r in sold if r.customer == row.customer] if row.customer else []
+		# the customer comes from the file, or from the sale it names; one item with one customer proves nothing
+		mine = (
+			[r for r in sold if r.customer == row.customer]
+			if row.customer
+			else sold
+			if row.sales_row_id
+			else []
+		)
 		item = next((r for r in self.sales[row.period_start] if r.item_code == row.item_code), frappe._dict())
 		who = mine[0] if mine else frappe._dict()
 		out = dict.fromkeys(FIELDS)
@@ -184,13 +196,13 @@ class File:
 			brand=item.brand,
 			product_cost_center=item.product_cost_center,
 			receiving_cost_center=item.product_cost_center,
-			customer=row.customer,
+			customer=row.customer or who.customer,
 			customer_group=who.customer_group,
 			territory=who.territory,
 			sales_channel=row.sales_channel or (who.sales_channel if len(mine) == 1 else None),
 			sales_row_id=who.sales_row_id if len(mine) == 1 else None,
 			reason=row.reason,
-			coverage="Not Attributed" if not row.item_code else "Complete" if row.customer else "No Customer",
+			coverage="NOT_ATTRIBUTED" if not row.item_code else "COMPLETE" if mine else "NO_CUSTOMER",
 		)
 		self.rows.append(out)
 
@@ -221,8 +233,8 @@ class File:
 
 def cost_version(doc, month):
 	"""The cost plan the month was applied with: its items are the ones the shares may name."""
-	sources = revenue_plan.applied(doc).get(month, {}).get("sources", [])
-	return next((s[1] for s in sources if s[0] == "cost"), None)
+	entry = revenue_plan.applied(doc).get(month, {}).get("manifest") or {}
+	return (entry.get("cost") or {}).get("name")
 
 
 def open_draft(plan_version, lock=False):
@@ -280,22 +292,16 @@ def shares_by_net_sales(plan_version, source_key):
 		if not cell or not cell["amount"]:
 			continue
 		net, who = {}, {}
-		for r in revenue_plan.details(doc.name, period_start=month, event=("in", list(revenue_plan.EVENTS))):
-			# the discounts of a customer's agreement reach the sales rows through their shares
-			counts = (
-				r.layer == POSTING
-				if r.event in ("GROSS_SALES", "LINE_DISCOUNT")
-				else (r.layer == "ATTRIBUTION" and r.event == "COMMERCIAL_DISCOUNT")
-			)
-			if counts and r.sales_row_id:
-				net[r.sales_row_id] = net.get(r.sales_row_id, 0.0) + flt(r.signed_base_amount)
-				who[r.sales_row_id] = r
+		for r in revenue_plan.details(
+			doc.name, period_start=month, layer=POSTING, event=("in", list(revenue_plan.SALES))
+		):
+			net[r.sales_row_id] = net.get(r.sales_row_id, 0.0) + flt(r.signed_base_amount)
+			who[r.sales_row_id] = r
+		# to the cent on the sales rows themselves, so that every way of adding them up agrees
 		parts = revenue_plan.apportion(cell["amount"], {k: v for k, v in net.items() if v > 0}, plan.digits)
-		together = {}
-		for key, amount in parts.items():
+		order = sorted(parts, key=lambda k: (who[k].item_code, who[k].customer or "", str(k)))
+		for n, key in enumerate(order, 1):
 			r = who[key]
-			together.setdefault((r.item_code, r.customer or "", r.sales_channel or ""), []).append(amount)
-		for n, ((item, customer, channel), amounts) in enumerate(sorted(together.items()), 1):
 			writer.writerow(
 				[
 					doc.name,
@@ -303,11 +309,12 @@ def shares_by_net_sales(plan_version, source_key):
 					month,
 					cost_version(doc, month),
 					f"{source_key}-{month[:7]}-{n}",
-					item,
-					f"{sum(amounts):.{plan.digits}f}",
-					customer,
-					channel,
+					r.item_code,
+					f"{parts[key]:.{plan.digits}f}",
+					r.customer,
+					r.sales_channel,
 					"",
+					key,
 				]
 			)
 	return out.getvalue()

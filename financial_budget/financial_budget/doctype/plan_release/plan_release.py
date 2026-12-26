@@ -91,7 +91,7 @@ class PlanRelease(release.Reviewed):
 		if self.previous_release:
 			before = frappe.get_doc("Plan Release", self.previous_release)
 			plan, old = frappe.get_doc("Plan Version", before.plan_version), release.own_budgets(before.name)
-			release.publish(before, release.Limits(plan, before.monthly_limits == "Every Month"))
+			release.restore(before, release.Limits(plan, before.monthly_limits == "Every Month"))
 			before.db_set("status", "Active")
 			before.add_comment(
 				"Info",

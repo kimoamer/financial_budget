@@ -22,6 +22,7 @@
   "customer",
   "sb_where",
   "account",
+  "replaces_item_account",
   "cb_where",
   "center_source",
   "cost_center",
@@ -82,13 +83,13 @@
    "label": "What It Covers"
   },
   {
-   "description": "To plan net revenue, send the discounts to the account of the sales.",
+   "description": "To plan net revenue, send the discounts and returns to the account of the sales. Factory cost absorbed is the credit for the cost that went into stock.",
    "fieldname": "event",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Amount",
-   "options": "Gross Sales\nLine Discount\nCommercial Discount\nCost of Goods Sold",
+   "options": "Gross Sales\nLine Discount\nSales Return\nCommercial Discount\nCost of Goods Sold\nFactory Cost Absorbed",
    "reqd": 1
   },
   {
@@ -141,12 +142,20 @@
    "reqd": 1
   },
   {
+   "fieldname": "replaces_item_account",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Replace the Item's Account",
+   "depends_on": "eval:doc.event === 'Gross Sales'",
+   "description": "Sales come with the income account of the item. Tick this to use the account of this rule when they differ."
+  },
+  {
    "fieldname": "cb_where",
    "fieldtype": "Column Break"
   },
   {
    "default": "This Rule",
-   "description": "Product: the selling cost center of the item in this company",
+   "description": "From Product: the selling cost center of the item in this company. For the factory cost absorbed: the cost center of the expense.",
    "fieldname": "center_source",
    "fieldtype": "Select",
    "label": "Cost Center From",
@@ -168,7 +177,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Revenue Budget Mapping",

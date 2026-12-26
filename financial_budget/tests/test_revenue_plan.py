@@ -129,7 +129,7 @@ class TestApply(RevenueCase):
 				("5301", "A01"): 700,
 			},
 		)
-		rows = revenue_plan.details(doc.name, account=acc("4101"))
+		rows = revenue_plan.details(doc.name, account=acc("4101"), layer="POSTING")
 		self.assertEqual((len(rows), sum(r.signed_base_amount for r in rows)), (4, 30000))
 		self.assertEqual({r.mapping_rule.split()[1] for r in rows}, {"v1"})
 
@@ -169,7 +169,7 @@ class TestApply(RevenueCase):
 	def test_what_stops_an_apply(self):
 		doc = plan()
 		self.source.issues = [
-			{"code": "NO_COST_PLAN", "severity": "Error", "period_start": JAN, "message": "No cost plan"}
+			{"code": "NO_COST_PLAN", "severity": "ERROR", "period_start": JAN, "message": "No cost plan"}
 		]
 		seen = revenue_plan.preview(doc.name, JAN, "2027-01-31")
 		self.assertTrue(seen["blocked"])
@@ -185,7 +185,7 @@ class TestApply(RevenueCase):
 			"No rule says where Commercial Discount goes", str(revenue_plan.preview(doc.name, JAN)["issues"])
 		)
 		self.source.rows = [r for r in rs.two_months() if r["layer"] == "POSTING"]
-		self.source.rows[-1]["account"] = "4101 - Sales - XX"
+		next(r for r in reversed(self.source.rows) if r["account"])["account"] = "4101 - Sales - XX"
 		self.assertIn("does not exist", str(revenue_plan.preview(doc.name, FEB, "2027-02-28")["issues"]))
 		for start, end in ((JAN, "2027-01-15"), ("2026-12-01", "2027-01-31"), ("2027-01-02", "2027-01-31")):
 			self.assertRefused("Choose whole months", revenue_plan.preview, doc.name, start, end)
@@ -216,7 +216,7 @@ class TestApply(RevenueCase):
 	def test_rule_months_are_whole(self):
 		self.assertRefused("first day of a month", rule, "Gross Sales", "4101", "S02", from_date="2027-01-15")
 		self.assertRefused(
-			"cannot name one", rule, "Cost of Goods Sold", "5101", "S01", sales_channel="LOCAL"
+			"cannot name one", rule, "Factory Cost Absorbed", "5199", None, sales_channel="LOCAL"
 		)
 		rule("Gross Sales", "4101", "S02", from_date=FEB, priority=1)
 		seen = revenue_plan.preview(plan().name, JAN, "2027-02-28")
@@ -251,33 +251,39 @@ class TestApply(RevenueCase):
 		self.assertEqual(doc.profit, 13550)
 		self.assertEqual(beside.revision, 1)
 
-	def test_discount_of_a_customer_is_divided_between_products(self):
-		self.source.rows = rs.two_months()
-		root = rs.row(JAN, "COMMERCIAL_DISCOUNT", "tier", -5820, customer=NORTH)
-		self.source.rows += [
-			root,
-			*(
-				rs.row(
-					JAN,
-					"COMMERCIAL_DISCOUNT",
-					f"tier-{item}",
-					amount,
-					"ATTRIBUTION",
-					root["source_key"],
-					item_code=item,
-					customer=NORTH,
-					product_cost_center=center(place),
-				)
-				for item, amount, place in (("FSP-A", -3420, "S01"), ("FSP-B", -2400, "S02"))
-			),
+	def test_cost_of_goods_sold_is_divided_as_its_sales_are(self):
+		"""700 of 1,000 sold here and 300 abroad. No rule for one of them is an answer for both."""
+		whole = rs.row(
+			JAN, "COGS", "one", -1000, item_code="FSP-A", item_group="FSP Herbs", coverage="ACCOUNT_PENDING"
+		)
+		shares = [
+			rs.row(
+				JAN,
+				"COGS_SALE",
+				f"one-{customer}",
+				-amount,
+				"ATTRIBUTION",
+				whole["source_key"],
+				item_code="FSP-A",
+				item_group="FSP Herbs",
+				customer=customer,
+				sales_channel=channel,
+				product_cost_center=center("S01"),
+			)
+			for customer, channel, amount in ((NORTH, "Local", 700), (SOUTH, "Export", 300))
 		]
-		rule("Commercial Discount", "4102", None)
+		self.source.rows = [sale(JAN, "FSP-A", NORTH, 2000), whole, *shares]
 		doc = plan()
 		apply(doc, end="2027-01-31")
-		self.assertEqual(
-			{k: v for k, v in cells(doc).items() if k[0] == "4102"},
-			{("4102", "S01"): -3420, ("4102", "S02"): -2400},
-		)
+		self.assertEqual(cells(doc)[("5101", "S01")], 1000)
+		rule("Cost of Goods Sold", "5201", None, sales_channel="Export")
+		apply(doc, end="2027-01-31")
+		self.assertEqual((cells(doc)[("5101", "S01")], cells(doc)[("5201", "S01")]), (700, 300))
+		self.assertEqual(doc.profit, 1000)
+		shares[1]["signed_base_amount"] = -299
+		found = revenue_plan.preview(doc.name, JAN, "2027-01-31")
+		self.assertIn("do not explain its cost", str(found["issues"]))
+		self.assertEqual([(p["event"], p["amount"]) for p in found["pending"]], [("COGS", -1000)])
 
 	def test_one_amount_has_one_source(self):
 		by_hand = {
@@ -482,6 +488,7 @@ class TestAdministration(RevenueCase):
 			]
 		)
 		apply(doc)
+		rs.other_months(doc)
 		return doc
 
 	def file(self, doc, *shares, **changes):
@@ -559,15 +566,8 @@ class TestAdministration(RevenueCase):
 		doc.rules[0].amount = 1000
 		doc.save()
 		self.assertEqual(doc.status, "Calculated")
-		answer = self.source.__class__.__call__
-
-		def newer(source, *args, **kwargs):
-			out = answer(source, *args, **kwargs)
-			out["manifest"]["cost"][0]["name"] = "ICP-R2"
-			return out
-
-		with patch.object(Source, "__call__", newer):
-			apply(doc)
+		self.source.cost = "ICP-R2"
+		apply(doc)
 		self.assertIn("were prepared for ICP-R1", doc.problems)
 
 	def test_shares_by_net_sales(self):
@@ -632,7 +632,7 @@ class TestExactRelease(RevenueCase):
 		self.assertTrue(new.limits_fingerprint)
 		for end, profit in (("2027-01-31", 5800), ("2027-02-28", 8800), (YEAR_END, 8800)):
 			found = read_released_plan(COMPANY, JAN, end, new.name)
-			self.assertEqual(found["status"], "Complete")
+			self.assertEqual(found["status"], "COMPLETE")
 			self.assertEqual(total(found), profit)
 		self.assertEqual(total(read_released_plan(COMPANY, FEB, "2027-02-28", new.name)), 3000)
 
@@ -675,7 +675,7 @@ class TestExactRelease(RevenueCase):
 		saved months are then a cent off. The amounts of the source are saved as they are."""
 		amounts = {JAN: {"5201": 100.0, "5202": 100.01}, FEB: {"5201": 100.0, "5202": 99.99}}
 		self.source.rows = [
-			rs.cost(month, "SELLING", number, -amount, number, "S01")
+			rs.cost(month, "SELLING_EXPENSE", number, -amount, number, "S01")
 			for month, row in amounts.items()
 			for number, amount in row.items()
 		]
@@ -709,7 +709,7 @@ class TestExactRelease(RevenueCase):
 	def test_swapped_cost_centers_are_refused(self):
 		"""FB-T05: 11,200 and 8,800 swapped. The company still has 20,000; the centers are off by 2,400."""
 		self.source.rows = [
-			rs.cost(JAN, "SELLING", k, -v, "5201", k) for k, v in (("S01", 11200), ("S02", 8800))
+			rs.cost(JAN, "SELLING_EXPENSE", k, -v, "5201", k) for k, v in (("S01", 11200), ("S02", 8800))
 		]
 		doc = plan()
 		apply(doc, end="2027-01-31")
@@ -821,6 +821,67 @@ class TestExactRelease(RevenueCase):
 		self.assertRefused("Preview and apply it again", frappe.get_doc("Plan Release", new.name)._submit)
 		self.assertFalse(release.active_release(COMPANY, doc.fiscal_year))
 
+	def two_releases(self):
+		first = self.released()
+		plan_two = frappe.get_doc(
+			"Plan Version", frappe.get_doc("Plan Version", first.plan_version).new_version()
+		)
+		self.source.rows[0]["signed_base_amount"] = 9500
+		apply(plan_two)
+		approve(plan_two)
+		second = limits(plan_two)
+		second.submit()
+		second.reload()
+		first.reload()
+		return first, second
+
+	def budgets(self, new):
+		"""What ERPNext enforces: every amount and share as written, whatever this app says about signs."""
+		return sorted(
+			(r.account, r.cost_center, r.budget_amount, r.monthly_distribution or "")
+			for name in release.own_budgets(new.name)
+			for b in [frappe.get_doc("Budget", name)]
+			for r in [
+				frappe._dict(
+					a.as_dict(), cost_center=b.cost_center, monthly_distribution=b.monthly_distribution
+				)
+				for a in b.accounts
+			]
+		)
+
+	def test_reversal_puts_back_what_was_written(self):
+		first, second = self.two_releases()
+		old = [frappe.get_doc("Budget", n) for n in sorted(release.own_budgets(first.name))]
+		before = self.budgets(first)
+		second.cancel()
+		first.reload()
+		self.assertEqual(self.budgets(first), before)
+		self.assertEqual({b.docstatus for b in old}, {2})
+
+	def test_reversal_stops_when_the_signs_changed(self):
+		"""The loaded cost was released as a positive limit of a credit account. Read as an expense, it is another plan."""
+		first, second = self.two_releases()
+		frappe.db.set_value("Account", acc("5199"), "balance_must_be", "")
+		with patch.object(release.Resolver, "contra", return_value=False):
+			self.assertRefused("cannot be put back as they were", second.cancel)
+
+	def test_reversal_stops_when_the_monthly_shares_changed(self):
+		first, second = self.two_releases()
+		used = next(t.monthly_distribution for t in first.targets if t.monthly_distribution)
+		shares = frappe.get_doc("Monthly Distribution", used).percentages
+		shares[0].db_set("percentage_allocation", shares[0].percentage_allocation - 1)
+		shares[1].db_set("percentage_allocation", shares[1].percentage_allocation + 1)
+		self.assertRefused("cannot be put back as they were", second.cancel)
+
+	def test_a_month_without_sales_is_a_mistake_until_someone_says_so(self):
+		doc = plan()
+		apply(doc)
+		self.assertEqual(doc.status, "Blocked")
+		self.assertIn("These months have no sales in the plan: Mar 2027", doc.problems)
+		self.assertIn("Dec 2027", doc.problems)
+		accept(doc)
+		self.assertEqual((doc.status, doc.profit), ("Calculated", 9800))
+
 	def test_failure_and_reversal_keep_one_release(self):
 		first = self.released()
 		old = release.own_budgets(first.name)
@@ -836,13 +897,13 @@ class TestExactRelease(RevenueCase):
 			self.assertRaises(frappe.ValidationError, second.submit)
 		frappe.db.rollback(save_point="before_failure")
 		self.assertEqual(release.active_release(COMPANY, first.fiscal_year), first.name)
-		self.assertEqual(read_released_plan(COMPANY, JAN, "2027-01-31", first.name)["status"], "Complete")
+		self.assertEqual(read_released_plan(COMPANY, JAN, "2027-01-31", first.name)["status"], "COMPLETE")
 
 		second = frappe.get_doc("Plan Release", second.name)
 		second.submit()
 		self.assertEqual(total(read_released_plan(COMPANY, JAN, "2027-01-31", second.name)), 7300)
 		old_one = read_released_plan(COMPANY, JAN, "2027-01-31", first.name)
-		self.assertEqual((old_one["status"], total(old_one)), ("Archived", 6800))
+		self.assertEqual((old_one["status"], total(old_one)), ("ARCHIVED", 6800))
 		second.reload()
 		second.cancel()
 		first.reload()
@@ -855,7 +916,7 @@ class TestExactRelease(RevenueCase):
 			)[0],
 		)
 		again = read_released_plan(COMPANY, JAN, "2027-01-31", first.name)
-		self.assertEqual((again["status"], total(again)), ("Complete", 6800))
+		self.assertEqual((again["status"], total(again)), ("COMPLETE", 6800))
 
 
 def total(envelope, layer="POSTING", **filters):
@@ -899,13 +960,16 @@ class TestReleasedPlan(RevenueCase):
 	def test_both_views_have_the_same_profit(self):
 		found, divided = self.read(), self.read(view="AFTER")
 		self.assertEqual(total(found), 5800)
-		self.assertEqual(flt(sum(r["signed_base_amount"] for r in divided["rows"]), 2), 5800)
+		money = [r["signed_base_amount"] for r in divided["rows"] if r["layer"] != "DRIVER"]
+		self.assertEqual(flt(sum(money), 2), 5800)
 		self.assertEqual(total(found, event="ADMINISTRATION"), -1000)
 		self.assertEqual(total(found, "ATTRIBUTION", event="ADMINISTRATION"), -1000)
 		self.assertEqual(
 			[r for r in divided["rows"] if r["layer"] == "POSTING" and r["event"] == "ADMINISTRATION"], []
 		)
-		self.assertEqual(sum(flt(r["qty"]) for r in divided["rows"]), 3000)  # each quantity once, on its sale
+		sold = [r for r in divided["rows"] if r["event"] == "SALES_QTY"]
+		self.assertEqual(sum(r["qty"] for r in sold), 3000)  # each quantity once, and never as money
+		self.assertEqual({r["signed_base_amount"] for r in sold}, {None})
 		self.assertEqual(
 			(found["schema_version"], found["currency"], found["precision"]), ("epm.v1", "EGP", 2)
 		)
@@ -927,22 +991,22 @@ class TestReleasedPlan(RevenueCase):
 		frappe.db.set_value("Budget Account", row, "budget_amount", 3100)
 		found = self.read()
 		self.assertEqual(
-			(found["status"], found["rows"], found["issues"][0]["code"]), ("Conflict", [], "LIMITS_CHANGED")
+			(found["status"], found["rows"], found["issues"][0]["code"]), ("CONFLICT", [], "LIMITS_CHANGED")
 		)
 		self.assertIn(acc("5201"), found["issues"][0]["message"])
 
 	def test_changed_details_are_a_conflict(self):
 		frappe.db.set_value(
 			revenue_plan.DETAIL,
-			{"plan_version": self.plan.name, "event": "GROSS_SALES", "customer": NORTH},
+			{"plan_version": self.plan.name, "event": "SALES_GROSS", "customer": NORTH},
 			"signed_base_amount",
 			1,
 		)
-		self.assertEqual(self.read()["status"], "Conflict")
+		self.assertEqual(self.read()["status"], "CONFLICT")
 
 	def test_finance_book(self):
 		frappe.get_doc(doctype="Finance Book", finance_book_name="FSP Tax").insert()
-		self.assertEqual(self.read(finance_book="FSP Tax")["status"], "Incomplete")
+		self.assertEqual(self.read(finance_book="FSP Tax")["status"], "PARTIAL")
 		self.assertRefused("Unknown view", self.read, view="BOTH")
 		self.assertRefused("ask for dates inside it", self.read, end="2028-01-31")
 
@@ -964,7 +1028,7 @@ class TestReleasedPlan(RevenueCase):
 			frappe.set_user("Administrator")
 			held.delete()
 		frappe.set_user(reader)
-		self.assertEqual(self.read()["status"], "Complete")
+		self.assertEqual(self.read()["status"], "COMPLETE")
 		self.assertFalse(revenue_plan.preview(draft.name, JAN)["blocked"])
 		frappe.set_user(user("fsp-other@example.com", "Sales User"))
 		self.assertRaises(frappe.PermissionError, self.read)

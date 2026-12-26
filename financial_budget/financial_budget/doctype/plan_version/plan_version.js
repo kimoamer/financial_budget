@@ -5,31 +5,56 @@ const REVENUE = "financial_budget.financial_budget.revenue_plan";
 const SHARES = "financial_budget.financial_budget.admin_shares";
 
 // What the source gives beside what the plan has. Each amount opens the rows behind it.
+// Three questions, in this order: what the source plans, what still has no place, and what would be written.
+const SUMMARY = {
+	qty: __("Net Quantity"), gross_sales: __("Gross Sales"), line_discount: __("Line Discount"), returns: __("Returns"),
+	commercial_discount: __("Commercial Discount"), net_sales: __("Net Sales"), cogs: __("Cost of Goods Sold"),
+	factory: __("Factory Cost Not in Stock"), selling: __("Selling Expenses"), before_admin: __("Profit Before Administration"),
+};
+
 function preview_html(found) {
 	const text = (value) => frappe.utils.escape_html(String(value ?? ""));
 	const money = (value) => format_currency(value, found.currency);
+	const month = (value) => moment(value).format("MMM YYYY");
+	const table = (head, body) => `<div class="table-responsive"><table class="table table-bordered table-sm">
+		<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 	const list = (rows, color) => rows.length
 		? `<ul class="${color}">${rows.map((r) => `<li>${text(r)}</li>`).join("")}</ul>` : "";
-	const month = (value) => moment(value).format("MMM YYYY");
 	const issues = (severity) => found.issues.filter((i) => i.severity === severity).map((i) => i.message);
+
+	const [state, color] = found.blocked ? [__("Cannot be applied yet: resolve the points in red"), "red"]
+		: found.holds.length ? [__("Can be applied to this draft. It cannot be approved before the held points are settled"), "orange"]
+			: [__("Every amount has a place. The preview can be applied"), "green"];
+	const summary = Object.entries(SUMMARY).filter(([line]) => found.summary.some((m) => m[line])
+		|| ["net_sales", "cogs", "selling", "before_admin"].includes(line)).map(([line, label]) => {
+		const strong = ["net_sales", "before_admin"].includes(line) ? "font-weight-bold" : "";
+		return `<tr class="${strong}"><td>${label}</td>${found.summary.map((m) => `<td class="text-right">${
+			m[line] === null ? `<span class="text-muted">${__("Not available")}</span>`
+				: line === "qty" ? format_number(m[line]) : money(m[line])}</td>`).join("")}</tr>`;
+	}).join("");
 	const sources = found.months.map((m) => `<li><b>${month(m.month)}</b>: ${
-		m.sources.map(([, name, revision]) => `${text(name)} (${__("version")} ${text(revision)})`).join(", ") || __("no source")}</li>`);
+		m.sources.map(([name, revision]) => `${text(name)} (${__("version")} ${text(revision)})`).join(", ") || __("no source")}</li>`);
+	const pending = found.pending.map((p) => `<tr><td>${text(__(p.label))}</td><td>${text(p.item_code || p.component)}</td>
+		<td>${text(p.sales_channel)}</td><td>${text(p.account)}</td><td>${text(p.cost_center)}</td><td class="text-right">${money(p.amount)}</td></tr>`).join("");
 	const cells = found.cells.map((c) => {
 		const rows = c.rows.map((r) => `<tr><td>${text(__(r.event))}</td><td>${text(r.source_name)}</td><td>${text(r.item_code)}</td>
-			<td>${text(r.customer)}</td><td>${text(r.sales_channel)}</td><td class="text-right">${text(r.qty ?? "")}</td>
+			<td>${text(r.customer)}</td><td>${text(r.sales_channel)}</td>
 			<td class="text-right">${money(r.signed_base_amount)}</td><td>${text(r.mapping_rule)}</td></tr>`).join("");
-		const detail = rows && `<details><summary>${__("{0} rows", [c.sources])}</summary><table class="table table-sm">
-			<thead><tr><th>${__("Event")}</th><th>${__("Source")}</th><th>${__("Item")}</th><th>${__("Customer")}</th><th>${__("Channel")}</th>
-			<th>${__("Quantity")}</th><th>${__("Effect on Profit")}</th><th>${__("Rule")}</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+		const detail = rows && `<details><summary>${__("{0} rows", [c.sources])}</summary>${table(
+			[__("Event"), __("Source"), __("Item"), __("Customer"), __("Channel"), __("Effect on Profit"), __("Rule")], rows)}</details>`;
 		return `<tr><td>${month(c.month)}</td><td>${text(c.account)}<br><span class="text-muted">${text(c.cost_center)}</span></td>
 			<td>${text(c.statement_line)}</td><td class="text-right">${money(c.baseline)}</td><td class="text-right">${money(c.current)}</td>
 			<td class="text-right"><b>${money(c.source)}</b></td><td class="text-right">${money(c.change)}</td><td>${text(c.state)}${detail}</td></tr>`;
 	}).join("");
-	return `${list(issues("Error"), "text-danger")}${list([...issues("Warning"), ...found.notes], "text-muted")}
-		<p>${__("Income {0}, expense {1}", [money(found.income), money(found.expense)])}</p><ul>${sources.join("")}</ul>
-		<table class="table table-bordered"><thead><tr><th>${__("Month")}</th><th>${__("Account and Cost Center")}</th><th>${__("Statement Line")}</th>
-		<th>${__("Baseline")}</th><th>${__("Plan Now")}</th><th>${__("From the Source")}</th><th>${__("Change")}</th><th>${__("Rows")}</th></tr></thead>
-		<tbody>${cells}</tbody></table>`;
+	return `<p><span class="indicator-pill ${color}">${state}</span></p>
+		${list(issues("ERROR"), "text-danger")}${list([...issues("WARNING"), ...found.notes], "text-muted")}
+		<h5>${__("What the Source Plans")}</h5>${table(["", ...found.summary.map((m) => month(m.month))], summary)}
+		<ul class="text-muted">${sources.join("")}</ul>
+		${pending && `<h5>${__("Amounts Without an Account")}</h5>${table(
+			[__("Amount"), __("Item or Cost"), __("Channel"), __("Account That Came With It"), __("Cost Center"), __("Effect on Profit")], pending)}`}
+		<h5>${__("What Would Be Written")}</h5><p>${__("Income {0}, expense {1}", [money(found.income), money(found.expense)])}</p>
+		${table([__("Month"), __("Account and Cost Center"), __("Statement Line"), __("Baseline"), __("Plan Now"), __("From the Source"),
+			__("Change"), __("Rows")], cells)}`;
 }
 
 frappe.ui.form.on("Plan Version", {
@@ -168,7 +193,7 @@ frappe.ui.form.on("Plan Version", {
 					click: () => call("shares_by_net_sales", { source_key: dialog.get_value("source_key") }, "GET")
 						.then(({ message }) => dialog.set_value("content", message)) },
 				{ fieldname: "content", fieldtype: "Code", label: __("CSV File Content"), reqd: 1,
-					description: __("Columns: {0}", ["plan_version, admin_source_key, period_start, rb_revision, share_id, item_code, amount"])
+					description: __("Columns: {0}", ["plan_version, admin_source_key, period_start, rb_revision, share_id, item_code, amount, sales_row_id"])
 						+ "<br>" + __("The shares explain the cost. The budget does not change.") },
 				{ fieldname: "result", fieldtype: "HTML" },
 			],
