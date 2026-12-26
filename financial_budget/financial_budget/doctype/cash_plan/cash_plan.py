@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils import flt, getdate
 
 from financial_budget.financial_budget import cash_plan as engine
-from financial_budget.financial_budget import release
+from financial_budget.financial_budget import planning, release
 from financial_budget.financial_budget.doctype.plan_version.plan_version import check_whole_ledger
 
 SHEET, ADJUSTMENT = "Budgeted Balance Sheet", "Cash Flow Planning Adjustment"
@@ -27,8 +27,7 @@ class CashPlan(release.Reviewed):
 			if frappe.get_cached_value("Account", row.account, "account_type") in engine.CASH_TYPES:
 				frappe.throw(_("Row {0}: choose what the money changes, not a cash account").format(row.idx))
 		if self._action == "submit":
-			# two plans of one company wait for each other
-			frappe.db.get_value("Company", self.company, "name", for_update=True)
+			planning.wait_for_turn(self.company, "Plan Version", "Cash Plan")
 		self.previous_plan = self.active_plan()
 		self.previous = frappe.get_doc("Cash Plan", self.previous_plan) if self.previous_plan else None
 		result = self.result = engine.CashPlan(self, plan, frappe.get_doc("Cash Timing", self.company)).run()
@@ -334,7 +333,7 @@ class CashPlan(release.Reviewed):
 			self.write_treasury()
 
 	def before_cancel(self):
-		frappe.db.get_value("Company", self.company, "name", for_update=True)
+		planning.wait_for_turn(self.company, "Cash Plan")
 		if self.active_plan() != self.name:
 			frappe.throw(_("Only the active cash plan can be reversed"))
 

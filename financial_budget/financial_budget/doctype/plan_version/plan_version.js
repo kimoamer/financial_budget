@@ -1,6 +1,68 @@
 // Copyright (c) 2026, kimoamer and contributors
 // For license information, please see license.txt
 
+const REVENUE = "financial_budget.financial_budget.revenue_plan";
+const SHARES = "financial_budget.financial_budget.admin_shares";
+
+// What the source gives beside what the plan has. Each amount opens the rows behind it.
+// Three questions, in this order: what the source plans, what still has no place, and what would be written.
+const SUMMARY = {
+	qty: __("Net Quantity"), gross_sales: __("Gross Sales"), line_discount: __("Line Discount"), returns: __("Returns"),
+	commercial_discount: __("Commercial Discount"), net_sales: __("Net Sales"), cogs: __("Cost of Goods Sold"),
+	factory: __("Factory Cost Not in Stock"), selling: __("Selling Expenses"), before_admin: __("Profit Before Administration"),
+};
+
+const EVENT = { // the postings behind an amount, in the words of the mapping
+	SALES_GROSS: __("Gross Sales"), LINE_DISCOUNT: __("Line Discount"), SALES_RETURN: __("Sales Return", null, "Revenue Budget Mapping"),
+	COMMERCIAL_DISCOUNT: __("Commercial Discount"), COGS: __("Cost of Goods Sold"), ABSORPTION: __("Factory Cost Absorbed"),
+	FACTORY_EXPENSE: __("Factory Expenses"), SELLING_EXPENSE: __("Selling Expenses"), CONFIRMED_ZERO: __("No sales this month"),
+};
+
+function preview_html(found) {
+	const text = (value) => frappe.utils.escape_html(String(value ?? ""));
+	const money = (value) => `<span dir="ltr">${format_number(value, null, 2)}</span>`; // one currency, named once above; the sign stays before the number
+	const month = (value) => `${__(moment(value).locale("en").format("MMMM"))} ${moment(value).locale("en").format("YYYY")}`;
+	const table = (head, body) => `<div class="table-responsive"><table class="table table-bordered table-sm">
+		<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+	const list = (rows, color) => rows.length
+		? `<ul class="${color}">${rows.map((r) => `<li>${text(r)}</li>`).join("")}</ul>` : "";
+	const issues = (severity) => found.issues.filter((i) => i.severity === severity).map((i) => i.message);
+
+	const [state, color] = found.blocked ? [__("Cannot be applied yet: resolve the points in red"), "red"]
+		: found.holds.length ? [__("Can be applied to this draft. It cannot be approved before the held points are settled"), "orange"]
+			: [__("Every amount has a place. The preview can be applied"), "green"];
+	const summary = Object.entries(SUMMARY).filter(([line]) => found.summary.some((m) => m[line])
+		|| ["net_sales", "cogs", "selling", "before_admin"].includes(line)).map(([line, label]) => {
+		const strong = ["net_sales", "before_admin"].includes(line) ? "font-weight-bold" : "";
+		return `<tr class="${strong}"><td>${label}</td>${found.summary.map((m) => `<td class="text-right">${
+			m[line] === null ? `<span class="text-muted">${__("Not available")}</span>`
+				: line === "qty" ? format_number(m[line]) : money(m[line])}</td>`).join("")}</tr>`;
+	}).join("");
+	const sources = found.months.map((m) => `<li><b>${month(m.month)}</b>: ${
+		m.sources.map(([name, revision]) => `${text(name)} (${__("version")} ${text(revision)})`).join(", ") || __("no source")}</li>`);
+	const pending = found.pending.map((p) => `<tr><td>${text(__(p.label))}</td><td>${text(p.item_code || p.component)}</td>
+		<td>${text(p.sales_channel)}</td><td>${text(p.account)}</td><td>${text(p.cost_center)}</td><td class="text-right">${money(p.amount)}</td></tr>`).join("");
+	const cells = found.cells.map((c) => {
+		const rows = c.rows.map((r) => `<tr><td>${text(EVENT[r.event] || r.event)}</td><td>${text(r.source_name)}</td><td>${text(r.item_code)}</td>
+			<td>${text(r.customer)}</td><td>${text(r.sales_channel)}</td>
+			<td class="text-right">${money(r.signed_base_amount)}</td><td>${text(r.mapping_rule)}</td></tr>`).join("");
+		const detail = rows && `<details><summary>${__("{0} rows", [c.sources])}</summary>${table(
+			[__("Event"), __("Source"), __("Item"), __("Customer"), __("Channel"), __("Effect on Profit"), __("Rule")], rows)}</details>`;
+		return `<tr><td>${month(c.month)}</td><td>${text(c.account)}<br><span class="text-muted">${text(c.cost_center)}</span></td>
+			<td>${text(c.statement_line)}</td><td class="text-right">${money(c.baseline)}</td><td class="text-right">${money(c.current)}</td>
+			<td class="text-right"><b>${money(c.source)}</b></td><td class="text-right">${money(c.change)}</td><td>${text(c.state)}${detail}</td></tr>`;
+	}).join("");
+	return `<p><span class="indicator-pill ${color}">${state}</span> <span class="text-muted">${__("Currency")}: ${text(found.currency)}</span></p>
+		${list(issues("ERROR"), "text-danger")}${list([...issues("WARNING"), ...found.notes], "text-muted")}
+		<h5>${__("What the Source Plans")}</h5>${table(["", ...found.summary.map((m) => month(m.month))], summary)}
+		<ul class="text-muted">${sources.join("")}</ul>
+		${pending && `<h5>${__("Amounts Without an Account")}</h5>${table(
+			[__("Amount"), __("Item or Cost"), __("Channel"), __("Account That Came With It"), __("Cost Center"), __("Effect on Profit")], pending)}`}
+		<h5>${__("What Would Be Written")}</h5><p>${__("Income {0}, expense {1}", [money(found.income), money(found.expense)])}</p>
+		${table([__("Month"), __("Account and Cost Center"), __("Statement Line"), __("Baseline"), __("Plan Now"), __("From the Source"),
+			__("Change"), __("Rows")], cells)}`;
+}
+
 frappe.ui.form.on("Plan Version", {
 	setup(frm) {
 		const accounts = () => ({ filters: { company: frm.doc.company, root_type: ["in", ["Income", "Expense"]] } });
@@ -36,6 +98,8 @@ frappe.ui.form.on("Plan Version", {
 		}
 		frm.add_custom_button(__("Test the Baselines"), () => frm.events.test_baselines(frm), __("View"));
 
+		if (frm.doc.plan_type === "Budget") frm.events.revenue_buttons(frm);
+
 		if (docstatus === 0 && status === "Calculated" && !frm.is_dirty() && frm.perm[0].write) {
 			frm.add_custom_button(__("Send for Review"), () => {
 				frm.call({ method: "send_for_review", doc: frm.doc, freeze: true }).then(() => frm.reload_doc());
@@ -58,6 +122,104 @@ frappe.ui.form.on("Plan Version", {
 					.then(({ message }) => frappe.set_route("Form", "Plan Version", message));
 			});
 		}
+	},
+
+	revenue_buttons(frm) {
+		const group = __("Revenue Budget");
+		if (frm.doc.revenue_months) {
+			frm.add_custom_button(__("Source Details"), () =>
+				frappe.set_route("List", "Revenue Plan Detail", "Report", { plan_version: frm.doc.name }), group);
+		}
+		if (frm.doc.docstatus !== 0 || frm.is_dirty() || !frm.perm[0].write) return;
+		frm.add_custom_button(__("Preview Revenue Budget"), () => frm.events.choose_months(frm), group);
+		if (!frm.doc.revenue_months) return;
+		frm.add_custom_button(__("Share Administration Costs"), () => frm.events.share_costs(frm), group);
+		frm.add_custom_button(__("Remove the Revenue Budget"), () => {
+			frappe.confirm(__("The amounts that came from the Revenue Budget leave this draft. Continue?"), () => {
+				frappe.call({ method: `${REVENUE}.remove`, type: "POST", args: { plan_version: frm.doc.name }, freeze: true })
+					.then(() => frm.reload_doc());
+			});
+		}, group);
+	},
+
+	choose_months(frm) {
+		const next = frappe.datetime.add_days(frm.doc.cutoff_date, 1);
+		frappe.db.get_value("Fiscal Year", frm.doc.fiscal_year, ["year_start_date", "year_end_date"]).then(({ message }) => {
+			const first = next > message.year_start_date ? next : message.year_start_date;
+			frappe.prompt([
+				{ fieldname: "from_month", fieldtype: "Date", label: __("From Month"), reqd: 1, default: frm.doc.revenue_from || first },
+				{ fieldname: "to_month", fieldtype: "Date", label: __("To Month"), reqd: 1,
+					default: frm.doc.revenue_to || moment(first).endOf("month").format("YYYY-MM-DD"),
+					description: __("Whole months. Nothing is written before you apply the preview.") },
+			], (values) => frm.events.preview_revenue(frm, values), __("Preview Revenue Budget"), __("Preview"));
+		});
+	},
+
+	preview_revenue(frm, { from_month, to_month }) {
+		const args = { plan_version: frm.doc.name, from_month, to_month };
+		frappe.call({ method: `${REVENUE}.preview`, type: "GET", args, freeze: true }).then(({ message: found }) => {
+			const request_id = frappe.utils.get_random(20); // pressing twice, or a lost answer, applies once
+			const dialog = new frappe.ui.Dialog({
+				title: __("Approved Revenue Budget"),
+				size: "extra-large",
+				fields: [{ fieldname: "body", fieldtype: "HTML" }],
+				primary_action_label: __("Apply Approved Plan"),
+				primary_action() {
+					dialog.disable_primary_action();
+					frappe.call({
+						method: `${REVENUE}.apply_approved_plan`, type: "POST", freeze: true,
+						args: { ...args, fingerprint: found.fingerprint, request_id },
+					}).then(({ message }) => {
+						dialog.hide();
+						frappe.show_alert({ message: __("{0} amounts written from {1} source rows", [message.cells, message.rows]), indicator: "green" });
+						frm.reload_doc();
+					}, () => dialog.enable_primary_action());
+				},
+			});
+			if (found.blocked) dialog.get_primary_btn().hide();
+			dialog.fields_dict.body.$wrapper.html(preview_html(found));
+			dialog.show();
+		});
+	},
+
+	share_costs(frm) {
+		const keys = frm.doc.rules.filter((r) => r.source_key && !r.origin).map((r) => r.source_key);
+		if (!keys.length) {
+			frappe.msgprint(__("Give the administration cost a Key in the assumptions, then save."));
+			return;
+		}
+		const call = (method, args, type) =>
+			frappe.call({ method: `${SHARES}.${method}`, type, args: { plan_version: frm.doc.name, ...args }, freeze: true });
+		const dialog = new frappe.ui.Dialog({
+			title: __("Share Administration Costs"),
+			size: "large",
+			fields: [
+				{ fieldname: "source_key", fieldtype: "Select", label: __("Cost"), options: keys, default: keys[0] },
+				{ fieldname: "fill", fieldtype: "Button", label: __("Fill by Net Sales"),
+					click: () => call("shares_by_net_sales", { source_key: dialog.get_value("source_key") }, "GET")
+						.then(({ message }) => dialog.set_value("content", message)) },
+				{ fieldname: "content", fieldtype: "Code", label: __("CSV File Content"), reqd: 1,
+					description: __("Columns: {0}", ["plan_version, admin_source_key, period_start, rb_revision, share_id, item_code, amount, sales_row_id"])
+						+ "<br>" + __("The shares explain the cost. The budget does not change.") },
+				{ fieldname: "result", fieldtype: "HTML" },
+			],
+			primary_action_label: __("Check and Import"),
+			primary_action({ content }) {
+				call("preview_shares", { content }, "POST").then(({ message: found }) => {
+					if (found.errors.length) {
+						const more = found.more ? `<li>${__("and {0} more", [found.more])}</li>` : "";
+						dialog.fields_dict.result.$wrapper.html(
+							`<ul class="text-danger">${found.errors.map((e) => `<li>${frappe.utils.escape_html(e)}</li>`).join("")}${more}</ul>`);
+						return;
+					}
+					return call("import_shares", { content, request_id: frappe.utils.get_random(20) }, "POST").then(() => {
+						dialog.hide();
+						frm.reload_doc();
+					});
+				});
+			},
+		});
+		dialog.show();
 	},
 
 	method: (frm) => frm.events.clear_reference(frm),

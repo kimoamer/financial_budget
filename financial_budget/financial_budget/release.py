@@ -9,19 +9,24 @@ ones are never in force together, and a failure leaves the old ones as they were
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, getdate
+from frappe.utils import flt, fmt_money, formatdate, getdate
 
-from financial_budget.financial_budget import planning
+from financial_budget.financial_budget import planning, revenue_plan
 from financial_budget.financial_budget.advanced_statements.scope import CostCenterTree
 from financial_budget.financial_budget.advanced_statements.sign_policy import LEGACY, Resolver
 from financial_budget.financial_budget.budget_periods import budget_segments
-from financial_budget.financial_budget.budget_reader import get_account_tree
+from financial_budget.financial_budget.budget_reader import COUNTED, get_account_tree, get_budget_rows
 from financial_budget.financial_budget.budget_variance import precision
 
 TOLERANCE = 0.0101  # one hundredth of the currency in a month, when two accounts share one distribution
 SHOWN = 10  # names listed in a message
 # what sales and production post by themselves: a limit here would refuse a delivery, not a purchase
 FOLLOWING = ("Cost of Goods Sold", "Expenses Included In Valuation", "Stock Adjustment", "Round Off")
+
+
+def cents(held, planned, digits):
+	"""The difference after each amount is rounded to the currency, as the two are printed."""
+	return flt(flt(held, digits) - flt(planned, digits), digits)
 
 
 def listed(names):
@@ -31,16 +36,22 @@ def listed(names):
 
 
 class Limits:
-	"""The Budgets a plan becomes: `groups` of accounts, `left_out` amounts, `problems` and points to confirm."""
+	"""The Budgets a plan becomes: `groups` of accounts, `left_out` amounts, `problems` and points to confirm.
+
+	exact: a plan with amounts from the Revenue Budget. Its Budgets must hold every account, cost center and
+	month to the cent, and an amount of that source that a Budget cannot hold stops the release."""
 
 	def __init__(self, plan, monthly=True):
 		self.plan, self.monthly, self.digits = plan, monthly, precision()
+		self.exact = bool(plan.get("revenue_months"))
+		self.sourced = revenue_plan.posted_cells(plan.name) if self.exact else set()
 		self.accounts = get_account_tree(plan.company, planning.ROOTS)
 		self.year = frappe.get_cached_doc("Fiscal Year", plan.fiscal_year)
 		self.months = planning.months_of(self.year)
 		self.names = [start.strftime("%B") for start, _end in self.months]
 		self.resolver = Resolver(plan.company)
 		self.groups, self.shapes, self.left_out, self.limits = {}, {}, [], {}
+		self.contras = {}
 		self.problems, self.gaps, self.gap_keys = [], [], []
 		self.build()
 
@@ -62,6 +73,7 @@ class Limits:
 				unsure.append(
 					account
 				)  # ERPNext limits are positive; the report decides the sign by the actual
+			self.contras[(account, center)] = contra
 			amount = -total if contra else total
 			reason = self.why_not(node, center, amount, months)
 			if reason:
@@ -88,6 +100,16 @@ class Limits:
 			group.accounts.append({"account": account, "budget_amount": amount})
 			field = "income" if node.root_type == "Income" else "expense"
 			group[field] = flt(group[field] + total, self.digits)
+		if self.exact:
+			lost = [a for a, c, _months in self.left_out if (a, c) in self.sourced]
+			if lost:
+				self.problems.append(
+					_("A Budget cannot hold these amounts of the Revenue Budget as they are: {0}").format(
+						listed(lost)
+					)
+				)
+			if not self.monthly:
+				self.problems.append(_("A plan with the Revenue Budget needs limits for every month"))
 		for reason, names in reasons.items():
 			self.gap(["left out", sorted(names)], _("Not released, {0}: {1}").format(reason, listed(names)))
 		if zero:
@@ -111,6 +133,10 @@ class Limits:
 			)
 		if not self.groups:
 			self.problems.append(_("The plan has no amount to release"))
+
+	def contra(self, account, center):
+		"""Whether the limit of this account was written with the opposite sign."""
+		return self.contras.get((account.name, center), False)
 
 	def why_not(self, node, center, amount, months):
 		if not center:
@@ -137,7 +163,12 @@ class Limits:
 		return shares
 
 	def fits(self, shape, total, months):
-		return all(abs(a - b) <= TOLERANCE for a, b in zip(self.held(shape, total), months, strict=True))
+		return self.agree(self.held(shape, total), months)
+
+	def agree(self, held, months):
+		if self.exact:
+			return not any(cents(a, b, self.digits) for a, b in zip(held, months, strict=True))
+		return all(abs(a - b) <= TOLERANCE for a, b in zip(held, months, strict=True))
 
 	def held(self, shape, total):
 		"""The months of a limit as the reports and ERPNext read it."""
@@ -177,7 +208,7 @@ class Limits:
 		nodes, centers = CostCenterTree(self.plan.company).nodes, {}
 		for account, center in self.limits:
 			centers.setdefault(account, []).append(nodes[center])
-		near = []
+		near, above = [], []
 		for row in rows:
 			me = nodes.get(row.cost_center)
 			for other in centers.get(row.account, []) if me else []:
@@ -185,8 +216,15 @@ class Limits:
 					(me.lft <= other.lft and other.rgt <= me.rgt)
 					or (other.lft <= me.lft and me.rgt <= other.rgt)
 				):
-					near.append(row.name)
+					covers = me.lft <= other.lft and other.rgt <= me.rgt
+					(above if self.exact and covers else near).append(row.name)
 					break
+		if above:  # the reports count only the upper one, so the released limit would disappear from them
+			self.problems.append(
+				_(
+					"These Budgets on a cost center above limit the same accounts. Cancel them first: {0}"
+				).format(listed(above))
+			)
 		if near:
 			self.gap(
 				["near", sorted(set(near))],
@@ -236,6 +274,8 @@ class Reviewed(Document):
 			)
 
 	def noting_failure(self, action, failed):
+		# before the rows of the document itself, so that two of them wait and do not block each other
+		frappe.db.get_value("Company", self.company, "name", for_update=True)
 		try:
 			return getattr(self, f"_{action}")()
 		except Exception as error:
@@ -319,6 +359,46 @@ def publish(release, limits):
 	release.set("targets", rows)
 	release.update_child_table("targets")
 	verify(release, limits)
+	held = read_back(release, limits)
+	if limits.exact:
+		verify_exactly(limits, held)
+	release.db_set(
+		{
+			"limits_fingerprint": limits_fingerprint(held, limits.digits),
+			"detail_fingerprint": limits.plan.get("detail_fingerprint"),
+		},
+		update_modified=False,
+	)
+
+
+def restore(release, limits):
+	"""Put the Budgets of an earlier release back as they were written, and prove it by reading them.
+
+	They are copied, not calculated: the template, the sign policy or the mapping may have changed since, and
+	today's settings are not what was approved. When the copies do not read as the release did, nothing is
+	changed and the later release stays in force."""
+	rows = []
+	for old in release.targets:
+		budget = frappe.copy_doc(frappe.get_doc("Budget", old.budget))
+		budget.update({"docstatus": 0, "amended_from": None})
+		for line in budget.accounts:
+			line.docstatus = 0
+		budget.insert().submit()
+		rows.append(dict(old.as_dict(), name=None, docstatus=1, budget=budget.name))
+	kept = release.limits_fingerprint
+	release.set("targets", rows)
+	release.update_child_table("targets")
+	held = read_back(release, limits)
+	if kept and limits_fingerprint(held, limits.digits) == kept:
+		return
+	if not kept and not differences(limits, held):  # released before its limits were kept
+		return
+	frappe.throw(
+		_(
+			"The limits of {0} cannot be put back as they were: its Budgets, their monthly shares or the sign of their accounts changed since. Nothing was reversed. Release a new version of the plan instead"
+		).format(release.name),
+		title=_("The earlier limits do not match"),
+	)
 
 
 def target(group):
@@ -373,10 +453,97 @@ def verify(release, limits):
 				shares.get(row.monthly_distribution),
 			)
 		]
-		same_months = all(abs(a - b) <= TOLERANCE for a, b in zip(held, months, strict=True))
-		if flt(row.budget_amount - amount, limits.digits) or (limits.monthly and not same_months):
+		if flt(row.budget_amount - amount, limits.digits) or (
+			limits.monthly and not limits.agree(held, months)
+		):
 			wrong.append(f"{key[0]}, {key[1]}")
 	if wrong or len(rows) != len(stored):
 		frappe.throw(
 			_("The saved Budgets do not match the plan, so nothing was released: {0}").format(listed(wrong))
 		)
+
+
+def read_back(release, limits):
+	"""{(account, cost center): [amount of each month]} of the release's Budgets, as the reports read them now:
+	by cost center, and only what they count. Two lines for one account and cost center, or a month written
+	twice in a distribution, are refused before they can hide each other."""
+	own, year = own_budgets(release.name), limits.year
+	twice = frappe.db.sql(
+		"""select ba.account from `tabBudget Account` ba join `tabBudget` b on b.name = ba.parent
+		where b.name in %(own)s and b.docstatus = 1 group by ba.account, b.cost_center having count(*) > 1
+		union select mdp.month from `tabMonthly Distribution Percentage` mdp
+		join (select distinct monthly_distribution from `tabBudget` where name in %(own)s) used
+			on used.monthly_distribution = mdp.parent
+		group by mdp.parent, mdp.month having count(*) > 1""",
+		{"own": tuple(own) or ("",)},
+	)
+	if twice:
+		frappe.throw(_("Written twice in the saved Budgets: {0}").format(listed([str(r[0]) for r in twice])))
+	rows, _notes = get_budget_rows(
+		release.company, "Cost Center", year.year_start_date, year.year_end_date, overlap="Legacy"
+	)
+	held = {}
+	for row in rows:
+		if row.status != COUNTED or row.budget not in own or row.fiscal_year != release.fiscal_year:
+			continue
+		account = limits.accounts[row.account]
+		sign = -1 if limits.contra(account, row.dimension) else 1
+		held[(row.account, row.dimension)] = [sign * amount for _s, _e, amount in row.segments]
+	return held
+
+
+def differences(limits, held):
+	"""Every account, cost center and month whose saved limit is not the plan: planned, saved, difference."""
+	out = []
+	planned = {key: months for key, (_amount, _shape, months) in limits.limits.items()}
+	nothing = [0.0] * len(limits.months)
+	for key in sorted(planned.keys() | held.keys()):
+		pairs = zip(limits.months, planned.get(key, nothing), held.get(key, nothing), strict=True)
+		found = [
+			frappe._dict(
+				account=key[0],
+				cost_center=key[1],
+				month=start,
+				planned=a,
+				saved=b,
+				difference=cents(b, a, limits.digits),
+			)
+			for (start, _end), a, b in pairs
+			if cents(b, a, limits.digits)
+		]
+		if not found and (key not in planned or key not in held):  # a line that is missing or not in the plan
+			found = [
+				frappe._dict(account=key[0], cost_center=key[1], month=None, planned=0, saved=0, difference=0)
+			]
+		out += found
+	return out
+
+
+def verify_exactly(limits, held):
+	wrong = differences(limits, held)
+	if not wrong:
+		return
+	lines = [
+		_("{0}, {1}, {2}: planned {3}, saved {4}, difference {5}").format(
+			d.account,
+			d.cost_center,
+			formatdate(d.month, "MMM YYYY") if d.month else _("the whole year"),
+			*(fmt_money(v, limits.digits) for v in (d.planned, d.saved, d.difference)),
+		)
+		for d in wrong[:SHOWN]
+	]
+	if len(wrong) > SHOWN:
+		lines.append(_("and {0} more").format(len(wrong) - SHOWN))
+	frappe.throw(
+		"<br>".join([_("The saved Budgets are not the plan to the cent, so nothing was released:"), *lines]),
+		title=_("The limits do not match"),
+	)
+
+
+def limits_fingerprint(held, digits):
+	return planning.digest(
+		[
+			[*key, *(f"{flt(v, digits) + 0.0:.{digits}f}" for v in months)]
+			for key, months in sorted(held.items())
+		]
+	)

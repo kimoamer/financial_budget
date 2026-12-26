@@ -1104,3 +1104,215 @@ From Date {0} is after To Date {1}.,من تاريخ {0} بعد إلى تاريخ
 {0} to {1} covers several fiscal years ({2}); the report compares Plan and Last Year within one fiscal year. Run each fiscal year on its own.,الفترة من {0} إلى {1} تمتد عبر عدة سنوات مالية ({2})؛ يقارن التقرير الخطة والسنة الماضية داخل سنة مالية واحدة. شغّل كل سنة مالية وحدها.
 Several fiscal years,عدة سنوات مالية
 {0} has no fiscal year covering {1} to {2}.,لا توجد لدى {0} سنة مالية تغطي الفترة من {1} إلى {2}.
+"The app Revenue Budget is not installed here, or its version has no approved plan to read. Plans entered by hand work without it.",تطبيق موازنة الإيرادات غير مثبت هنا، أو نسخته لا توفر خطة معتمدة للقراءة. الخطط المُدخلة يدويًا تعمل بدونه.
+"An amount has no cost center. Set the selling cost center of the item, or name one in the rule",يوجد مبلغ بلا مركز تكلفة. حدّد مركز تكلفة البيع للصنف، أو اختر مركزًا في القاعدة
+Only a plan of the type Budget takes the approved revenue plan,خطة الإيرادات المعتمدة تُطبَّق على خطة من نوع موازنة فقط
+"The source, its mapping or this plan changed after the preview. Preview it again.",تغيّر المصدر أو قواعد التوجيه أو هذه الخطة بعد المعاينة. أعد المعاينة.
+This request was already used for something else. Preview again.,استُخدم هذا الطلب من قبل بمحتوى آخر. أعد المعاينة.
+"Assumptions applied from the Revenue Budget are changed only by applying it again, or by removing it.",الافتراضات القادمة من موازنة الإيرادات تتغير بإعادة تطبيقها أو إزالتها فقط.
+The details of the revenue plan changed after they were applied,تغيّرت تفاصيل خطة الإيرادات بعد تطبيقها
+Revenue Budget is not available,موازنة الإيرادات غير متاحة
+Revenue Budget sent one row twice,أرسلت موازنة الإيرادات سطرًا مرتين
+The preview is out of date,المعاينة لم تعد حديثة
+The revenue plan cannot be applied,لا يمكن تطبيق خطة الإيرادات
+These amounts have another source,هذه المبالغ لها مصدر آخر
+"You may not read the whole revenue plan of this company, so you cannot confirm this one",صلاحيتك لا تشمل خطة إيرادات الشركة كاملة، فلا يمكنك تأكيد هذه الخطة
+"Revenue Budget answered in the format {0}, and this app reads {1}",ردّت موازنة الإيرادات بالصيغة {0}، وهذا التطبيق يقرأ {1}
+{0} does not belong to {1},{0} لا يتبع {1}
+{0} is a group or is disabled,{0} مجموعة أو معطّل
+{0} is not an income or expense account,{0} ليس حساب إيراد أو مصروف
+"Not in the approved plan, which covers the whole month",غير موجود في الخطة المعتمدة، وهي تغطي الشهر كاملًا
+"The plan covers the whole company, and your access is limited by {0}",الخطة تغطي الشركة كاملة، وصلاحيتك مقيدة بـ {0}
+{0} is approved. Make a new version to change it.,{0} معتمدة. أنشئ نسخة جديدة لتعديلها.
+The plan differs from the approved Revenue Budget it was given. Look for an adjustment on: {0},الخطة تختلف عن موازنة الإيرادات المعتمدة المطبقة عليها. ابحث عن تسوية على: {0}
+These months are not from the Revenue Budget; they keep the baseline and the other assumptions: {0},هذه الأشهر ليست من موازنة الإيرادات، وتبقى على الأساس والافتراضات الأخرى: {0}
+"Last year's amounts stay in the plan beside those of the Revenue Budget, on the same accounts: {0}",مبالغ السنة الماضية باقية في الخطة بجانب مبالغ موازنة الإيرادات على نفس الحسابات: {0}
+The Revenue Budget or its mapping changed after it was applied: {0}. Preview and apply it again.,تغيّرت موازنة الإيرادات أو قواعد توجيهها بعد التطبيق: {0}. أعد المعاينة والتطبيق.
+"Revenue Budget plans in {0} with {1} decimals, and this company's books are in {2} with {3}",موازنة الإيرادات بعملة {0} وعدد {1} منازل عشرية، ودفاتر الشركة بعملة {2} وعدد {3}
+Rows outside the months asked for: {0},سطور خارج الأشهر المطلوبة: {0}
+"The financial statement has no single line for {0}, {1}: {2}",لا يوجد بند واحد في القائمة المالية لـ {0}، {1}: {2}
+"Revenue Budget has these months in the fiscal year {0}, and this plan is for {1}",هذه الأشهر في موازنة الإيرادات ضمن السنة المالية {0}، وهذه الخطة لسنة {1}
+"Choose whole months of {0} after the last closed month, {1}",اختر أشهرًا كاملة من {0} بعد آخر شهر مغلق، {1}
+"{0} plans the same amounts as the source: {1}. Remove it, or shorten its months",{0} يخطط نفس مبالغ المصدر: {1}. احذفه أو قلّل أشهره
+Confirmed zero,صفر مؤكد
+Rules {0} send {1} ({2}) to different places and none is closer,القواعد {0} توجّه {1} ({2}) إلى أماكن مختلفة ولا توجد بينها قاعدة أدق
+No rule says where {0} goes ({1}),لا توجد قاعدة تحدد وجهة {0} ({1})
+The shares of {0} do not agree with it,حصص {0} لا تطابق أصلها
+Last year has {0} without a cost center on {1}. Leave it out of the baseline first,في السنة الماضية {0} بلا مركز تكلفة على {1}. استبعدها من الأساس أولًا
+"{0} no longer changes {1} amounts that the source plans, such as {2}",{0} لم يعد يغيّر {1} من المبالغ التي يخططها المصدر، مثل {2}
+Removed,أُزيل
+A share has no posting: {0},حصة بلا أصل: {0}
+"{0}, {1}, {2}: last year's {3} stays in the plan beside the amounts of the source",{0}، {1}، {2}: مبلغ السنة الماضية {3} باقٍ في الخطة بجانب مبالغ المصدر
+Apply the approved revenue plan first: the shares name its items,طبّق خطة الإيرادات المعتمدة أولًا، فالحصص تشير إلى أصنافها
+The file has no rows,الملف بلا سطور
+Nothing was imported,لم يُستورد شيء
+it does not have the columns of the first row,لا يحتوي على أعمدة السطر الأول
+a part that no item carries needs a reason,الجزء غير المحمّل على صنف يحتاج سببًا
+No assumption has the key {0},لا يوجد افتراض بالمفتاح {0}
+Line {0}: {1},السطر {0}: {1}
+The first row must have these columns: {0}. Optional: {1},يجب أن يحتوي السطر الأول على الأعمدة: {0}. اختياري: {1}
+it is for the plan {0},يخص الخطة {0}
+no assumption with an account and a cost center has the key {0},لا يوجد افتراض بحساب ومركز تكلفة وبالمفتاح {0}
+the revenue plan of {0} was not applied,لم تُطبَّق خطة إيرادات {0}
+{0} has no amount in {1},{0} بلا مبلغ في {1}
+"it was prepared for {0}, and the plan has {1}",أُعد على {0}، والخطة عليها {1}
+a part without an item cannot name a customer or a channel,الجزء الذي بلا صنف لا يحمل عميلًا أو قناة
+"the amount must be a positive number to the cent, such as 1250.50: {0}",يجب أن يكون المبلغ رقمًا موجبًا بدقة القرش مثل 1250.50: {0}
+"The shares of {0} in {1} are {2}, and the plan has {3}. Import them again",حصص {0} في {1} مجموعها {2}، والخطة بها {3}. أعد استيرادها
+"share_id must be there, once for each cost: {0}",يجب وجود share_id مرة واحدة لكل مصروف: {0}
+the revenue plan of the month has no {0},خطة إيرادات الشهر لا تحتوي على {0}
+"{0}, {1}: the shares are {2} and the plan has {3}",{0}، {1}: مجموع الحصص {2} والخطة بها {3}
+"The shares of {0} in {1} were prepared for {2}, which is not the cost plan applied. Import them again",حصص {0} في {1} أُعدت على {2}، وهو ليس كشف التكلفة المطبق. أعد استيرادها
+The limits do not match,الحدود غير مطابقة
+"{0}, {1}, {2}: planned {3}, saved {4}, difference {5}",{0}، {1}، {2}: المخطط {3}، المحفوظ {4}، الفرق {5}
+the whole year,السنة كاملة
+"The saved Budgets are not the plan to the cent, so nothing was released:",الموازنات المحفوظة لا تطابق الخطة بالقرش، فلم يُنشر شيء:
+A plan with the Revenue Budget needs limits for every month,الخطة المرتبطة بموازنة الإيرادات تحتاج حدودًا لكل شهر
+Written twice in the saved Budgets: {0},مكرر في الموازنات المحفوظة: {0}
+and {0} more,و{0} أخرى
+These Budgets on a cost center above limit the same accounts. Cancel them first: {0},هذه الموازنات على مركز تكلفة أعلى تحد نفس الحسابات. ألغها أولًا: {0}
+A Budget cannot hold these amounts of the Revenue Budget as they are: {0},الموازنة لا يمكنها حمل مبالغ موازنة الإيرادات هذه كما هي: {0}
+"The plan is for the entries of the default finance book, so it cannot be compared with this one",الخطة تخص قيود الدفتر المالي الافتراضي، فلا تُقارن بهذا الدفتر
+"Parts of a month are taken by days, for each account and cost center without its details",أجزاء الشهر محسوبة بالأيام لكل حساب ومركز تكلفة دون تفاصيلها
+No administration cost was shared between the items,لم يوزَّع أي مصروف إدارة على الأصناف
+{0} is not a release of {1},{0} ليس إصدارًا لـ {1}
+{0} is for {1}: ask for dates inside it,{0} يخص {1}: اختر تواريخ داخلها
+{0} is no longer in force ({1}). These are its figures when it was approved,{0} لم يعد ساريًا ({1}). هذه أرقامه وقت اعتماده
+{0} was released before its limits were kept for comparison,نُشر {0} قبل حفظ بصمة الحدود للمقارنة
+The Budgets of {0} changed after the release: {1},تغيّرت موازنات {0} بعد النشر: {1}
+a line was added or removed,أضيف سطر أو حُذف
+"These months were closed when the plan was made, so they hold actual figures and not a plan: {0}",كانت هذه الأشهر مغلقة عند إعداد الخطة، فأرقامها فعلية وليست خطة: {0}
+The details of {0} are not the plan any more,تفاصيل {0} لم تعد تطابق الخطة
+The financial statement now puts these accounts elsewhere; the plan keeps its own lines: {0},القائمة المالية تعرض هذه الحسابات الآن في بنود أخرى، والخطة محتفظة ببنودها: {0}
+{0} of {1} days,{0} من {1} يوم
+Limits Fingerprint,بصمة الحدود
+Details Fingerprint,بصمة التفاصيل
+In force again after {0} was reversed. New Budgets replace the cancelled ones: {1},عاد ساريًا بعد عكس {0}. موازنات جديدة حلّت محل الملغاة: {1}
+Applied From,مطبَّق من
+Changed only by applying the plan of the source again,يتغير فقط بإعادة تطبيق خطة المصدر
+"A short name for this cost, used to share it between items",اسم قصير للمصروف يُستخدم لتوزيعه على الأصناف
+version,نسخة
+no source,بلا مصدر
+{0} rows,{0} سطر
+"Income {0}, expense {1}",الإيراد {0}، المصروف {1}
+Account and Cost Center,الحساب ومركز التكلفة
+Statement Line,بند القائمة
+Plan Now,الخطة الحالية
+From the Source,من المصدر
+Rows,السطور
+Revenue Budget,موازنة الإيرادات
+Source Details,تفاصيل المصدر
+Preview Revenue Budget,معاينة موازنة الإيرادات
+Share Administration Costs,توزيع مصروفات الإدارة
+Remove the Revenue Budget,إزالة موازنة الإيرادات
+The amounts that came from the Revenue Budget leave this draft. Continue?,ستُزال المبالغ القادمة من موازنة الإيرادات من هذه المسودة. هل تريد المتابعة؟
+Whole months. Nothing is written before you apply the preview.,أشهر كاملة. لا يُكتب شيء قبل تطبيق المعاينة.
+Approved Revenue Budget,موازنة الإيرادات المعتمدة
+Apply Approved Plan,تطبيق الخطة المعتمدة
+{0} amounts written from {1} source rows,كُتب {0} مبلغًا من {1} سطر مصدر
+"Give the administration cost a Key in the assumptions, then save.",أعطِ مصروف الإدارة مفتاحًا في الافتراضات ثم احفظ.
+Fill by Net Sales,تعبئة بنسبة صافي المبيعات
+CSV File Content,محتوى ملف CSV
+The shares explain the cost. The budget does not change.,الحصص تفسر المصروف. الموازنة لا تتغير.
+Check and Import,فحص واستيراد
+First Month Applied,أول شهر مطبق
+Last Month Applied,آخر شهر مطبق
+Source Rows,سطور المصدر
+Applied By,طُبق بواسطة
+Applied Months,الأشهر المطبقة
+Two assumptions have the same key,افتراضان لهما نفس المفتاح
+Revenue Budget Mapping,توجيه موازنة الإيرادات
+"The highest priority wins before anything else. Between equal priorities the narrowest item wins, then the narrowest customer, then a rule that names the channel.",الأولوية الأعلى تفوز أولًا. عند تساوي الأولوية يفوز الصنف الأدق، ثم العميل الأدق، ثم القاعدة التي تحدد القناة.
+First day of a month. Blank: always,أول يوم في شهر. فارغ: دائمًا
+Last day of a month. Blank: no end,آخر يوم في شهر. فارغ: بلا نهاية
+What It Covers,ما تغطيه القاعدة
+"To plan net revenue, send the discounts to the account of the sales.",لتخطيط صافي الإيراد وجّه الخصومات إلى حساب المبيعات.
+Gross Sales,إجمالي المبيعات
+Line Discount,خصم السطر
+Commercial Discount,الخصم التجاري
+Sales Channel,قناة البيع
+Code such as LOCAL or EXPORT. Blank: every channel,رمز مثل LOCAL أو EXPORT. فارغ: كل القنوات
+Where It Goes,الوجهة
+Cost Center From,مصدر مركز التكلفة
+Product: the selling cost center of the item in this company,المنتج: مركز تكلفة البيع للصنف في هذه الشركة
+This Rule,هذه القاعدة
+From Month must be the first day of a month,يجب أن يكون «من شهر» أول يوم في شهر
+To Month must be the last day of a month,يجب أن يكون «إلى شهر» آخر يوم في شهر
+From Month is after To Month,«من شهر» بعد «إلى شهر»
+"Choose a cost center, or take it from the product",اختر مركز تكلفة، أو خذه من المنتج
+"{0} does not come with a {1}, so a rule for it cannot name one",{0} لا يأتي معه {1}، فلا يمكن للقاعدة أن تحدده
+"{0} covers the same amounts and sends them elsewhere. Change it, or give one a higher priority",{0} تغطي نفس المبالغ وتوجهها إلى مكان آخر. عدّلها أو أعط إحداهما أولوية أعلى
+Revenue Plan Detail,تفصيل خطة الإيرادات
+Layer,الطبقة
+Only POSTING rows make the budget. The others explain it and are never added to it.,سطور الأصل فقط تكوّن الموازنة. الباقي يفسرها ولا يُجمع عليها.
+POSTING,أصل
+COMPONENT,مكوّن
+ATTRIBUTION,حصة
+DRIVER,أساس توزيع
+ADMIN_ANALYTIC,حصة إدارة تحليلية
+GROSS_SALES,إجمالي المبيعات
+LINE_DISCOUNT,خصم السطر
+COMMERCIAL_DISCOUNT,الخصم التجاري
+COGS,تكلفة المبيعات
+CONVERSION,مصروف التصنيع
+LOADING_CREDIT,مقابل التحميل على المخزون
+SELLING,مصروف بيع
+PLANNED_RETURN,مرتجع مخطط
+CONFIRMED_ZERO,صفر مؤكد
+ADMINISTRATION,إدارة
+Receiving Cost Center,مركز التكلفة المستفيد
+Product Cost Center,مركز تكلفة المنتج
+Item and Customer,الصنف والعميل
+Quantity and Currency,الكمية والعملة
+Source Currency,عملة المصدر
+Source Amount,مبلغ المصدر
+Source Document,مستند المصدر
+Source Row,سطر المصدر
+Source Version,نسخة المصدر
+Sales Row,سطر البيع
+The rule that won and its version,القاعدة المستخدمة ونسختها
+Statement Rule,قاعدة القائمة
+Coverage,التغطية
+Source Key,مفتاح المصدر
+Parent Key,مفتاح الأب
+Root Key,مفتاح الأصل
+Allocation Reference,مرجع التوزيع
+These rows are written only by applying the revenue plan,هذه السطور يكتبها تطبيق خطة الإيرادات فقط
+Revenue Plan Request,طلب خطة الإيرادات
+Content Fingerprint,بصمة المحتوى
+{0} changed while this was waiting: {1}. Reload and try again,تغيّر {0} أثناء الانتظار: {1}. حدّث الصفحة وأعد المحاولة
+Someone else finished first,سبقك مستخدم آخر
+Budget Status,حالة الموازنة
+Problems,المشكلات
+Net Quantity,صافي الكمية
+Net Sales,صافي المبيعات
+Factory Cost Not in Stock,تكلفة مصنع لم تدخل المخزون
+Selling Expenses,مصروفات البيع
+Profit Before Administration,الربح قبل الإدارة
+Cannot be applied yet: resolve the points in red,لا يمكن التطبيق الآن: عالج النقاط المكتوبة بالأحمر
+Can be applied to this draft. It cannot be approved before the held points are settled,يمكن تطبيقها على هذه المسودة، ولا تُعتمد قبل تسوية النقاط المعلّقة
+Every amount has a place. The preview can be applied,لكل مبلغ مكان. يمكن تطبيق المعاينة
+Not available,غير متاح
+What the Source Plans,ما تخططه المصادر
+Amounts Without an Account,مبالغ بلا حساب
+Item or Cost,الصنف أو التكلفة
+Account That Came With It,الحساب القادم معها
+What Would Be Written,ما سيُكتب
+"To plan net revenue, send the discounts and returns to the account of the sales. Factory cost absorbed is the credit for the cost that went into stock.",لتخطيط الإيراد الصافي، وجّه الخصومات والمرتجعات إلى حساب المبيعات. تكلفة المصنع المحمّلة هي الطرف الدائن للتكلفة التي دخلت المخزون.
+Factory Cost Absorbed,تكلفة المصنع المحمّلة على المخزون
+Replace the Item's Account,استبدال حساب الصنف
+Sales come with the income account of the item. Tick this to use the account of this rule when they differ.,المبيعات تأتي بحساب إيراد الصنف. علّم هنا لاستخدام حساب هذه القاعدة عند الاختلاف.
+From Product: the selling cost center of the item in this company. For the factory cost absorbed: the cost center of the expense.,من المنتج: مركز تكلفة بيع الصنف في هذه الشركة. ولتكلفة المصنع المحمّلة: مركز تكلفة المصروف.
+The earlier limits do not match,الحدود السابقة غير مطابقة
+"The limits of {0} cannot be put back as they were: its Budgets, their monthly shares or the sign of their accounts changed since. Nothing was reversed. Release a new version of the plan instead",لا يمكن إرجاع حدود {0} كما كانت، فقد تغيرت موازناته أو نسبها الشهرية أو إشارة حساباتها. لم يُعكس شيء. انشر إصدارًا جديدًا من الخطة بدلًا من ذلك
+"The account {0} came with {1}, and rule {2} says {3}. Correct the item's account, or let the rule replace it",الحساب {0} جاء مع {1}، والقاعدة {2} تقول {3}. صحح حساب الصنف، أو اسمح للقاعدة باستبداله
+The account {0} came with the sales of more than one channel. Make a rule of Gross Sales for each channel,الحساب {0} جاء مع مبيعات أكثر من قناة. اعمل قاعدة إجمالي مبيعات لكل قناة
+"The account {0} came with {1}, and the rules keep it for {2}",الحساب {0} جاء مع {1}، والقواعد تخصصه لـ {2}
+"These months have no sales in the plan: {0}. Apply the Revenue Budget for them, or enter their sales as assumptions, zero included",هذه الشهور بلا مبيعات في الخطة: {0}. طبّق موازنة المبيعات لها، أو أدخل مبيعاتها كافتراضات ولو كانت صفرًا
+Revenue Budget says that its plan is {0},موازنة المبيعات تقول إن خطتها {0}
+"The sales of {0} do not explain its cost, so it cannot be sent anywhere",مبيعات {0} لا تفسر تكلفته، فلا يمكن توجيهها
+{0} came without an account,{0} جاء بلا حساب
+Revenue Budget says that {0} is {1},موازنة المبيعات تقول إن {0} حالته {1}
+Factory Expenses,مصروفات المصنع
+No sales this month,لا مبيعات هذا الشهر
+Sales Return,مرتجع مبيعات,Revenue Budget Mapping

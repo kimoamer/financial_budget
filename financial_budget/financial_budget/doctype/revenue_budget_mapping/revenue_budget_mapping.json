@@ -1,0 +1,231 @@
+{
+ "actions": [],
+ "autoname": "RBM-.#####",
+ "creation": "2026-12-26 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "enabled",
+  "priority",
+  "revision",
+  "cb_main",
+  "from_date",
+  "to_date",
+  "sb_what",
+  "event",
+  "sales_channel",
+  "cb_what",
+  "match_item_group",
+  "item_code",
+  "match_customer_group",
+  "customer",
+  "sb_where",
+  "account",
+  "replaces_item_account",
+  "cb_where",
+  "center_source",
+  "cost_center",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "default": "0",
+   "description": "The highest priority wins before anything else. Between equal priorities the narrowest item wins, then the narrowest customer, then a rule that names the channel.",
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Priority",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "revision",
+   "fieldtype": "Int",
+   "label": "Version Number",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "First day of a month. Blank: always",
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Month"
+  },
+  {
+   "description": "Last day of a month. Blank: no end",
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Month"
+  },
+  {
+   "fieldname": "sb_what",
+   "fieldtype": "Section Break",
+   "label": "What It Covers"
+  },
+  {
+   "description": "To plan net revenue, send the discounts and returns to the account of the sales. Factory cost absorbed is the credit for the cost that went into stock.",
+   "fieldname": "event",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Amount",
+   "options": "Gross Sales\nLine Discount\nSales Return\nCommercial Discount\nCost of Goods Sold\nFactory Cost Absorbed",
+   "reqd": 1
+  },
+  {
+   "description": "Code such as LOCAL or EXPORT. Blank: every channel",
+   "fieldname": "sales_channel",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Sales Channel"
+  },
+  {
+   "fieldname": "cb_what",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "match_item_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item Group",
+   "options": "Item Group"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "match_customer_group",
+   "fieldtype": "Link",
+   "label": "Customer Group",
+   "options": "Customer Group"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "sb_where",
+   "fieldtype": "Section Break",
+   "label": "Where It Goes"
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Account",
+   "options": "Account",
+   "reqd": 1
+  },
+  {
+   "fieldname": "replaces_item_account",
+   "fieldtype": "Check",
+   "default": "0",
+   "label": "Replace the Item's Account",
+   "depends_on": "eval:doc.event === 'Gross Sales'",
+   "description": "Sales come with the income account of the item. Tick this to use the account of this rule when they differ."
+  },
+  {
+   "fieldname": "cb_where",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "This Rule",
+   "description": "From Product: the selling cost center of the item in this company. For the factory cost absorbed: the cost center of the expense.",
+   "fieldname": "center_source",
+   "fieldtype": "Select",
+   "label": "Cost Center From",
+   "options": "This Rule\nProduct",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.center_source=='This Rule'",
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "mandatory_depends_on": "eval:doc.center_source=='This Rule'",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-26 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Financial Budget",
+ "name": "Revenue Budget Mapping",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Auditor"
+  }
+ ],
+ "search_fields": "company,event,match_item_group,account",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
