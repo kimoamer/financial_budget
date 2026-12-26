@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from financial_budget.financial_budget import release
+from financial_budget.financial_budget import planning, release, revenue_plan
 from financial_budget.financial_budget.doctype.plan_version.plan_version import check_whole_ledger
 
 IN_REQUEST = 200  # more Budgets than this are written by a background job
@@ -17,8 +17,7 @@ class PlanRelease(release.Reviewed):
 		plan = frappe.get_doc("Plan Version", self.plan_version)
 		self.company, self.fiscal_year, self.currency = plan.company, plan.fiscal_year, plan.currency
 		if self._action == "submit":
-			# two releases of one company wait for each other
-			frappe.db.get_value("Company", self.company, "name", for_update=True)
+			planning.wait_for_turn(self.company, "Plan Version", "Plan Release")
 		self.previous_release = release.active_release(self.company, self.fiscal_year)
 		limits = self.limits = release.Limits(plan, self.monthly_limits == "Every Month")
 		self.check_plan(plan, limits)
@@ -34,6 +33,7 @@ class PlanRelease(release.Reviewed):
 
 	def check_plan(self, plan, limits):
 		super().check_plan(plan, limits)
+		limits.problems += revenue_plan.check_source(plan)
 		if plan.plan_type != "Budget":
 			limits.problems.append(
 				_("{0} is a forecast, and a forecast does not change the limits").format(plan.name)
@@ -81,8 +81,7 @@ class PlanRelease(release.Reviewed):
 		release.publish(self, self.limits)
 
 	def before_cancel(self):
-		# the lock keeps a release of the same company from starting in between
-		frappe.db.get_value("Company", self.company, "name", for_update=True)
+		planning.wait_for_turn(self.company, "Plan Release")
 		if release.active_release(self.company, self.fiscal_year) != self.name:
 			frappe.throw(_("Only the active release can be reversed"))
 
@@ -91,6 +90,12 @@ class PlanRelease(release.Reviewed):
 		self.db_set("status", "Reversed")
 		if self.previous_release:
 			before = frappe.get_doc("Plan Release", self.previous_release)
-			plan = frappe.get_doc("Plan Version", before.plan_version)
+			plan, old = frappe.get_doc("Plan Version", before.plan_version), release.own_budgets(before.name)
 			release.publish(before, release.Limits(plan, before.monthly_limits == "Every Month"))
 			before.db_set("status", "Active")
+			before.add_comment(
+				"Info",
+				_(
+					"In force again after {0} was reversed. New Budgets replace the cancelled ones: {1}"
+				).format(self.name, ", ".join(sorted(old))),
+			)

@@ -32,6 +32,8 @@
   "sb_targets",
   "targets",
   "gaps_key",
+  "limits_fingerprint",
+  "detail_fingerprint",
   "amended_from"
  ],
  "fields": [
@@ -228,6 +230,22 @@
    "read_only": 1
   },
   {
+   "fieldname": "limits_fingerprint",
+   "fieldtype": "Data",
+   "label": "Limits Fingerprint",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "detail_fingerprint",
+   "fieldtype": "Data",
+   "label": "Details Fingerprint",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "amended_from",
    "fieldtype": "Link",
    "label": "Amended From",
@@ -241,7 +259,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-20 07:00:00",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Release",

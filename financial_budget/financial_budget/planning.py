@@ -39,6 +39,32 @@ def digest(value):
 	return hashlib.sha256(json.dumps(value).encode()).hexdigest()
 
 
+def wait_for_turn(company, *doctypes):
+	"""One approval at a time for each company. This request may have read the books before the one it waited for
+	was finished, and the database keeps showing it that picture. Then it stops, and is started again. Rows locked
+	by others are left out: they wait for this one."""
+	frappe.db.get_value("Company", company, "name", for_update=True)
+	for doctype in doctypes:
+		seen, now = (
+			set(
+				frappe.db.get_values(
+					doctype,
+					{"company": company, "docstatus": (">", 0)},
+					["name", "docstatus", "status"],
+					**latest,
+				)
+			)
+			for latest in ({}, {"for_update": True, "skip_locked": True})
+		)
+		if seen != now:
+			frappe.throw(
+				_("{0} changed while this was waiting: {1}. Reload and try again").format(
+					_(doctype), ", ".join(sorted({row[0] for row in seen ^ now}))
+				),
+				title=_("Someone else finished first"),
+			)
+
+
 def fiscal_year_of(company, date):
 	"""The company's own fiscal year of a date, before one that is open to every company."""
 	years = get_fiscal_years(company, date, date)
@@ -104,6 +130,11 @@ class Plan:
 			self.adjust(row)
 		self.check_closing()
 		self.check_parent()
+		if self.doc.get("revenue_months"):
+			from financial_budget.financial_budget import admin_shares, revenue_plan
+
+			revenue_plan.check(self)
+			admin_shares.check(self)
 		self.lines = [
 			cell for _key, cell in sorted(self.cells.items(), key=lambda x: (x[0][0], x[0][1] or "", x[0][2]))
 		]

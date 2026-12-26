@@ -27,6 +27,15 @@
   "rules",
   "sb_adjustments",
   "adjustments",
+  "sb_revenue",
+  "revenue_from",
+  "revenue_to",
+  "cb_revenue",
+  "revenue_rows",
+  "revenue_applied_by",
+  "revenue_applied_on",
+  "revenue_months",
+  "detail_fingerprint",
   "sb_result",
   "total_income",
   "total_expense",
@@ -194,6 +203,69 @@
    "options": "Plan Adjustment"
   },
   {
+   "fieldname": "sb_revenue",
+   "fieldtype": "Section Break",
+   "label": "Revenue Budget",
+   "depends_on": "eval:doc.revenue_months",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "revenue_from",
+   "fieldtype": "Date",
+   "label": "First Month Applied",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "revenue_to",
+   "fieldtype": "Date",
+   "label": "Last Month Applied",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "cb_revenue",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "revenue_rows",
+   "fieldtype": "Int",
+   "label": "Source Rows",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "revenue_applied_by",
+   "fieldtype": "Link",
+   "label": "Applied By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "revenue_applied_on",
+   "fieldtype": "Datetime",
+   "label": "Applied On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "revenue_months",
+   "fieldtype": "Long Text",
+   "label": "Applied Months",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "detail_fingerprint",
+   "fieldtype": "Data",
+   "label": "Details Fingerprint",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
+  },
+  {
    "fieldname": "sb_result",
    "fieldtype": "Section Break",
    "label": "Result"
@@ -340,6 +412,10 @@
    "link_fieldname": "plan_version"
   },
   {
+   "link_doctype": "Revenue Plan Detail",
+   "link_fieldname": "plan_version"
+  },
+  {
    "link_doctype": "Plan Release",
    "link_fieldname": "plan_version"
   },
@@ -348,7 +424,7 @@
    "link_fieldname": "plan_version"
   }
  ],
- "modified": "2026-12-20 00:10:00.000000",
+ "modified": "2026-12-26 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Version",

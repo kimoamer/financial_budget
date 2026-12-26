@@ -31,6 +31,20 @@ Amounts are in the natural sign of the section: income is credit less debit, exp
 - A plan shows company totals, so a user limited to some cost centers cannot open one. *Plan Comparison* shows them
   their own part, in the plan and in the ledger alike.
 
+## Revenue Budget
+
+`revenue_plan.py` takes the approved plan of the app Revenue Budget through `revenue_budget.api.epm_v1.read_approved_plan`.
+That app decides quantities, prices, discounts and the cost plan; this one decides accounts, cost centers and the
+statement line.
+
+- A rule of *Revenue Budget Mapping* places gross sales, line discounts, commercial discounts and cost of goods sold.
+  Selling, production and loading rows bring their own account and cost center.
+- Whole open months only. The source owns its accounts and cost centers in these months: an assumption on the same
+  amount is refused. A sales account that is not in the source is written as a confirmed zero.
+- The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER` and
+  `ADMIN_ANALYTIC` explain it and are never added to it.
+- The source and the mapping are read again when the plan is sent for review, approved and released.
+
 ## Release
 
 `release.py` turns an approved plan of type Budget into ERPNext Budgets, because that is the only place where
@@ -47,6 +61,8 @@ ERPNext checks a limit.
 - The release stops when: the plan is not approved or a newer version is; the closed months changed since the
   approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
 - The saved Budgets are read back and compared with the plan month by month before anything takes effect.
+- A plan with the Revenue Budget is compared to the cent, and any difference stops the release. A Budget with yearly
+  limits only, or on a cost center above, stops it too.
 - There is one active release for each company and year. Its Budgets cannot be cancelled on their own.
 - Over 200 Budgets are written by a background job.
 

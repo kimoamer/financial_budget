@@ -4,7 +4,7 @@ from frappe.model.document import Document
 from frappe.utils import add_days, cint, flt, formatdate, getdate, now_datetime
 
 from financial_budget import __version__
-from financial_budget.financial_budget import planning
+from financial_budget.financial_budget import planning, revenue_plan
 from financial_budget.financial_budget.advanced_statements import readers
 
 LINE = "Plan Line Item"
@@ -17,9 +17,12 @@ class PlanVersion(Document):
 	"""A draft is calculated again on every save. Submitting approves it; after that a new version is made."""
 
 	def before_insert(self):
+		if not self.flags.copied_from:  # a copy made by the browser has the rows but not their details
+			revenue_plan.strip(self)
 		# the lock keeps two people from taking the same number
 		frappe.db.get_value("Company", self.company, "name", for_update=True)
-		last = frappe.db.get_value("Plan Version", {f: self.get(f) for f in IDENTITY}, "max(revision)")
+		same = {f: self.get(f) for f in IDENTITY}
+		last = frappe.db.get_value("Plan Version", same, "max(revision)", for_update=True)
 		self.revision = cint(last) + 1
 
 	def validate(self):
@@ -30,6 +33,10 @@ class PlanVersion(Document):
 			frappe.throw(
 				_("Company, year, type and scenario name this plan. Make another plan to change them.")
 			)
+		if source := self.flags.pop("copied_from", None):
+			revenue_plan.copy_details(source, self)
+		else:
+			revenue_plan.protect(self, before)
 		self.check_dates()
 		self.check_rows()
 		self.stamp_requests(before)
@@ -51,6 +58,7 @@ class PlanVersion(Document):
 			return
 		self.status = "Blocked" if plan.problems else "Calculated"
 		if self.flags.pop("send_for_review", None):
+			plan.problems += revenue_plan.check_source(self)
 			self.check_ready(plan)
 			self.status = "Under Review"
 
@@ -143,6 +151,9 @@ class PlanVersion(Document):
 			if row.account in taken or None in taken or (taken and not row.account):
 				frappe.throw(_("{0} is left out twice").format(row.voucher_no))
 			taken.add(row.account or None)
+		keys = [row.source_key for row in self.rules if row.source_key]
+		if len(keys) != len(set(keys)):
+			frappe.throw(_("Two assumptions have the same key"))
 
 	@staticmethod
 	def needs_leaf(row):
@@ -207,8 +218,9 @@ class PlanVersion(Document):
 				),
 				title=_("Another approver is needed"),
 			)
+		plan.problems += revenue_plan.check_source(self)
 		self.check_ready(plan)
-		if fingerprint != before.fingerprint:
+		if fingerprint != before.fingerprint or self.detail_fingerprint != before.detail_fingerprint:
 			frappe.throw(
 				_(
 					"The ledger or the plan changed since it was sent for review. Calculate it again and review the new figures."
@@ -247,11 +259,15 @@ class PlanVersion(Document):
 				[value for row in rows for value in row],
 			)
 
+	def before_cancel(self):
+		planning.wait_for_turn(self.company, "Plan Release", "Cash Plan")  # one may be using this plan right now
+
 	def on_cancel(self):
 		self.db_set("status", "Cancelled")
 
 	def on_trash(self):
-		frappe.db.delete(LINE, {"plan_version": self.name})
+		for doctype in (LINE, revenue_plan.DETAIL, revenue_plan.REQUEST):
+			frappe.db.delete(doctype, {"plan_version": self.name})
 
 	@frappe.whitelist()
 	def send_for_review(self):
@@ -266,6 +282,9 @@ class PlanVersion(Document):
 		self.check_permission("read")
 		doc = frappe.copy_doc(self)
 		doc.parent_version, doc.docstatus = self.name, 0
+		if self.get("revenue_months"):  # the same amounts and details, checked against the source at review
+			doc.update({f: self.get(f) for f in revenue_plan.OWNED})
+			doc.flags.copied_from = self.name
 		return doc.insert().name
 
 	@frappe.whitelist()

@@ -1,0 +1,345 @@
+"""A released plan for the other apps, in the shape agreed as epm.v1. Called on the server only.
+
+It reads what was frozen when the plan was approved and released, never the latest version of the source. Rows
+carry the effect on profit. In the view ORIGINAL the POSTING rows are the plan and the others explain them. In
+the view AFTER every posting that was divided is replaced by its shares and by what is left of it, once."""
+
+import frappe
+from frappe import _
+from frappe.utils import cstr, date_diff, flt, formatdate, getdate
+
+from financial_budget.financial_budget import planning, release, revenue_plan
+from financial_budget.financial_budget.advanced_statements.mapping import Mapping
+
+SCHEMA = "epm.v1"
+VIEWS = ("ORIGINAL", "AFTER")
+ENVELOPE = (
+	"schema_version",
+	"company",
+	"period_start",
+	"period_end",
+	"fiscal_year",
+	"currency",
+	"precision",
+	"view",
+	"finance_book",
+	"include_default_book_entries",
+	"release_id",
+	"manifest",
+	"policy_id",
+	"mapping_revision",
+	"fingerprint",
+	"status",
+	"rows",
+	"issues",
+)
+ROW = tuple(f for f in revenue_plan.FIELDS if f not in ("mapping_rule", "statement_rule"))
+
+
+def read_released_plan(
+	company,
+	period_start,
+	period_end,
+	release_id,
+	*,
+	view="ORIGINAL",
+	finance_book=None,
+	include_default_book_entries=True,
+):
+	"""status: Complete, the release in force and its Budgets still hold it; Archived, a release that was
+	replaced or reversed; Conflict, a limit changed after the release, and no rows; Incomplete, part of what
+	was asked cannot be given, and `issues` says which."""
+	if view not in VIEWS:
+		frappe.throw(_("Unknown view {0}").format(view))
+	doc = permitted_release(company, release_id)
+	plan = frappe.get_doc("Plan Version", doc.plan_version)
+	reader = Released(doc, plan, getdate(period_start), getdate(period_end))
+	reader.check_book(finance_book, include_default_book_entries)
+	reader.check_limits()
+	if not reader.conflict:
+		reader.read()
+	rows = reader.rows if view == "ORIGINAL" else after(reader.rows, reader.digits)
+	envelope = dict.fromkeys(ENVELOPE)
+	envelope.update(
+		schema_version=SCHEMA,
+		company=company,
+		period_start=cstr(getdate(period_start)),
+		period_end=cstr(getdate(period_end)),
+		fiscal_year=doc.fiscal_year,
+		currency=plan.currency,
+		precision=reader.digits,
+		view=view,
+		finance_book=finance_book,
+		include_default_book_entries=include_default_book_entries,
+		release_id=doc.name,
+		manifest=revenue_plan.applied(plan),
+		mapping_revision=reader.mapping.hash,
+		status=reader.status(),
+		rows=rows,
+		issues=reader.issues,
+	)
+	envelope["fingerprint"] = planning.digest(
+		[doc.name, doc.limits_fingerprint, doc.detail_fingerprint, view, revenue_plan.rows_fingerprint(rows)]
+	)
+	return envelope
+
+
+def permitted_release(company, release_id):
+	"""The release, for a user who may see the whole plan of the company, with its items and customers."""
+	frappe.has_permission("Company", "read", company, throw=True)
+	doc = frappe.get_doc("Plan Release", release_id)
+	doc.check_permission("read")
+	if doc.company != company or doc.docstatus == 0:
+		frappe.throw(_("{0} is not a release of {1}").format(release_id, company))
+	revenue_plan.check_whole_access()
+	return doc
+
+
+class Released:
+	def __init__(self, doc, plan, start, end):
+		self.doc, self.plan, self.start, self.end = doc, plan, start, end
+		self.limits = release.Limits(plan, doc.monthly_limits == "Every Month")
+		self.digits, self.mapping = self.limits.digits, Mapping(doc.company)
+		self.rows, self.issues, self.conflict = [], [], False
+		year = self.limits.year
+		if start > end or start < getdate(year.year_start_date) or end > getdate(year.year_end_date):
+			frappe.throw(_("{0} is for {1}: ask for dates inside it").format(doc.name, doc.fiscal_year))
+		self.months = [(s, e) for s, e in self.limits.months if s <= end and e >= start]
+		self.whole = self.months[0][0] == start and self.months[-1][1] == end
+
+	def issue(self, code, severity, message, month=None):
+		self.issues.append(
+			{
+				"code": code,
+				"severity": severity,
+				"period_start": cstr(month or self.start),
+				"source": self.doc.name,
+				"message": message,
+			}
+		)
+
+	def status(self):
+		if self.conflict:
+			return "Conflict"
+		if any(i["severity"] == "Error" for i in self.issues):
+			return "Incomplete"
+		return "Complete" if self.doc.status == "Active" else "Archived"
+
+	def check_book(self, finance_book, include_default):
+		"""A Budget belongs to no finance book. The plan was made from entries without one and from those of
+		the company's default book, so it stands beside those only."""
+		default = frappe.get_cached_value("Company", self.doc.company, "default_finance_book")
+		if (finance_book and finance_book != default) or (
+			default and not include_default and not finance_book
+		):
+			self.issue(
+				"FINANCE_BOOK",
+				"Error",
+				_(
+					"The plan is for the entries of the default finance book, so it cannot be compared with this one"
+				),
+			)
+
+	def check_limits(self):
+		"""The Budgets in force must still be the ones that were read back when they were written."""
+		if self.doc.status != "Active":
+			return self.issue(
+				"ARCHIVED",
+				"Warning",
+				_("{0} is no longer in force ({1}). These are its figures when it was approved").format(
+					self.doc.name, _(self.doc.status)
+				),
+			)
+		if not self.doc.limits_fingerprint:
+			return self.issue(
+				"NOT_CHECKED",
+				"Warning",
+				_("{0} was released before its limits were kept for comparison").format(self.doc.name),
+			)
+		held = release.read_back(self.doc, self.limits)
+		if release.limits_fingerprint(held, self.digits) != self.doc.limits_fingerprint:
+			self.conflict = True
+			found = release.differences(self.limits, held)
+			self.issue(
+				"LIMITS_CHANGED",
+				"Error",
+				_("The Budgets of {0} changed after the release: {1}").format(
+					self.doc.name,
+					"; ".join(
+						f"{d.account}, {d.cost_center}"
+						+ (f", {formatdate(d.month, 'MMM YYYY')}" if d.month else "")
+						for d in found[: release.SHOWN]
+					)
+					or _("a line was added or removed"),
+				),
+			)
+
+	def read(self):
+		lines = frappe.get_all(
+			"Plan Line Item",
+			filters={
+				"plan_version": self.plan.name,
+				"from_date": ("between", [self.months[0][0], self.months[-1][0]]),
+			},
+			fields=["account", "cost_center", "from_date", "to_date", "kind", "amount"],
+			order_by="account, cost_center, from_date",
+			limit=0,
+		)
+		details = revenue_plan.details(
+			self.plan.name, period_start=("between", [self.months[0][0], self.months[-1][0]])
+		)
+		posted, shared = {}, {}
+		for row in details:
+			key = (row.account, row.original_cost_center, getdate(row.period_start))
+			if row.layer == revenue_plan.POSTING:
+				posted[key] = posted.get(key, 0.0) + flt(row.signed_base_amount)
+			elif row.layer == revenue_plan.ADMIN:
+				shared[key] = row.root_key
+		if not self.whole:
+			self.issue(
+				"DAILY_SHARE",
+				"Warning",
+				_("Parts of a month are taken by days, for each account and cost center without its details"),
+			)
+			posted, details = {}, []
+		self.read_lines(lines, posted, shared)
+		for row in details:
+			self.rows.append(self.detail(row))
+		self.check_details(lines, posted)
+		self.check_mapping(details)
+		if posted and not shared:
+			self.issue(
+				"ADMIN_NOT_SHARED", "Warning", _("No administration cost was shared between the items")
+			)
+
+	def read_lines(self, lines, posted, shared):
+		"""The part of the plan that did not come from the Revenue Budget, one row for each cell."""
+		closed = set()
+		for line in lines:
+			start = getdate(line.from_date)
+			key = (line.account, line.cost_center, start)
+			if key in posted:
+				continue
+			account = self.limits.accounts[line.account]
+			amount = flt(line.amount) if account.root_type == "Income" else -flt(line.amount)
+			source = shared.get(key) or f"FB|{self.plan.name}|{line.account}|{line.cost_center or ''}|{start}"
+			reason = None
+			if not self.whole:
+				first, last = max(start, self.start), min(getdate(line.to_date), self.end)
+				days, month = date_diff(last, first) + 1, date_diff(line.to_date, start) + 1
+				amount, reason = (
+					flt(amount * days / month, self.digits),
+					_("{0} of {1} days").format(days, month),
+				)
+			row = dict.fromkeys(ROW)
+			row.update(
+				source_key=source,
+				root_key=source,
+				layer=revenue_plan.POSTING,
+				event="CLOSED_ACTUAL"
+				if line.kind == "Actual"
+				else "ADMINISTRATION"
+				if key in shared
+				else "PLAN",
+				source_doctype="Plan Version",
+				source_name=self.plan.name,
+				revision=cstr(self.plan.revision),
+				period_start=cstr(start),
+				account=line.account,
+				original_cost_center=line.cost_center,
+				signed_base_amount=amount,
+				source_amount=amount,
+				source_currency=self.plan.currency,
+				exchange_rate=1.0,
+				statement_line=self.mapping.resolve(line.account, line.cost_center).code,
+				coverage="Closed Month"
+				if line.kind == "Actual"
+				else "Complete"
+				if self.whole
+				else "Daily Share",
+				reason=reason,
+			)
+			if line.kind == "Actual":
+				closed.add(start)
+			self.rows.append(row)
+		if closed:
+			self.issue(
+				"CLOSED_MONTHS",
+				"Warning",
+				_(
+					"These months were closed when the plan was made, so they hold actual figures and not a plan: {0}"
+				).format(", ".join(formatdate(m, "MMM YYYY") for m in sorted(closed))),
+			)
+
+	def detail(self, row):
+		out = {f: row.get(f) for f in ROW}
+		out["period_start"] = cstr(row.period_start)
+		if row.layer == revenue_plan.ADMIN:  # a share like the others, of a cost that this app holds
+			out["layer"] = "ATTRIBUTION"
+		if row.layer == "DRIVER":
+			out["signed_base_amount"] = out["source_amount"] = None
+		return out
+
+	def check_details(self, lines, posted):
+		"""The details and the plan lines are written together; a difference means one was changed behind them."""
+		planned = {(line.account, line.cost_center, getdate(line.from_date)): line.amount for line in lines}
+		for key, amount in posted.items():
+			natural = revenue_plan.to_natural(amount, self.limits.accounts[key[0]])
+			if flt(natural - flt(planned.get(key)), self.digits):
+				self.conflict = True
+		if self.conflict:
+			self.rows = []
+			self.issue(
+				"DETAILS_CHANGED",
+				"Error",
+				_("The details of {0} are not the plan any more").format(self.plan.name),
+			)
+
+	def check_mapping(self, details):
+		moved = {
+			row.account
+			for row in details
+			if row.layer == revenue_plan.POSTING
+			and self.mapping.resolve(row.account, row.original_cost_center).code != row.statement_line
+		}
+		if moved:
+			self.issue(
+				"STATEMENT_LINES_MOVED",
+				"Warning",
+				_(
+					"The financial statement now puts these accounts elsewhere; the plan keeps its own lines: {0}"
+				).format(release.listed(moved)),
+			)
+
+
+def after(rows, digits):
+	"""Every posting once: divided ones as their shares and what is left, the others as they are."""
+	shares, out = {}, []
+	for row in rows:
+		if row["layer"] == "ATTRIBUTION":
+			shares.setdefault(row["root_key"], []).append(row)
+	for row in rows:
+		if row["layer"] != revenue_plan.POSTING:
+			continue
+		mine = shares.get(row["source_key"])
+		if not mine:
+			out.append(
+				dict(row, receiving_cost_center=row["receiving_cost_center"] or row["original_cost_center"])
+			)
+			continue
+		out += mine
+		left = flt(row["signed_base_amount"] - sum(s["signed_base_amount"] for s in mine), digits)
+		if left:
+			out.append(
+				dict(
+					row,
+					source_key=f"{row['source_key']}|LEFT",
+					parent_key=row["source_key"],
+					signed_base_amount=left,
+					source_amount=left,
+					qty=None,
+					receiving_cost_center=row["original_cost_center"],
+					coverage="Unallocated",
+				)
+			)
+	return out
