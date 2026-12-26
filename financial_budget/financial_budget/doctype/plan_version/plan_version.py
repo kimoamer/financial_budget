@@ -260,7 +260,9 @@ class PlanVersion(Document):
 			)
 
 	def before_cancel(self):
-		planning.wait_for_turn(self.company, "Plan Release", "Cash Plan")  # one may be using this plan right now
+		planning.wait_for_turn(
+			self.company, "Plan Release", "Cash Plan"
+		)  # one may be using this plan right now
 
 	def on_cancel(self):
 		self.db_set("status", "Cancelled")

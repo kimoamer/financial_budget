@@ -531,13 +531,17 @@ class TestAdministration(RevenueCase):
 		read = revenue_plan.details
 
 		def cost_first(name, **filters):
-			rows = [dict(r, product_cost_center=None) if r.event == "COGS" else r for r in read(name, **filters)]
+			rows = [
+				dict(r, product_cost_center=None) if r.event == "COGS" else r for r in read(name, **filters)
+			]
 			return sorted((frappe._dict(r) for r in rows), key=lambda r: r.event)
 
 		with patch.object(revenue_plan, "details", cost_first):
 			for shares in ([("FSP-A", 600), ("FSP-B", 400)], [("FSP-A", 600), ("", 400, "Idle office")]):
 				admin_shares.import_shares(doc.name, self.file(doc, *shares))
-				found = {r.item_code: r.receiving_cost_center for r in read(doc.name, layer=revenue_plan.ADMIN)}
+				found = {
+					r.item_code: r.receiving_cost_center for r in read(doc.name, layer=revenue_plan.ADMIN)
+				}
 				named = {item: center("S01") for item, *_rest in shares if item}
 				self.assertEqual({k: v for k, v in found.items() if k}, named)
 				self.assertFalse(found.get(None))
