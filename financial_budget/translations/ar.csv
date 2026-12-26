@@ -1282,3 +1282,37 @@ Revenue Plan Request,طلب خطة الإيرادات
 Content Fingerprint,بصمة المحتوى
 {0} changed while this was waiting: {1}. Reload and try again,تغيّر {0} أثناء الانتظار: {1}. حدّث الصفحة وأعد المحاولة
 Someone else finished first,سبقك مستخدم آخر
+Budget Status,حالة الموازنة
+Problems,المشكلات
+Net Quantity,صافي الكمية
+Net Sales,صافي المبيعات
+Factory Cost Not in Stock,تكلفة مصنع لم تدخل المخزون
+Selling Expenses,مصروفات البيع
+Profit Before Administration,الربح قبل الإدارة
+Cannot be applied yet: resolve the points in red,لا يمكن التطبيق الآن: عالج النقاط المكتوبة بالأحمر
+Can be applied to this draft. It cannot be approved before the held points are settled,يمكن تطبيقها على هذه المسودة، ولا تُعتمد قبل تسوية النقاط المعلّقة
+Every amount has a place. The preview can be applied,لكل مبلغ مكان. يمكن تطبيق المعاينة
+Not available,غير متاح
+What the Source Plans,ما تخططه المصادر
+Amounts Without an Account,مبالغ بلا حساب
+Item or Cost,الصنف أو التكلفة
+Account That Came With It,الحساب القادم معها
+What Would Be Written,ما سيُكتب
+"To plan net revenue, send the discounts and returns to the account of the sales. Factory cost absorbed is the credit for the cost that went into stock.",لتخطيط الإيراد الصافي، وجّه الخصومات والمرتجعات إلى حساب المبيعات. تكلفة المصنع المحمّلة هي الطرف الدائن للتكلفة التي دخلت المخزون.
+Factory Cost Absorbed,تكلفة المصنع المحمّلة على المخزون
+Replace the Item's Account,استبدال حساب الصنف
+Sales come with the income account of the item. Tick this to use the account of this rule when they differ.,المبيعات تأتي بحساب إيراد الصنف. علّم هنا لاستخدام حساب هذه القاعدة عند الاختلاف.
+From Product: the selling cost center of the item in this company. For the factory cost absorbed: the cost center of the expense.,من المنتج: مركز تكلفة بيع الصنف في هذه الشركة. ولتكلفة المصنع المحمّلة: مركز تكلفة المصروف.
+The earlier limits do not match,الحدود السابقة غير مطابقة
+"The limits of {0} cannot be put back as they were: its Budgets, their monthly shares or the sign of their accounts changed since. Nothing was reversed. Release a new version of the plan instead",لا يمكن إرجاع حدود {0} كما كانت، فقد تغيرت موازناته أو نسبها الشهرية أو إشارة حساباتها. لم يُعكس شيء. انشر إصدارًا جديدًا من الخطة بدلًا من ذلك
+"The account {0} came with {1}, and rule {2} says {3}. Correct the item's account, or let the rule replace it",الحساب {0} جاء مع {1}، والقاعدة {2} تقول {3}. صحح حساب الصنف، أو اسمح للقاعدة باستبداله
+The account {0} came with the sales of more than one channel. Make a rule of Gross Sales for each channel,الحساب {0} جاء مع مبيعات أكثر من قناة. اعمل قاعدة إجمالي مبيعات لكل قناة
+"The account {0} came with {1}, and the rules keep it for {2}",الحساب {0} جاء مع {1}، والقواعد تخصصه لـ {2}
+"These months have no sales in the plan: {0}. Apply the Revenue Budget for them, or enter their sales as assumptions, zero included",هذه الشهور بلا مبيعات في الخطة: {0}. طبّق موازنة المبيعات لها، أو أدخل مبيعاتها كافتراضات ولو كانت صفرًا
+Revenue Budget says that its plan is {0},موازنة المبيعات تقول إن خطتها {0}
+"The sales of {0} do not explain its cost, so it cannot be sent anywhere",مبيعات {0} لا تفسر تكلفته، فلا يمكن توجيهها
+{0} came without an account,{0} جاء بلا حساب
+Revenue Budget says that {0} is {1},موازنة المبيعات تقول إن {0} حالته {1}
+Factory Expenses,مصروفات المصنع
+No sales this month,لا مبيعات هذا الشهر
+Sales Return,مرتجع مبيعات,Revenue Budget Mapping

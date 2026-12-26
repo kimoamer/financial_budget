@@ -12,10 +12,16 @@ const SUMMARY = {
 	factory: __("Factory Cost Not in Stock"), selling: __("Selling Expenses"), before_admin: __("Profit Before Administration"),
 };
 
+const EVENT = { // the postings behind an amount, in the words of the mapping
+	SALES_GROSS: __("Gross Sales"), LINE_DISCOUNT: __("Line Discount"), SALES_RETURN: __("Sales Return", null, "Revenue Budget Mapping"),
+	COMMERCIAL_DISCOUNT: __("Commercial Discount"), COGS: __("Cost of Goods Sold"), ABSORPTION: __("Factory Cost Absorbed"),
+	FACTORY_EXPENSE: __("Factory Expenses"), SELLING_EXPENSE: __("Selling Expenses"), CONFIRMED_ZERO: __("No sales this month"),
+};
+
 function preview_html(found) {
 	const text = (value) => frappe.utils.escape_html(String(value ?? ""));
-	const money = (value) => format_currency(value, found.currency);
-	const month = (value) => moment(value).format("MMM YYYY");
+	const money = (value) => `<span dir="ltr">${format_number(value, null, 2)}</span>`; // one currency, named once above; the sign stays before the number
+	const month = (value) => `${__(moment(value).locale("en").format("MMMM"))} ${moment(value).locale("en").format("YYYY")}`;
 	const table = (head, body) => `<div class="table-responsive"><table class="table table-bordered table-sm">
 		<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 	const list = (rows, color) => rows.length
@@ -37,7 +43,7 @@ function preview_html(found) {
 	const pending = found.pending.map((p) => `<tr><td>${text(__(p.label))}</td><td>${text(p.item_code || p.component)}</td>
 		<td>${text(p.sales_channel)}</td><td>${text(p.account)}</td><td>${text(p.cost_center)}</td><td class="text-right">${money(p.amount)}</td></tr>`).join("");
 	const cells = found.cells.map((c) => {
-		const rows = c.rows.map((r) => `<tr><td>${text(__(r.event))}</td><td>${text(r.source_name)}</td><td>${text(r.item_code)}</td>
+		const rows = c.rows.map((r) => `<tr><td>${text(EVENT[r.event] || r.event)}</td><td>${text(r.source_name)}</td><td>${text(r.item_code)}</td>
 			<td>${text(r.customer)}</td><td>${text(r.sales_channel)}</td>
 			<td class="text-right">${money(r.signed_base_amount)}</td><td>${text(r.mapping_rule)}</td></tr>`).join("");
 		const detail = rows && `<details><summary>${__("{0} rows", [c.sources])}</summary>${table(
@@ -46,7 +52,7 @@ function preview_html(found) {
 			<td>${text(c.statement_line)}</td><td class="text-right">${money(c.baseline)}</td><td class="text-right">${money(c.current)}</td>
 			<td class="text-right"><b>${money(c.source)}</b></td><td class="text-right">${money(c.change)}</td><td>${text(c.state)}${detail}</td></tr>`;
 	}).join("");
-	return `<p><span class="indicator-pill ${color}">${state}</span></p>
+	return `<p><span class="indicator-pill ${color}">${state}</span> <span class="text-muted">${__("Currency")}: ${text(found.currency)}</span></p>
 		${list(issues("ERROR"), "text-danger")}${list([...issues("WARNING"), ...found.notes], "text-muted")}
 		<h5>${__("What the Source Plans")}</h5>${table(["", ...found.summary.map((m) => month(m.month))], summary)}
 		<ul class="text-muted">${sources.join("")}</ul>
