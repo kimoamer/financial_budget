@@ -113,14 +113,17 @@ def main():
 		failed += not good
 		print("OK  " if good else "FAIL", title, state, *(f"\n\t{how}: {said}" for how, said in answers))
 
+	plan, seen = alone(new_plan, f"{stamp} one user")
+	alone(apply, plan, seen, plan)
+	once = alone(details, plan)  # what one user writes when nobody else is there
 	plan, seen = alone(new_plan, f"{stamp} same")
-	check("one request sent twice", run(apply, *[(plan, seen, plan)] * 2), alone(details, plan), (26, 1))
+	check("one request sent twice", run(apply, *[(plan, seen, plan)] * 2), alone(details, plan), once)
 	plan, seen = alone(new_plan, f"{stamp} two")
 	check(
 		"two users apply one preview",
 		run(apply, (plan, seen, f"{plan} a"), (plan, seen, f"{plan} b")),
 		alone(details, plan),
-		(26, 1),
+		once,
 	)
 	first, second, third = (alone(new_release, f"{stamp} {name}") for name in "ABC")
 	check("two plans released together", run(submit, (first,), (second,)), alone(in_force), (1, 0))

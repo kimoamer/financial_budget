@@ -10,16 +10,18 @@ details. New doctypes and fields: run `bench migrate`. Without Revenue Budget ev
 that does not use it is calculated and released exactly as in 0.8.0.
 
 ### Added
-- *Revenue Budget Mapping*: the account and the cost center of gross sales, discounts and cost of goods sold, by item,
-  item group, customer, customer group and sales channel. The highest priority wins, then the narrowest rule; two rules
+- *Revenue Budget Mapping*: the account and the cost center of gross sales, discounts, returns, cost of goods sold and the
+  credit for cost loaded on stock, by item, item group, customer, customer group and sales channel. The highest priority wins, then the narrowest rule; two rules
   that say different things stop the plan.
 - Plan Version: **Preview Revenue Budget** shows each account and month beside the plan, with the source rows behind it;
   **Apply Approved Plan** writes whole open months. A change of the source, the mapping or the plan after the preview is
   refused, and the same request twice writes once.
 - *Revenue Plan Detail* keeps the rows, by item, customer, channel and component. Only their POSTING rows make the
   budget. They are frozen with the plan, and an adjustment on an amount that has them stops the plan.
-- **Share Administration Costs**: a CSV file, or net sales, says which part of a cost belongs to which item and customer.
-  The budget does not change.
+- The preview opens with what the source plans, before any account is chosen, and lists the amounts that have no place
+  yet. Draft budgets and months without sales hold the approval, each with its name.
+- **Share Administration Costs**: a CSV file, or net sales, says which part of a cost belongs to which sale, item and
+  customer. The share goes to the product center of its sale. The budget does not change.
 - Plan Release: a plan with the Revenue Budget is released only if every saved Budget equals it **to the cent**. Before,
   100.01 was accepted for 100.00; plans without the Revenue Budget keep that tolerance.
 - `financial_budget.api.epm_v1.read_released_plan`: the released plan for other apps, in the format `epm.v1`, as posted
@@ -28,7 +30,8 @@ that does not use it is calculated and released exactly as in 0.8.0.
 ### Fixed
 - Two plans of one company released at the same moment were both in force, and their Budgets were there twice. The
   second one now stops with a message. The same for cash plans, for reversals, and for the number of a new version.
-- After a reversal, the release that comes back lists the cancelled Budgets it replaces.
+- After a reversal, the release that comes back lists the cancelled Budgets it replaces, and the reversal stops when they
+  no longer read as they did.
 
 ## 0.7.0 - 2026-12-20
 

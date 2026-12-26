@@ -37,13 +37,18 @@ Amounts are in the natural sign of the section: income is credit less debit, exp
 That app decides quantities, prices, discounts and the cost plan; this one decides accounts, cost centers and the
 statement line.
 
-- A rule of *Revenue Budget Mapping* places gross sales, line discounts, commercial discounts and cost of goods sold.
-  Selling, production and loading rows bring their own account and cost center.
+- A rule of *Revenue Budget Mapping* places gross sales, line discounts, returns, commercial discounts, cost of goods
+  sold and the credit for cost loaded on stock. Selling and production expenses bring their own account and cost center.
+- The cost of goods sold comes as one amount for each item. A rule for a channel or a customer divides it by the cost
+  of the sales themselves. An income account that does not fit the channel of its sale waits for a rule.
+- The preview shows what the source plans first, then the amounts that have no place yet, then what would be written.
 - Whole open months only. The source owns its accounts and cost centers in these months: an assumption on the same
   amount is refused. A sales account that is not in the source is written as a confirmed zero.
 - The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER` and
   `ADMIN_ANALYTIC` explain it and are never added to it.
-- The source and the mapping are read again when the plan is sent for review, approved and released.
+- The source and the mapping are read again when the plan is sent for review, approved and released. A draft budget in
+  one of the months holds the approval.
+- *Share Administration Costs* names the sales row of each share, and the share goes to the product center of that sale.
 
 ## Release
 
