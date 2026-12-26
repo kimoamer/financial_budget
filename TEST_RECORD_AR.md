@@ -17,6 +17,7 @@
 | خط الأساس قبل أي تعديل | `run-tests --app financial_budget` | 283 نجحت، منها 1 متخطى |
 | كل الاختبارات بعد التعديل | نفس الوحدات موزعة على أربعة مواقع بالتوازي | 319 نجحت، منها 1 متخطى |
 | الربط مع نسخة محلية من `revenue_budget` | `--module financial_budget.tests.test_revenue_integration` | 3 نجحت |
+| بجوار نسخة `revenue_budget` المرفوعة من مسؤوله (`38c9f3f`) | `test_revenue_plan` ثم `test_revenue_integration` | 36 نجحت. اختبارا الربط الحقيقي متخطيان لأن هذه النسخة ليس فيها `read_approved_plan` |
 | ترقية موقع قديم 0.8.0 بدون `revenue_budget` | `migrate` ثم الاختبارات | نجحت، واختبارات الربط متخطاة لعدم وجود التطبيق |
 | حذف التطبيق وتركيبه من جديد | `uninstall-app` ثم `install-app` ثم `test_revenue_plan` | 36 نجحت |
 | مستخدمان في اللحظة نفسها على اتصالين حقيقيين | `tests/uat_plan_race.py` | 4 حالات نجحت، وأُعيدت 3 مرات |
