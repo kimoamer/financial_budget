@@ -8,11 +8,19 @@ one, and a change that breaks stored data or the exchange contract the first.
 Run `bench migrate`.
 
 ### Added
+- **The factory's cost that did not go into stock** (FB-03, D-11). *Attribute Factory Period Costs* in a draft Plan Version
+  gives what is left of a factory cost to items, by amounts or percentages prepared elsewhere, and keeps a part on purpose
+  with its reason. Only the view after allocation has the shares, in the place of the source's `RETAINED` row. The plan, its
+  Budgets and the ledgers do not change. New in *Revenue Plan Detail*: the layer `FACTORY_ANALYTIC`, *Percentage of the Cost*
+  and *Basis of the Share*. Plans and releases from before read as they did.
 - *Sales Currency* in *Revenue Budget Mapping*, blank in every rule of today.
 - `financial_budget.api.temporary_allocation_v1.read_rules`, for an app that divides the same ledger: what the Temporary
   Allocation splits, by account, cost center and date.
 
 ### Fixed
+- **Two people changing one draft at once.** Applying the revenue plan, importing administration shares and giving factory
+  shares wait for each other, but the one that waited could still read the rows from before the other had written, and keep a
+  fingerprint of them. The plan was then refused at its review. They read the rows under the lock now.
 - **One cost divided in both apps** (INT-01, D-19). The Temporary Allocation could be enabled for actual amounts that an
   applied Allocation Run of Controlling, or its link of a cost to a sale, had already given. Saving is now refused and
   names the document, the cost center, the amount and the dates. The rules being saved decide, under a lock both apps

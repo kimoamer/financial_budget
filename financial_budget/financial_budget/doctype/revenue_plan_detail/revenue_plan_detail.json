@@ -35,6 +35,8 @@
   "source_currency",
   "source_amount",
   "exchange_rate",
+  "share_percent",
+  "share_basis",
   "sb_source",
   "source_doctype",
   "source_name",
@@ -83,7 +85,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Layer",
-   "options": "POSTING\nCOMPONENT\nATTRIBUTION\nDRIVER\nADMIN_ANALYTIC",
+   "options": "POSTING\nCOMPONENT\nATTRIBUTION\nDRIVER\nADMIN_ANALYTIC\nFACTORY_ANALYTIC",
    "read_only": 1
   },
   {
@@ -258,6 +260,21 @@
    "read_only": 1
   },
   {
+   "description": "Of the factory cost left out of the stock, when the share was given as a percentage",
+   "fieldname": "share_percent",
+   "fieldtype": "Float",
+   "label": "Percentage of the Cost",
+   "precision": "6",
+   "read_only": 1
+  },
+  {
+   "description": "What the percentage was calculated from",
+   "fieldname": "share_basis",
+   "fieldtype": "Small Text",
+   "label": "Basis of the Share",
+   "read_only": 1
+  },
+  {
    "fieldname": "sb_source",
    "fieldtype": "Section Break",
    "label": "Source"
@@ -350,7 +367,7 @@
  ],
  "in_create": 1,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-27 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Revenue Plan Detail",

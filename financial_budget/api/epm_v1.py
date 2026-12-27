@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, date_diff, flt, formatdate, getdate
 
-from financial_budget.financial_budget import classification, planning, release, revenue_plan
+from financial_budget.financial_budget import classification, factory_shares, planning, release, revenue_plan
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 
 SCHEMA = "epm.v1"
@@ -54,7 +54,11 @@ def read_released_plan(
 	(CLASSIFICATION_UNVERIFIED): what was entered by hand in it is on the line of today's mapping.
 
 	`manifest` names the plan and, for each month, the documents of Revenue Budget it was applied from. A reader
-	that has other documents in front of it must not put these shares beside them."""
+	that has other documents in front of it must not put these shares beside them.
+
+	What was left of a factory cost comes from Revenue Budget as one RETAINED row, and stays so in ORIGINAL. In AFTER
+	it is replaced by the shares this app was given: the same event with an item, the part that is kept with its reason
+	(coverage RETAINED), and the part nobody decided (coverage UNALLOCATED, with the issue FACTORY_NOT_SHARED)."""
 	if view not in VIEWS:
 		frappe.throw(_("Unknown view {0}").format(view))
 	doc = permitted_release(company, release_id)
@@ -65,7 +69,7 @@ def read_released_plan(
 	reader.check_limits()
 	if not reader.conflict:
 		reader.read()
-	rows = reader.rows if view == "ORIGINAL" else after(reader.shares_on_lines(), reader.digits)
+	rows = reader.rows if view == "ORIGINAL" else after(reader.divided(), reader.digits)
 	envelope = dict.fromkeys(ENVELOPE)
 	envelope.update(
 		schema_version=SCHEMA,
@@ -87,7 +91,15 @@ def read_released_plan(
 		issues=reader.issues,
 	)
 	envelope["fingerprint"] = planning.digest(
-		[doc.name, doc.limits_fingerprint, doc.detail_fingerprint, view, revenue_plan.rows_fingerprint(rows)]
+		[
+			doc.name,
+			doc.limits_fingerprint,
+			doc.detail_fingerprint,
+			view,
+			revenue_plan.rows_fingerprint(rows),
+			# in the answer it changes, and only when there is one: the others keep the fingerprint they had
+			*([doc.factory_fingerprint] if doc.factory_fingerprint and view == "AFTER" else []),
+		]
 	)
 	return envelope
 
@@ -136,6 +148,7 @@ class Released:
 			"plan_revision": self.plan.revision,
 			"months": [months[m]["manifest"] for m in sorted(months)],
 			"fingerprint": self.doc.detail_fingerprint,
+			**({"factory": self.doc.factory_fingerprint} if self.doc.factory_fingerprint else {}),
 		}
 
 	def policy(self):
@@ -316,6 +329,34 @@ class Released:
 		if row.layer == "DRIVER":  # a quantity or a value of stock, never added to money
 			out["signed_base_amount"] = None
 		return out
+
+	def divided(self):
+		"""The rows for the view after allocation, with the shares this app was given of the factory's costs."""
+		rows = self.shares_on_lines()
+		if self.conflict or not self.whole:
+			return rows
+		rows, changed, unfinished = factory_shares.divided(
+			rows, self.plan.name, self.doc.factory_fingerprint, self.digits
+		)
+		if changed:
+			self.conflict = True
+			self.issue(
+				"FACTORY_SHARES_CHANGED",
+				"ERROR",
+				_("The shares of the factory's costs in {0} are not the ones it was released with").format(
+					self.plan.name
+				),
+			)
+		for one in unfinished:
+			self.issue(
+				"FACTORY_NOT_SHARED",
+				"WARNING",
+				_(
+					"{0}: {1} of this factory cost is neither given to an item nor kept with a reason, so the plan of an item does not have its whole cost"
+				).format(one["source_key"], frappe.utils.fmt_money(one["open"], self.digits)),
+				one["month"],
+			)
+		return rows
 
 	def shares_on_lines(self):
 		"""The rows, with each share of an administration cost on the statement line of its own posting.

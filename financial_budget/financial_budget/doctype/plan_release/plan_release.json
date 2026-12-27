@@ -34,6 +34,7 @@
   "gaps_key",
   "limits_fingerprint",
   "detail_fingerprint",
+  "factory_fingerprint",
   "classification_digest",
   "amended_from"
  ],
@@ -247,6 +248,14 @@
    "no_copy": 1
   },
   {
+   "fieldname": "factory_fingerprint",
+   "fieldtype": "Data",
+   "label": "Factory Shares Fingerprint",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
+  },
+  {
    "fieldname": "classification_digest",
    "fieldtype": "Data",
    "label": "Approved Classification Digest",
@@ -268,7 +277,7 @@
  ],
  "is_submittable": 1,
  "links": [],
- "modified": "2026-12-27 12:00:00.000000",
+ "modified": "2026-12-27 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Release",

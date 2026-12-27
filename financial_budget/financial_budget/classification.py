@@ -11,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, cstr
 
-from financial_budget.financial_budget import planning
+from financial_budget.financial_budget import factory_shares, planning, revenue_plan
 from financial_budget.financial_budget.advanced_statements import (
 	reporting_view,
 	statement_template,
@@ -71,6 +71,10 @@ def take(plan, lines):
 		"include_unassigned": cint(doc.include_unassigned) if doc else 0,
 		"cells": [[a, c, found.code, found.status] for a, c in cells for found in [mapping.resolve(a, c)]],
 		"details": {"plan": plan.fingerprint, "revenue": plan.detail_fingerprint},
+		# whom the factory's costs that stayed out of the stock were given to, and how the source valued its stock
+		"factory": factory_shares.decisions(plan.name) if plan.get("factory_fingerprint") else [],
+		"factory_fingerprint": plan.get("factory_fingerprint") or None,
+		"policies": {month: entry.get("policy") for month, entry in revenue_plan.applied(plan).items()},
 	}
 
 
@@ -146,6 +150,8 @@ def differences(old, new):
 		out.append(_("the rules of these accounts: {0}").format(listed(sorted(other))))
 	if shown(old) != shown(new) or old["include_unassigned"] != new["include_unassigned"]:
 		out.append(_("the reporting columns"))
+	if old.get("factory_fingerprint") != new.get("factory_fingerprint"):
+		out.append(_("the shares of the factory's costs"))
 	return out
 
 

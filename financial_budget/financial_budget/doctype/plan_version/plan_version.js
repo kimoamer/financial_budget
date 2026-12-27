@@ -3,6 +3,13 @@
 
 const REVENUE = "financial_budget.financial_budget.revenue_plan";
 const SHARES = "financial_budget.financial_budget.admin_shares";
+const FACTORY = "financial_budget.financial_budget.factory_shares";
+
+const text = (value) => frappe.utils.escape_html(String(value ?? ""));
+const money = (value) => `<span dir="ltr">${format_number(value, null, 2)}</span>`; // one currency, named once above; the sign stays before the number
+const month = (value) => `${__(moment(value).locale("en").format("MMMM"))} ${moment(value).locale("en").format("YYYY")}`;
+const table = (head, body) => `<div class="table-responsive"><table class="table table-bordered table-sm">
+	<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 
 // What the source gives beside what the plan has. Each amount opens the rows behind it.
 // Three questions, in this order: what the source plans, what still has no place, and what would be written.
@@ -19,11 +26,6 @@ const EVENT = { // the postings behind an amount, in the words of the mapping
 };
 
 function preview_html(found) {
-	const text = (value) => frappe.utils.escape_html(String(value ?? ""));
-	const money = (value) => `<span dir="ltr">${format_number(value, null, 2)}</span>`; // one currency, named once above; the sign stays before the number
-	const month = (value) => `${__(moment(value).locale("en").format("MMMM"))} ${moment(value).locale("en").format("YYYY")}`;
-	const table = (head, body) => `<div class="table-responsive"><table class="table table-bordered table-sm">
-		<thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 	const list = (rows, color) => rows.length
 		? `<ul class="${color}">${rows.map((r) => `<li>${text(r)}</li>`).join("")}</ul>` : "";
 	const issues = (severity) => found.issues.filter((i) => i.severity === severity).map((i) => i.message);
@@ -61,6 +63,35 @@ function preview_html(found) {
 		<h5>${__("What Would Be Written")}</h5><p>${__("Income {0}, expense {1}", [money(found.income), money(found.expense)])}</p>
 		${table([__("Month"), __("Account and Cost Center"), __("Statement Line"), __("Baseline"), __("Plan Now"), __("From the Source"),
 			__("Change"), __("Rows")], cells)}`;
+}
+
+// The factory's costs: what the source posted, loaded on goods and left, and what was given of it here.
+function costs_html({ costs, currency }) {
+	const known = (value) => (value === null ? `<span class="text-muted">${__("Not available")}</span>` : money(value));
+	const rows = costs.map((c) => `<tr><td>${month(c.month)}</td>
+		<td>${text(c.source_name)}<br><span class="text-muted">${text(c.revision)}</span></td>
+		<td>${text(c.account)}<br><span class="text-muted">${text(c.cost_center)}</span></td><td>${text(c.statement_line)}</td>
+		${["whole", "loaded", "left", "shared", "kept", "open"].map((f) => `<td class="text-right">${known(c[f])}</td>`).join("")}
+		<td>${c.error || c.stale ? `<span class="text-danger">${text(c.error || __("The source changed after this cost was shared"))}</span>` : text(c.reason)}
+			${c.shared || c.kept || c.stale ? `<a data-remove="${text(c.source_key)}">${__("Remove the Shares")}</a>` : ""}</td></tr>`).join("");
+	return `<p class="text-muted">${__("Currency")}: ${text(currency)}</p>${table([__("Month"), __("Source and Revision"),
+		__("Account and Cost Center"), __("Statement Line"), __("Factory Cost"), __("Loaded on Goods"), __("Left of It"), __("Given to Items"),
+		__("Kept on Purpose"), __("Not Decided"), __("Notes")], rows)}`;
+}
+
+function shares_html(found) {
+	if (found.errors.length) {
+		const more = found.more ? `<li>${__("and {0} more", [found.more])}</li>` : "";
+		return `<ul class="text-danger">${found.errors.map((e) => `<li>${text(e)}</li>`).join("")}${more}</ul>`;
+	}
+	const rows = found.rows.map((r) => `<tr><td>${r.item_code ? text(r.item_code) : __("Kept on Purpose")}</td><td>${text(r.customer)}</td>
+		<td>${text(r.sales_channel)}</td><td>${text(r.cost_center)}</td><td class="text-right">${money(r.before)}</td>
+		<td class="text-right"><b>${money(r.amount)}</b></td><td class="text-right">${money(r.change)}</td>
+		<td>${text([r.share_percent && `${r.share_percent}%`, r.share_basis, r.reason].filter(Boolean).join(", "))}</td></tr>`).join("");
+	const open = found.costs.some((c) => c.open)
+		? `<p class="text-warning">${__("A part is neither given nor kept with a reason. The profit of the items will show as not available until it is.")}</p>` : "";
+	return `<h5>${__("What Would Change")}</h5>${costs_html(found)}${open}${table([__("Item"), __("Customer"), __("Channel"), __("Cost Center"),
+		__("Now"), __("After"), __("Change"), __("Basis or Reason")], rows)}`;
 }
 
 frappe.ui.form.on("Plan Version", {
@@ -134,6 +165,7 @@ frappe.ui.form.on("Plan Version", {
 		frm.add_custom_button(__("Preview Revenue Budget"), () => frm.events.choose_months(frm), group);
 		if (!frm.doc.revenue_months) return;
 		frm.add_custom_button(__("Share Administration Costs"), () => frm.events.share_costs(frm), group);
+		frm.add_custom_button(__("Attribute Factory Period Costs"), () => frm.events.attribute_costs(frm), group);
 		frm.add_custom_button(__("Remove the Revenue Budget"), () => {
 			frappe.confirm(__("The amounts that came from the Revenue Budget leave this draft. Continue?"), () => {
 				frappe.call({ method: `${REVENUE}.remove`, type: "POST", args: { plan_version: frm.doc.name }, freeze: true })
@@ -220,6 +252,60 @@ frappe.ui.form.on("Plan Version", {
 			},
 		});
 		dialog.show();
+	},
+
+	attribute_costs(frm) {
+		const call = (method, args, type) => frappe.call({
+			method: `${FACTORY}.${method}`, type, freeze: true, args: { plan_version: frm.doc.name, ...args },
+		}).then(({ message }) => message);
+		call("costs_of", {}, "GET").then((found) => {
+			if (!found.costs.length) {
+				frappe.msgprint(__("The applied revenue plan has no factory cost."));
+				return;
+			}
+			let seen = {}; // the last preview, good for the text it was made of
+			const request_id = frappe.utils.get_random(20); // pressing twice, or a lost answer, writes once
+			const dialog = new frappe.ui.Dialog({
+				title: __("Attribute Factory Period Costs"),
+				size: "extra-large",
+				fields: [
+					{ fieldname: "costs", fieldtype: "HTML" },
+					{ fieldname: "content", fieldtype: "Code", label: __("CSV File Content"), reqd: 1, default: found.content,
+						description: __("One line for each item: its amount, or a percentage of what is left with its basis. A line without an item is the part that is kept, with its reason.")
+							+ "<br>" + __("The shares explain the cost. The budget does not change.") },
+					{ fieldname: "result", fieldtype: "HTML" },
+				],
+				primary_action_label: __("Preview"),
+				primary_action({ content }) {
+					if (seen.content !== content) {
+						call("preview_attribution", { content }, "POST").then((preview) => {
+							seen = preview.errors.length ? {} : { content, fingerprint: preview.fingerprint };
+							dialog.fields_dict.result.$wrapper.html(shares_html(preview));
+							dialog.get_primary_btn().text(seen.content ? __("Write the Shares") : __("Preview"));
+						});
+						return;
+					}
+					dialog.disable_primary_action();
+					call("attribute_costs", { ...seen, request_id }, "POST").then(({ rows }) => {
+						dialog.hide();
+						frappe.show_alert({ message: __("{0} shares written", [rows]), indicator: "green" });
+						frm.reload_doc();
+					}, () => dialog.enable_primary_action());
+				},
+			});
+			dialog.fields_dict.content.df.change = () => { // the preview below is not of this text any more
+				if (seen.content && dialog.get_value("content") !== seen.content) dialog.get_primary_btn().text(__("Preview"));
+			};
+			dialog.fields_dict.costs.$wrapper.html(costs_html(found)).on("click", "[data-remove]", (event) => {
+				const source_key = event.currentTarget.dataset.remove;
+				frappe.confirm(__("The shares of this cost leave the draft. Continue?"), () =>
+					call("remove_attribution", { source_key }, "POST").then(() => {
+						dialog.hide();
+						frm.reload_doc();
+					}));
+			});
+			dialog.show();
+		});
 	},
 
 	method: (frm) => frm.events.clear_reference(frm),

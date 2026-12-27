@@ -50,14 +50,39 @@ statement line.
 - The preview shows what the source plans first, then the amounts that have no place yet, then what would be written.
 - Whole open months only. The source owns its accounts and cost centers in these months: an assumption on the same
   amount is refused. A sales account that is not in the source is written as a confirmed zero.
-- The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER` and
-  `ADMIN_ANALYTIC` explain it and are never added to it.
+- The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER`,
+  `ADMIN_ANALYTIC` and `FACTORY_ANALYTIC` explain it and are never added to it.
 - The source and the mapping are read again when the plan is sent for review, approved and released. A draft budget in
   one of the months holds the approval.
 - *Share Administration Costs* names the sales row of each share, and the share goes to the product center of that sale.
   A cost is one account and cost center in one month, and is shared once, whatever number of assumptions name it
   (0.10.0): the file made for an assumption has the months whose amount that assumption says, and shares of a month under
   a second key are refused.
+
+### The factory's cost that did not go into stock
+
+Revenue Budget posts a factory cost whole (`FACTORY_EXPENSE`, 400), meets what was loaded on goods with a credit
+(`ABSORPTION`, 240) and says what is left (`RETAINED`, 160). What is left belongs to the period and to no item, so no item
+has its whole planned profit. *Attribute Factory Period Costs*, in a draft after the revenue plan was applied, takes the
+shares that were prepared for it (0.11.0):
+
+- It lists each factory cost with its source and revision, month, account, cost center, statement line, the whole cost,
+  what was loaded, what is left, what was given and what is kept. A selling cost with a `RETAINED` row is not listed.
+- The file has one line for each item: an amount, or a percentage of what is left with its basis. A line without an item
+  is the part kept on purpose and needs a reason. An item must be sold or made in the plan of that month. A customer is
+  optional, and is accepted only with a sale of that item to them in the month.
+- The preview writes nothing and shows each share now, after, and the change. Writing replaces the shares of the costs
+  in the file and of no others. The same request twice is answered once, and a preview from before another change is
+  refused.
+- The shares never pass what is left: 200 of a cost of 400 with 240 loaded is refused. When the source's own rows do not
+  agree on what is left, nothing is worked out in their place: the line is named, and the plan is not applied with it.
+- What is neither given nor kept is a point to confirm before the plan is approved, and stays apart in the answer.
+- The rows of the source stay as they came. `read_released_plan` gives them as they are in the view `ORIGINAL`; in `AFTER`
+  the shares, the kept part (`RETAINED`) and the undecided part (`UNALLOCATED`, with the issue `FACTORY_NOT_SHARED`) take
+  the place of the `RETAINED` row. No posting, Budget, Monthly Distribution or administration cost is made, and the limits
+  of a release are the same with shares and without.
+- The shares have a fingerprint of their own beside that of the source, on the plan and on its release. Applying a changed
+  source blocks the plan until they are given again or removed, and a new version starts without them and says so.
 
 ## Release
 

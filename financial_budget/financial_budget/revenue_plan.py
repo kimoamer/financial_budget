@@ -27,6 +27,7 @@ SCHEMA = "epm.v1"
 ORIGIN = "Revenue Budget"
 DETAIL, REQUEST, RULES = "Revenue Plan Detail", "Revenue Plan Request", "Revenue Budget Mapping"
 POSTING, ADMIN = "POSTING", "ADMIN_ANALYTIC"
+FACTORY = "FACTORY_ANALYTIC"  # what this app says of a factory cost; factory_shares writes it
 EVENTS = {  # postings that come without an account, or with one that finance may replace, as the mapping calls them
 	"SALES_GROSS": "Gross Sales",
 	"LINE_DISCOUNT": "Line Discount",
@@ -63,6 +64,7 @@ OWNED = (
 	"revenue_applied_on",
 	"revenue_months",
 	"detail_fingerprint",
+	"factory_fingerprint",
 )
 KEYS = ("source_key", "parent_key", "root_key", "allocation_ref")
 TEXTS = (
@@ -98,6 +100,7 @@ NOTES = (
 	"reason",
 )  # not in the fingerprint: written for a reader, in the language of whoever applied the plan
 FIELDS = ("period_start", *KEYS, *TEXTS, *NUMBERS, *NOTES)
+SHARE_FIELDS = (*FIELDS, "share_percent", "share_basis")
 BATCH = 2000
 ERROR, WARNING = "ERROR", "WARNING"
 
@@ -634,6 +637,11 @@ class Source:
 			left = flt(whole - (shares or 0.0), self.digits)
 			if (parts is not None and flt(whole - parts, self.digits)) or left * whole < 0:
 				self.issue(ERROR, _("The shares of {0} do not agree with it").format(row["source_key"]))
+		from financial_budget.financial_budget import factory_shares  # it reads this module
+
+		for cost in factory_shares.costs([frappe._dict(r) for r in self.rows], digits=self.digits):
+			if cost.row and cost.error:
+				self.issue(ERROR, cost.error, "FACTORY_LEFT", cost.month)
 
 	def month_record(self, start, rows):
 		"""What is kept about an applied month: its documents, the costing policy, and a fingerprint of its rows."""
@@ -910,6 +918,7 @@ def draft(plan_version, lock=False):
 	check_whole_access()
 	if lock:  # one change of a plan at a time; the later one then reads what the earlier one wrote
 		frappe.db.get_value("Plan Version", plan_version, "name", for_update=True)
+		frappe.flags.setdefault("locked_plans", set()).add(plan_version)
 	doc = frappe.get_doc("Plan Version", plan_version, for_update=lock)
 	doc.check_permission("write")
 	return doc
@@ -953,7 +962,11 @@ def apply_approved_plan(plan_version, from_month, to_month, fingerprint, request
 	months = {start for start, _end in found.months}
 	frappe.db.delete(
 		DETAIL,
-		{"plan_version": doc.name, "period_start": ("in", list(months)), "layer": ("!=", ADMIN)},
+		{
+			"plan_version": doc.name,
+			"period_start": ("in", list(months)),
+			"layer": ("not in", [ADMIN, FACTORY]),
+		},
 	)
 	write_details(doc, found.rows)
 	records = {**applied(doc), **found.records}
@@ -1014,6 +1027,7 @@ def set_rules(doc, found, months):
 def save(doc):
 	"""Save through the plan's own checks, which refuse these fields and rows from anyone else."""
 	doc.detail_fingerprint = stored_fingerprint(doc)
+	doc.factory_fingerprint = shares_fingerprint(factory_details(doc.name))
 	doc.revenue_rows = frappe.db.count(DETAIL, {"plan_version": doc.name})
 	doc.flags.revenue_plan = True
 	doc.save()
@@ -1076,14 +1090,14 @@ def applied(doc):
 	return json.loads(doc.get("revenue_months") or "{}")
 
 
-def write_details(doc, rows):
+def write_details(doc, rows, fields=FIELDS):
 	"""Written in bulk: no person or import tool may write these rows, and the name keeps a source key single."""
 	if not rows:
 		return
 	user, time = frappe.session.user, now()
-	columns = ["name", "owner", "creation", "modified", "modified_by", "plan_version", "company", *FIELDS]
+	columns = ["name", "owner", "creation", "modified", "modified_by", "plan_version", "company", *fields]
 	one = f"({', '.join(['%s'] * len(columns))})"
-	numbers = set(NUMBERS)
+	numbers = {*NUMBERS, "share_percent"}
 	for start in range(0, len(rows), BATCH):
 		part = rows[start : start + BATCH]
 		values = [
@@ -1097,7 +1111,7 @@ def write_details(doc, rows):
 				user,
 				doc.name,
 				doc.company,
-				*(flt(r.get(f)) if f in numbers else r.get(f) or None for f in FIELDS),
+				*(flt(r.get(f)) if f in numbers else r.get(f) or None for f in fields),
 			)
 		]
 		frappe.db.sql(
@@ -1111,22 +1125,54 @@ def detail_name(plan, source_key):
 
 
 def details(plan_version, **filters):
-	return frappe.get_all(
-		DETAIL,
-		filters={"plan_version": plan_version, **filters},
-		fields=list(FIELDS),
-		order_by="name",
-		limit=0,
+	"""The rows of the source, and the shares of administration. Those of a factory cost are read by themselves."""
+	filters.setdefault("layer", ("!=", FACTORY))
+	return stored_rows(plan_version, FIELDS, "name", **filters)
+
+
+def factory_details(plan_version):
+	return stored_rows(plan_version, SHARE_FIELDS, "period_start, name", layer=FACTORY)
+
+
+def stored_rows(plan_version, fields, order_by, **filters):
+	return list(
+		frappe.db.get_values(
+			DETAIL,
+			{"plan_version": plan_version, **filters},
+			list(fields),
+			as_dict=True,
+			order_by=order_by,
+			for_update=is_locked(plan_version),
+		)
 	)
 
 
+def is_locked(plan_version):
+	"""Whether this request holds the plan. It may have waited for another one, and an ordinary read would still show it
+	the rows from before that one wrote."""
+	return plan_version in (frappe.flags.locked_plans or ())
+
+
+def shares_fingerprint(rows):
+	"""What was decided here about the factory's costs, apart from what the source said. None when nothing was."""
+	if not rows:
+		return None
+	notes = sorted(
+		[r.source_key, cstr(r.reason), cstr(r.share_basis), f"{flt(r.share_percent, 6):.6f}"] for r in rows
+	)
+	return planning.digest([rows_fingerprint(rows), notes])
+
+
 def stored_fingerprint(doc):
+	"""Of the source. The shares of a factory cost have their own, so one can change without the other."""
 	return planning.digest([applied(doc), rows_fingerprint(details(doc.name))])
 
 
 def copy_details(source, doc):
-	"""The details of a version made from another one, under their own names."""
+	"""The details of a version made from another one, under their own names. What was decided about the factory's costs
+	was decided for that version, and is not taken along."""
 	write_details(doc, details(source))
+	doc.factory_fingerprint = None
 
 
 def posted(plan_version):
@@ -1136,7 +1182,8 @@ def posted(plan_version):
 		for r in frappe.db.sql(
 			f"""select account, original_cost_center, period_start, sum(signed_base_amount) amount
 			from `tab{DETAIL}` where plan_version = %s and layer = %s
-			group by account, original_cost_center, period_start""",
+			group by account, original_cost_center, period_start
+			{"lock in share mode" if is_locked(plan_version) else ""}""",
 			(plan_version, POSTING),
 			as_dict=True,
 		)
@@ -1257,6 +1304,8 @@ def check_source(doc):
 	months = applied(doc)
 	if not months:
 		return []
+	if shares_fingerprint(factory_details(doc.name)) != (doc.factory_fingerprint or None):
+		return [_("The shares of the factory's costs changed after they were written")]
 	if stored_fingerprint(doc) != doc.detail_fingerprint:
 		return [_("The details of the revenue plan changed after they were applied")]
 	ends, changed, reasons, runs = months_ends(doc), [], [], []

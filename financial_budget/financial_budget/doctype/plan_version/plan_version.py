@@ -245,7 +245,10 @@ class PlanVersion(Document):
 			)
 		plan.problems += revenue_plan.check_source(self)
 		self.check_ready(plan)
-		if fingerprint != before.fingerprint or self.detail_fingerprint != before.detail_fingerprint:
+		if fingerprint != before.fingerprint or any(
+			(self.get(f) or None) != (before.get(f) or None)
+			for f in ("detail_fingerprint", "factory_fingerprint")
+		):
 			frappe.throw(
 				_(
 					"The ledger or the plan changed since it was sent for review. Calculate it again and review the new figures."
