@@ -316,11 +316,11 @@ def given_message(rows):
 	return "<br>".join(
 		[
 			_(
-				"Controlling already gave part of the cost that these rules share, so it would be divided twice:"
+				"Controlling already gave part of the cost that these rules share, or retains it on purpose, so two decisions would stand on it:"
 			),
 			*lines,
 			_(
-				"Reverse the run or delete the link, or leave this cost center, its accounts or these dates out of the temporary allocation."
+				"Reverse the run, delete the link or release the retained cost, or leave this cost center, its accounts or these dates out of the temporary allocation."
 			),
 		]
 	)

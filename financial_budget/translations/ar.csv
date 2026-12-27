@@ -1353,8 +1353,8 @@ Sales Currency,عملة البيع
 "Sales in {0} go to {1}, and no rule says that this account is for {0}. Name the currency in the rule to have it checked","مبيعات بعملة {0} تذهب إلى {1}، ولا توجد قاعدة تثبت أن هذا الحساب لعملة {0}. اذكر العملة في القاعدة لتتم المطابقة"
 "The account {0} came with {1}. Of the equal rules that send it to {2}, some replace the account and some do not. Keep one of them","الحساب {0} جاء مع {1}. بعض القواعد المتساوية التي توجّهه إلى {2} تستبدل الحساب وبعضها لا يستبدله. أبقِ قاعدة واحدة منها"
 "The account {0} came with {1} from the item, whose account is for local sales. Make a rule of Gross Sales for {2}. It may name the same account","الحساب {0} جاء مع {1} من الصنف، وحساب الصنف للمبيعات المحلية. أنشئ قاعدة Gross Sales لقناة {2}، ويمكنها ذكر الحساب نفسه"
-"Controlling already gave part of the cost that these rules share, so it would be divided twice:",وزّع تطبيق Controlling من قبل جزءًا من التكلفة التي توزعها هذه القواعد، فستُوزع مرتين:
-"Reverse the run or delete the link, or leave this cost center, its accounts or these dates out of the temporary allocation.",اعكس التشغيلة أو احذف الربط، أو استبعد مركز التكلفة أو حساباته أو هذه التواريخ من التوزيع المؤقت.
+"Controlling already gave part of the cost that these rules share, or retains it on purpose, so two decisions would stand on it:",وزّع تطبيق Controlling من قبل جزءًا من التكلفة التي توزعها هذه القواعد أو يحتفظ به عمدًا، فيصبح عليه قراران:
+"Reverse the run, delete the link or release the retained cost, or leave this cost center, its accounts or these dates out of the temporary allocation.",اعكس التشغيلة أو احذف الربط أو حرر التكلفة المحتفظ بها، أو استبعد مركز التكلفة أو حساباته أو هذه التواريخ من التوزيع المؤقت.
 "{0} {1}: {2} of {3}, {4} to {5}",{0} {1}: {2} من {3}، من {4} إلى {5}
 (you may not read it),(ليست لديك صلاحية قراءته)
 part of the cost,جزء من التكلفة
