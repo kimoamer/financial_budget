@@ -24,6 +24,8 @@ Run `bench migrate`.
   the plan of the line over the plan of its base in the same column. Without a plan or with a base of zero it is empty.
 
 ### Fixed
+- *New Version* and *Test the Baselines* of an approved *Plan Version* work for who prepared the plan. They were refused to
+  everyone without the right to submit, because Frappe asks that right for the page's copy of an approved document.
 - A new group on a customer's card changed the details of a released plan and its fingerprint, and a plan that was not
   released yet was refused because "the details changed" (FB-04, INT-02). ERPNext writes the group into every document that
   links both, so *Revenue Plan Detail* keeps it as text now. It still follows a new name of the group, and a user limited to

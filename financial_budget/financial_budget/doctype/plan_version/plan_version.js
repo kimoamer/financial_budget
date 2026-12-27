@@ -94,6 +94,12 @@ function shares_html(found) {
 		__("Now"), __("After"), __("Change"), __("Basis or Reason")], rows)}`;
 }
 
+// An approved plan is called by its name: for the page's copy of it Frappe asks the right to submit, which who
+// prepared the plan does not have. The method checks what it needs itself.
+const call_plan = (frm, method) => frm.doc.docstatus === 0
+	? frm.call({ method, doc: frm.doc, freeze: true })
+	: frappe.call({ method: "run_doc_method", args: { dt: frm.doctype, dn: frm.docname, method }, freeze: true });
+
 frappe.ui.form.on("Plan Version", {
 	setup(frm) {
 		const accounts = () => ({ filters: { company: frm.doc.company, root_type: ["in", ["Income", "Expense"]] } });
@@ -149,7 +155,7 @@ frappe.ui.form.on("Plan Version", {
 				}
 			});
 			frm.add_custom_button(__("New Version"), () => {
-				frm.call({ method: "new_version", doc: frm.doc, freeze: true })
+				call_plan(frm, "new_version")
 					.then(({ message }) => frappe.set_route("Form", "Plan Version", message));
 			});
 		}
@@ -316,7 +322,7 @@ frappe.ui.form.on("Plan Version", {
 	},
 
 	test_baselines(frm) {
-		frm.call({ method: "compare_baselines", doc: frm.doc, freeze: true }).then(({ message }) => {
+		call_plan(frm, "compare_baselines").then(({ message }) => {
 			const rows = Object.entries(message.error).map(([method, error]) => {
 				const amount = error === null ? __("Not enough closed months") : format_currency(error, frm.doc.currency);
 				const share = error === null || !message.size ? "" : `${((error / message.size) * 100).toFixed(1)}%`;
