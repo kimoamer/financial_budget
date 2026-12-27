@@ -5,7 +5,19 @@ one, and a change that breaks stored data or the exchange contract the first.
 
 ## 0.10.0 - 2026-12-27
 
+Run `bench migrate`: three fields are added, and no document is changed.
+
+### Added
+- A Plan Version keeps the financial statement it was approved with, and a release is read with it: template, lines,
+  rules, signs and the cost centers of each reporting column. See *The statement of a release* in `docs/PLANNING.md`.
+- A plan is not approved when its statement changed since the review, and not released when it changed since the approval.
+- `financial_budget.api.classification_v1.read_classification`, for an app that puts actual amounts beside a release.
+- The filter *As Published by Plan Release* in Advanced Profit and Loss.
+- A release from before this version says *Legacy Unverified*. Its figures and fingerprints are not changed.
+
 ### Fixed
+- The mapping of today moved the amounts entered by hand of a plan that was already released, while the amounts of the
+  Revenue Budget stayed on their lines.
 - **Share Administration Costs** stored one cost twice when two assumptions name the same account and cost center, one
   for January and one for February, say: the file made for each had the months of both. Such a file now has the months
   of its own assumption. An import that would share the cost of a month under a second key is refused and names both. It

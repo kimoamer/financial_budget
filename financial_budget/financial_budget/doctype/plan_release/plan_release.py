@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from financial_budget.financial_budget import planning, release, revenue_plan
+from financial_budget.financial_budget import classification, planning, release, revenue_plan
 from financial_budget.financial_budget.doctype.plan_version.plan_version import check_whole_ledger
 
 IN_REQUEST = 200  # more Budgets than this are written by a background job
@@ -38,6 +38,11 @@ class PlanRelease(release.Reviewed):
 			limits.problems.append(
 				_("{0} is a forecast, and a forecast does not change the limits").format(plan.name)
 			)
+		if plan.docstatus == 1:
+			found = classification.problems(plan)
+			if found is None:
+				limits.gap(["classification", plan.name], classification.unverified(plan.name))
+			limits.problems += found or []
 		if self.previous_release and self.plan_version == frappe.db.get_value(
 			"Plan Release", self.previous_release, "plan_version"
 		):

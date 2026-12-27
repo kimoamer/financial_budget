@@ -66,13 +66,36 @@ ERPNext checks a limit.
 - Cost of goods sold, valuation, stock adjustment and rounding accounts get a Budget of their own whose action is
   *Ignore*, whatever the release says: sales and production post them, so a limit would refuse a delivery.
 - ERPNext Budgets are positive. A deduction is entered positive when the company's sign policy reads it as one.
-- The release stops when: the plan is not approved or a newer version is; the closed months changed since the
-  approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
+- The release stops when: the plan is not approved or a newer version is; the closed months or the financial statement
+  changed since the approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
 - The saved Budgets are read back and compared with the plan month by month before anything takes effect.
 - A plan with the Revenue Budget is compared to the cent, and any difference stops the release. A Budget with yearly
   limits only, or on a cost center above, stops it too.
 - There is one active release for each company and year. Its Budgets cannot be cancelled on their own.
 - Over 200 Budgets are written by a background job.
+
+### The statement of a release
+
+Since 0.10.0 a Plan Version keeps the financial statement it was approved with (`classification.py`): the template with
+its lines, the policies, the rules and signs of the P&L accounts, the line of each account and cost center of the plan,
+and every cost center in each reporting column. It has no amounts and no customers; the plan and its details are named by
+their fingerprints.
+
+- It is taken on the server at every save, and again at the approval. When the template, a policy, a rule, a line or a
+  column changed since the plan was sent for review, the approval is refused; since the approval, the release is
+  *Blocked*, and it names what changed. A new account or cost center, and a rule for one, change nothing.
+- *Classification Snapshot* is of permission level 1, which no role has: it is in no form, list, export or history.
+  *Classification Digest* proves it. A copy that is not the one that was released is a conflict, and nothing is read.
+- `read_released_plan` puts every amount on the line it was approved with. The fields of epm.v1 are the same.
+- `financial_budget.api.classification_v1.read_classification` (epm.classification.v1) gives another app the lines of
+  its actual amounts on the same day's rules. An account or a cost center made later has no line in them.
+- *Advanced Profit and Loss* has the filter *As Published by Plan Release*: plan, actual, last year and columns, all as
+  the release was published, also for one that was replaced. Without it the report is on today's mapping and the
+  Budgets in force, as before.
+- A release from before 0.10.0 has no copy. It is never made up afterwards: the release says *Legacy Unverified*, its
+  fingerprints and figures stay, and amounts entered by hand are on the lines of today's mapping, as they were read
+  until now. A plan approved before the update can be released after someone accepts this with a reason.
+- An account that is renamed after the approval is another account to the copy.
 
 ## Planning Schedule
 

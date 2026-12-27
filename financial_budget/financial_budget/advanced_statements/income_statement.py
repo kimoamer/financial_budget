@@ -104,9 +104,17 @@ def build(filters):
 			frappe.PermissionError,
 		)
 	view_mode = f.get("reporting_view")
+	published = as_published(f) if f.get("plan_release") else None
+	kept = published and published.mapping  # None too for a release from before its statement was kept
 	if view_mode:  # Default View / Full Scope: the scope comes from the mapping or the whole company
-		f = rv.effective_filters(f, get_mapping_doc(f.company) if f.get("company") else None)
+		f = rv.effective_filters(
+			f, kept.doc if kept else get_mapping_doc(f.company) if f.get("company") else None
+		)
+	if published:
+		f.allocation_view = ta.ORIGINAL
 	slices = scope.resolve(f)
+	if published and [s.company for s in slices] != [published.company]:
+		frappe.throw(_("{0} is a release of {1} only").format(f.plan_release, published.company))
 	view_notes = rv.narrow(slices, f)
 	for s in slices:  # GL is read directly (and by ERPNext's P&L for the check): company-level access
 		reason = readers.source_restriction("GL Entry", s.company, handled=("Cost Center",))
@@ -130,7 +138,7 @@ def build(filters):
 	one_month = _month_of(from_date, months) == _month_of(to_date, months)
 	notes = [n for s in slices for n in s.notes] + view_notes
 	labels = {}  # group key -> (sort key, text)
-	columns = rv.for_report(slices, dimension, labels, notes)
+	columns = rv.for_report(slices, dimension, labels, notes, kept.doc if kept else None)
 	fy_differs = len(slices) > 1 and scope.check_fiscal_years(
 		slices, fiscal_year, "Month" if one_month else "Range", from_date, notes
 	)
@@ -143,7 +151,7 @@ def build(filters):
 	ly_range = (ly_of(from_date), ly_of(to_date, True)) if ly_of else None
 	ranges = {"actual": [(b.from_date, b.to_date) for b in buckets]}
 	ranges["ly"] = [(ly_of(a), ly_of(b, True)) for a, b in ranges["actual"]] if ly_of else []
-	definition = _definition(slices)
+	definition = kept.definition if kept else _definition(slices)
 
 	def in_period(key, bucket):
 		"""Column of group `key` in period `bucket`: groups in their order, each with its periods."""
@@ -167,8 +175,9 @@ def build(filters):
 		if reasons:
 			show_plan = None
 			notes.append(_("Plan is hidden: {0}.").format("; ".join(sorted(set(reasons)))))
+	released = _released_rows(f, ranges["actual"], notes) if published and show_plan else None
 	for order, s in enumerate(slices):
-		mapping = Mapping(s.company, definition=definition)
+		mapping = kept or Mapping(s.company, definition=definition)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
 		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
 		ctx_sign.append((s.company, resolver.mode))
@@ -239,13 +248,17 @@ def build(filters):
 				via=via(key, "ly"),
 			)
 		if show_plan:
-			plan, flags, plan_source = _plan(s, ranges["actual"], mapping, resolver, notes, by_account, a)
+			plan, flags, plan_source = (
+				_released_plan(s, released)
+				if published
+				else _plan(s, ranges["actual"], mapping, resolver, notes, by_account, a)
+			)
 			for key, amount in plan.items():
 				account, cc, code, unallocated, bucket, share = key
 				# a share is classified like in _plan: on its source under the Source basis
 				res = mapping.resolve_share(account, cc, share[0] if share else None)
-				if code != res.code:
-					res = frappe._dict(res, code=code, status="Unallocated Plan")
+				if code != res.code:  # a published amount keeps the line of its release
+					res = frappe._dict(res, code=code, status=res.status if published else "Unallocated Plan")
 				_put(
 					books,
 					group(cc, bucket),
@@ -276,6 +289,7 @@ def build(filters):
 					show_plan,
 					ranges["actual"],
 					bucket_of,
+					released,
 				)
 			)
 		if a:
@@ -376,7 +390,28 @@ def build(filters):
 		total_scope=_("Full Company") if all(s.cost_centers is None for s in slices) else _("Selected Scope"),
 		column_labels=[labels[g][1] for g in groups],
 	)
-	if view_mode or columns:  # what the columns and the total cover, also in the export
+	if published:
+		ctx.classification_basis = (
+			_("As Published by {0}").format(f.plan_release)
+			if kept
+			else _("Legacy Unverified: {0} is shown with today's classification").format(f.plan_release)
+		)
+		notes.insert(0, ctx.classification_basis)
+		later = sorted({d.account for d in total.details.values() if kept and kept.is_later(d.account)})
+		places = sorted(
+			{
+				d.cost_center
+				for d in total.details.values()
+				if kept and d.cost_center and d.cost_center not in kept.cost_centers
+			}
+		)
+		if later or places:
+			notes.append(
+				_("Made after the plan was approved, so unclassified in this view: {0}").format(
+					", ".join(later + places)
+				)
+			)
+	if view_mode or columns or published:  # what the columns and the total cover, also in the export
 		rows.insert(0, rv.disclosure_row(ctx))
 	check = _merge_checks(checks)
 	coverage = set(plan_flags.values()) | {d.plan_status for d in total.details.values() if d.plan_status}
@@ -458,7 +493,20 @@ def _put(
 				book.unclassified["conflict"] += abs(amount)
 
 
-def _reference(books, s, members, column, mapping, resolver, posted, ly_posted, show_plan, ranges, bucket_of):
+def _reference(
+	books,
+	s,
+	members,
+	column,
+	mapping,
+	resolver,
+	posted,
+	ly_posted,
+	show_plan,
+	ranges,
+	bucket_of,
+	released=None,
+):
 	"""Reference columns: a copy of their members' own amounts as posted and budgeted, before any
 	temporary allocation, in their own groups only (column(cost center, period) -> group key). The
 	regular scope, totals, plan flags and checks are computed without it. Returns their plan flags."""
@@ -476,7 +524,11 @@ def _reference(books, s, members, column, mapping, resolver, posted, ly_posted, 
 	if not show_plan:
 		return {}
 	part = scope.Slice(s, cost_centers=set(members), unassigned=False)
-	plan, flags, _source = _plan(part, ranges, mapping, resolver, [], by_account)
+	plan, flags, _source = (
+		_released_plan(part, released)
+		if released is not None
+		else _plan(part, ranges, mapping, resolver, [], by_account)
+	)
 	for (account, cc, code, unallocated, bucket, _share), amount in plan.items():
 		res = mapping.resolve(account, cc)
 		if code != res.code:
@@ -607,6 +659,62 @@ def _ly_dates(company, fiscal_year, months, to_date, fy_differs, notes):
 		return min(add_days(ly_start, date_diff(day, start)), ly_stop)
 
 	return ly_of
+
+
+def as_published(f):
+	"""The release of the filter with the statement it was published with. The whole plan is read, so the reader must be
+	one who may see it; a release whose copy or limits are not what was written is refused."""
+	from financial_budget.api.classification_v1 import CONFLICT, read_classification
+
+	if not f.get("company"):
+		frappe.throw(_("Select a company for the Plan Release."))
+	if f.get("allocation_view") == ta.ALLOCATED:
+		frappe.throw(_("A plan is published before any temporary allocation. Choose Original Cost Centers."))
+	found = read_classification(f.company, f.plan_release)
+	if found.status == CONFLICT:
+		frappe.throw(
+			_("The statement lines kept with {0} are not the ones it was released with").format(
+				found.plan_version
+			)
+		)
+	return found
+
+
+def _released_rows(f, ranges, notes):
+	"""The amounts of the release as they were approved, for each range, from the plan and not from the Budgets in
+	force."""
+	from financial_budget.api.epm_v1 import read_released_plan
+
+	out = []
+	for start, end in ranges:
+		found = read_released_plan(
+			f.company,
+			start,
+			end,
+			f.plan_release,
+			finance_book=f.get("finance_book") or None,
+			include_default_book_entries=bool(f.get("include_default_book_entries")),
+		)
+		if found["status"] in ("CONFLICT", "PARTIAL"):
+			reasons = [issue["message"] for issue in found["issues"] if issue["severity"] == "ERROR"]
+			frappe.throw("<br>".join(reasons), title=_("There is no plan to compare with"))
+		notes += [issue["message"] for issue in found["issues"] if issue["message"] not in notes]
+		out.append([row for row in found["rows"] if row["layer"] == "POSTING"])
+	return out
+
+
+def _released_plan(s, released):
+	"""The same in the shape of _plan, for the cost centers of the slice."""
+	out, flags = {}, {}
+	for i, rows in enumerate(released):
+		for row in rows:
+			center = row["original_cost_center"]
+			if not s.includes(center):
+				continue
+			key = (row["account"], center, row["statement_line"], False, i, ())
+			out[key] = out.get(key, 0.0) + flt(row["signed_base_amount"])
+			_flag(flags, (row["account"], center or OUTSIDE), PLANNED)
+	return out, flags, {}
 
 
 def _definition(slices):

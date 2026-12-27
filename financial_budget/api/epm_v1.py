@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, date_diff, flt, formatdate, getdate
 
-from financial_budget.financial_budget import planning, release, revenue_plan
+from financial_budget.financial_budget import classification, planning, release, revenue_plan
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 
 SCHEMA = "epm.v1"
@@ -50,6 +50,9 @@ def read_released_plan(
 	replaced or reversed; CONFLICT, a limit changed after the release, and no rows; PARTIAL, part of what
 	was asked cannot be given, and `issues` says which.
 
+	The statement line of an amount is the one the plan was approved with. A release from before that was kept says so
+	(CLASSIFICATION_UNVERIFIED): what was entered by hand in it is on the line of today's mapping.
+
 	`manifest` names the plan and, for each month, the documents of Revenue Budget it was applied from. A reader
 	that has other documents in front of it must not put these shares beside them."""
 	if view not in VIEWS:
@@ -58,6 +61,7 @@ def read_released_plan(
 	plan = frappe.get_doc("Plan Version", doc.plan_version)
 	reader = Released(doc, plan, getdate(period_start), getdate(period_end))
 	reader.check_book(finance_book, include_default_book_entries)
+	reader.check_classification()
 	reader.check_limits()
 	if not reader.conflict:
 		reader.read()
@@ -103,7 +107,9 @@ class Released:
 	def __init__(self, doc, plan, start, end):
 		self.doc, self.plan, self.start, self.end = doc, plan, start, end
 		self.limits = release.Limits(plan, doc.monthly_limits == "Every Month")
-		self.digits, self.mapping = self.limits.digits, Mapping(doc.company)
+		self.digits = self.limits.digits
+		self.kept = classification.published(plan) if classification.is_whole(plan, doc) else None
+		self.mapping = self.kept or Mapping(doc.company)
 		self.rows, self.issues, self.conflict = [], [], False
 		year = self.limits.year
 		if start > end or start < getdate(year.year_start_date) or end > getdate(year.year_end_date):
@@ -157,6 +163,19 @@ class Released:
 					"The plan is for the entries of the default finance book, so it cannot be compared with this one"
 				),
 			)
+
+	def check_classification(self):
+		if not classification.is_whole(self.plan, self.doc):
+			self.conflict = True
+			self.issue(
+				"CLASSIFICATION_CHANGED",
+				"ERROR",
+				_("The statement lines kept with {0} are not the ones it was released with").format(
+					self.plan.name
+				),
+			)
+		elif not self.kept:
+			self.issue("CLASSIFICATION_UNVERIFIED", "WARNING", classification.unverified(self.doc.name))
 
 	def check_limits(self):
 		"""The Budgets in force must still be the ones that were read back when they were written."""
@@ -224,7 +243,7 @@ class Released:
 		for row in details:
 			self.rows.append(self.detail(row))
 		self.check_details(lines, posted)
-		self.check_mapping(details)
+		self.check_mapping()
 		if posted and not shared:
 			self.issue(
 				"ADMIN_NOT_SHARED", "WARNING", _("No administration cost was shared between the items")
@@ -350,12 +369,13 @@ class Released:
 				_("The details of {0} are not the plan any more").format(self.plan.name),
 			)
 
-	def check_mapping(self, details):
+	def check_mapping(self):
+		today = Mapping(self.doc.company) if self.kept else self.mapping
 		moved = {
-			row.account
-			for row in details
-			if row.layer == revenue_plan.POSTING
-			and self.mapping.resolve(row.account, row.original_cost_center).code != row.statement_line
+			row["account"]
+			for row in self.rows
+			if row["layer"] == revenue_plan.POSTING
+			and today.resolve(row["account"], row["original_cost_center"]).code != row["statement_line"]
 		}
 		if moved:
 			self.issue(

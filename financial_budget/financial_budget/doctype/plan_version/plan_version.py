@@ -1,10 +1,12 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, cint, flt, formatdate, getdate, now_datetime
 
 from financial_budget import __version__
-from financial_budget.financial_budget import planning, revenue_plan
+from financial_budget.financial_budget import classification, planning, revenue_plan
 from financial_budget.financial_budget.advanced_statements import readers
 
 LINE = "Plan Line Item"
@@ -52,6 +54,7 @@ class PlanVersion(Document):
 		self.total_income, self.total_expense = plan.total("Income"), plan.total("Expense")
 		self.profit = self.total_income - self.total_expense
 		self.system_profit = plan.total("Income", adjusted=False) - plan.total("Expense", adjusted=False)
+		self.keep_classification(before, plan)
 		self.versions = f"frappe {frappe.__version__}, erpnext {frappe.get_attr('erpnext.__version__')}, financial_budget {__version__}"
 		if self._action == "submit":
 			self.check_approval(before, plan, fingerprint)
@@ -61,6 +64,29 @@ class PlanVersion(Document):
 			plan.problems += revenue_plan.check_source(self)
 			self.check_ready(plan)
 			self.status = "Under Review"
+
+	def keep_classification(self, before, plan):
+		"""The statement of today for this plan, whatever the browser sent. It is written beside the document, so that
+		the history of the form, which every reader gets, has no copy of it."""
+		found = classification.take(self, plan.lines)
+		self.kept = classification.pack(found)
+		self.classification_snapshot = before.classification_snapshot if before else None
+		self.classification_digest = planning.digest(self.kept)
+		if self._action != "submit" or not before:
+			return
+		if not before.classification_snapshot:
+			frappe.throw(
+				_(
+					"The plan was sent for review before its statement lines were kept with it. Send it for review again."
+				)
+			)
+		if changes := classification.differences(json.loads(before.classification_snapshot), found):
+			frappe.throw(
+				_(
+					"The financial statement changed since the plan was sent for review: {0}. Send it for review again."
+				).format("; ".join(changes)),
+				title=_("The plan is out of date"),
+			)
 
 	def check_dates(self):
 		year = frappe.get_cached_doc("Fiscal Year", self.fiscal_year)
@@ -232,6 +258,9 @@ class PlanVersion(Document):
 	def on_update(self):
 		if self.docstatus == 0 and self.lines is not None:
 			self.write_lines()
+		frappe.db.set_value(
+			self.doctype, self.name, classification.SNAPSHOT, self.kept, update_modified=False
+		)
 
 	def write_lines(self):
 		frappe.db.delete(LINE, {"plan_version": self.name})

@@ -366,6 +366,7 @@ def publish(release, limits):
 		{
 			"limits_fingerprint": limits_fingerprint(held, limits.digits),
 			"detail_fingerprint": limits.plan.get("detail_fingerprint"),
+			"classification_digest": limits.plan.get("classification_digest"),
 		},
 		update_modified=False,
 	)

@@ -1319,3 +1319,26 @@ Sales Return,مرتجع مبيعات,Revenue Budget Mapping
 The shares of these administration costs do not lead to their own cost in {0}: {1},حصص مصروفات الإدارة التالية لا تصل إلى مصروفها الأصلي في {0}: {1}
 "{0}, {1}, {2}: one cost is shared once, and here it is under {3}","{0}، {1}، {2}: التكلفة الواحدة تُوزَّع مرة واحدة، وهي هنا تحت {3}"
 {0}. Import the shares of one of them again,{0}. أعد استيراد أنصبة واحدة منها
+the policies of the Financial Statement Mapping,سياسات ربط القوائم المالية
+the reporting columns,أعمدة التقرير
+"{0} was approved before its statement lines were kept (Legacy Unverified): amounts entered by hand are on the lines of today's mapping, which may not be the ones that were published",{0} اعتُمد قبل حفظ بنود القائمة معه (إصدار قديم غير مُثبت): المبالغ المدخلة يدويًا تظهر على بنود الربط الحالي، وقد لا تكون البنود التي نُشرت بها
+Made after the plan was approved,أُنشئ بعد اعتماد الخطة
+"the statement template was {0}, version {1}, and is {2}, version {3}",كان قالب القائمة {0} إصدار {1}، وأصبح {2} إصدار {3}
+the lines of these amounts: {0},بنود هذه المبالغ: {0}
+The statement lines kept with {0} were changed,بنود القائمة المحفوظة مع {0} تغيّرت
+"The financial statement changed after the plan was approved: {0}. Make a new version and review it, or put the mapping back",تغيّرت القائمة المالية بعد اعتماد الخطة: {0}. أنشئ نسخة جديدة وراجعها، أو أعد الربط كما كان
+the rules of these accounts: {0},قواعد هذه الحسابات: {0}
+The plan was sent for review before its statement lines were kept with it. Send it for review again.,أُرسلت الخطة للمراجعة قبل حفظ بنود القائمة معها. أرسلها للمراجعة مرة أخرى.
+The financial statement changed since the plan was sent for review: {0}. Send it for review again.,تغيّرت القائمة المالية منذ إرسال الخطة للمراجعة: {0}. أرسلها للمراجعة مرة أخرى.
+Classification Snapshot,لقطة التصنيف
+Classification Digest,بصمة التصنيف
+Approved Classification Digest,بصمة التصنيف المعتمد
+The statement lines kept with {0} are not the ones it was released with,بنود القائمة المحفوظة مع {0} ليست البنود التي نُشرت بها
+Select a company for the Plan Release.,اختر شركة لإصدار الخطة.
+A plan is published before any temporary allocation. Choose Original Cost Centers.,تُنشر الخطة قبل أي توزيع مؤقت. اختر مراكز التكلفة الأصلية.
+{0} is a release of {1} only,{0} إصدار خاص بالشركة {1} فقط
+As Published by {0},كما نُشر في {0}
+Legacy Unverified: {0} is shown with today's classification,إصدار قديم غير مُثبت: يُعرض {0} بالتصنيف الحالي
+There is no plan to compare with,لا توجد خطة للمقارنة
+"Made after the plan was approved, so unclassified in this view: {0}",أُنشئ بعد اعتماد الخطة، لذلك يظهر غير مصنف في هذا العرض: {0}
+As Published by Plan Release,كما نُشر في إصدار الخطة
