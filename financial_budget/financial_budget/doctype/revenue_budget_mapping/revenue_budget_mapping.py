@@ -38,6 +38,11 @@ UNKNOWN = {
 }
 
 
+def asks(rule):
+	"""What the rule asks for. ERPNext writes the new group of a customer into a rule for that customer, which does not look at it."""
+	return [None if f == "match_customer_group" and rule.customer else rule.get(f) or None for f in MATCH]
+
+
 class RevenueBudgetMapping(Document):
 	"""Where one kind of amount of the approved revenue plan goes: account and cost center.
 
@@ -66,7 +71,7 @@ class RevenueBudgetMapping(Document):
 		if self.enabled:
 			self.check_twins()
 		before = self.get_doc_before_save()
-		if not before or any((self.get(f) or None) != (before.get(f) or None) for f in MATCH):
+		if not before or asks(self) != asks(before):
 			self.revision = cint(before and before.revision) + 1
 
 	def check_months(self):
@@ -105,6 +110,7 @@ class RevenueBudgetMapping(Document):
 				"match_customer_group",
 				"customer",
 			)
+			if not (f == "match_customer_group" and self.customer)
 		}
 		others = frappe.get_all(
 			self.doctype,

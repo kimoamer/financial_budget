@@ -183,6 +183,7 @@ doc_events = {
 	},
 	# a result prepared under the access of before is not shown again
 	"User Permission": dict.fromkeys(("after_insert", "on_update", "on_trash"), _ACCESS + "limits_changed"),
+	"Customer Group": {"after_rename": "financial_budget.financial_budget.revenue_plan.group_renamed"},
 	# configured reporting columns expand on the cost center tree
 	"Cost Center": {
 		event: "financial_budget.financial_budget.advanced_statements.reporting_view.cost_center_changed"

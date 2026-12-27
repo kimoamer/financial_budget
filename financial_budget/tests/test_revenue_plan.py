@@ -1129,6 +1129,58 @@ class TestReleasedPlan(RevenueCase):
 		)
 		self.assertEqual(self.read()["status"], "CONFLICT")
 
+	def test_another_group_of_a_customer_does_not_change_the_release(self):
+		"""ERPNext writes the new group of a customer into every document that links both. What was released is not one of
+		them, nor is a plan that waits for its approval, nor a rule for that customer."""
+		buyer = frappe.get_doc("Customer", NORTH)
+		groups = [
+			frappe.get_doc(
+				doctype="Customer Group", customer_group_name=name, parent_customer_group="All Customer Groups"
+			)
+			.insert()
+			.name
+			for name in ("FSP Shops", "FSP Schools")
+		]
+		buyer.update({"customer_group": groups[0]})
+		buyer.save()
+		for row in self.source.rows:
+			if row["customer"] == NORTH:
+				row["customer_group"] = groups[0]
+		one = rule("Line Discount", "4101", "S02", customer=NORTH)
+		waiting = frappe.get_doc("Plan Version", plan(scenario="Another").name)
+		apply(waiting)
+		waiting.reload()
+		approve(waiting)
+		release = limits(waiting)
+		release.submit()
+		draft = plan(scenario="Draft")
+		apply(draft)
+
+		def seen():
+			found = read_released_plan(COMPANY, JAN, "2027-01-31", release.name)
+			return (
+				found["status"],
+				found["fingerprint"],
+				{r["customer_group"] for r in found["rows"] if r["customer"] == NORTH},
+				revenue_plan.check_source(frappe.get_doc("Plan Version", draft.name)),
+				frappe.db.get_value(one.doctype, one.name, ["match_customer_group", "revision"]),
+			)
+
+		before = seen()
+		self.assertEqual(before[2], {groups[0]})
+		self.assertEqual(before[3], [])
+		buyer.reload()
+		buyer.update({"customer_group": groups[1]})
+		buyer.save()
+		self.assertEqual(seen()[:3], before[:3])
+		self.assertEqual(seen()[3], [])
+		one.reload()
+		one.save()
+		self.assertEqual(one.revision, before[4][1])
+		# a new name of the group is followed, as Frappe does for the other groups
+		frappe.rename_doc("Customer Group", groups[0], "FSP Colleges", force=True)
+		self.assertEqual(seen()[2], {"FSP Colleges"})
+
 	def test_finance_book(self):
 		frappe.get_doc(doctype="Finance Book", finance_book_name="FSP Tax").insert()
 		self.assertEqual(self.read(finance_book="FSP Tax")["status"], "PARTIAL")

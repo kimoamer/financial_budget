@@ -49,6 +49,10 @@ WHOLE_LEDGER = {
 	"Cash Plan Line",
 }
 
+# ERPNext writes the new group of a customer into every document that links both. A plan keeps the group of the day it was
+# made, so there it is a text, and Frappe does not limit by a text
+KEPT_AS_TEXT = {"Customer Group": "customer_group"}
+
 
 def parties():
 	"""What a ledger entry can be of. Not an employee: ERPNext limits the user of every employee to their own
@@ -67,6 +71,15 @@ def hidden_limits(user=None, doctypes=()):
 		for doctype in {*SALES, *parties()} & set(limits)
 		if any(not e.get("applicable_for") or e.get("applicable_for") in where for e in limits[doctype])
 	)
+
+
+def allowed(user, doctype, where):
+	"""The names of the doctype that the user is limited to in the documents of `where`, for a query."""
+	return [
+		frappe.db.escape(e.doc, percent=False)
+		for e in get_user_permissions(user)[doctype]
+		if e.get("applicable_for") in (None, "", where)
+	]
 
 
 def limits(user=None):
@@ -108,9 +121,13 @@ def query_conditions(user=None, doctype=None):
 		return "1=0" if found else ""
 	# a detail names its customer and item, and Frappe leaves out those of others. It keeps the ones that name none, and those are totals
 	fields = {f.options: f.fieldname for f in frappe.get_meta(DETAIL).get_link_fields()}
-	if not set(found) <= set(fields):
+	if not set(found) <= {*fields, *KEPT_AS_TEXT}:
 		return "1=0"
-	return " and ".join(f"ifnull(`tab{DETAIL}`.`{fields[d]}`, '') != ''" for d in found)
+	conditions = [f"ifnull(`tab{DETAIL}`.`{(fields | KEPT_AS_TEXT)[d]}`, '') != ''" for d in found]
+	for doctype in set(found) - set(fields):
+		if own := allowed(user, doctype, DETAIL):
+			conditions.append(f"ifnull(`tab{DETAIL}`.`{KEPT_AS_TEXT[doctype]}`, '') in ({', '.join(own)})")
+	return " and ".join(conditions)
 
 
 def has_permission(doc, ptype=None, user=None):

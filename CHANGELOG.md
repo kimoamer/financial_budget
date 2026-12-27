@@ -24,6 +24,10 @@ Run `bench migrate`.
   the plan of the line over the plan of its base in the same column. Without a plan or with a base of zero it is empty.
 
 ### Fixed
+- A new group on a customer's card changed the details of a released plan and its fingerprint, and a plan that was not
+  released yet was refused because "the details changed" (FB-04, INT-02). ERPNext writes the group into every document that
+  links both, so *Revenue Plan Detail* keeps it as text now. It still follows a new name of the group, and a user limited to
+  a group still sees its details only. A rule for one customer is not a new version either when the customer's group changes.
 - An install asked `api.github.com` who owns ERPNext and stopped where that address is closed (INT-03, D-10). It names the
   owner itself now.
 - The message of the *Advanced Profit and Loss* called every company Deterministic, whatever its setting (FB-05, D-17). It

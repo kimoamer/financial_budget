@@ -1309,6 +1309,11 @@ def routing_rules(plan_version):
 	)
 
 
+def group_renamed(doc, method, old, new, merge=False):
+	"""The group of a customer is kept as text (access.KEPT_AS_TEXT). It follows a new name, as the links beside it do."""
+	frappe.db.set_value(DETAIL, {"customer_group": old}, "customer_group", new, update_modified=False)
+
+
 def check_source(doc):
 	"""What changed in the source, its mapping or the stored details since they were applied. A list of texts;
 	reading fails here as it does in a preview, so a plan whose source cannot be read is not approved."""

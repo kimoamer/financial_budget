@@ -136,6 +136,19 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 		frappe.set_user(self.limited("fsp-percent@example.com", Customer=PERCENT))
 		self.assertEqual(frappe.get_list("Revenue Plan Detail"), [])
 
+	def test_details_of_the_own_group_of_customers_only(self):
+		"""The group a detail keeps is the one of the day it was planned, written as text."""
+		group = frappe.get_doc(
+			doctype="Customer Group", customer_group_name="FSP 5% Own", parent_customer_group="All Customer Groups"
+		).insert()
+		frappe.db.set_value("Revenue Plan Detail", {"customer": NORTH}, "customer_group", group.name)
+		frappe.set_user(self.limited("fsp-group@example.com", Customer_Group=group.name))
+		rows = frappe.get_list("Revenue Plan Detail", fields=["name", "customer"], limit_page_length=0)
+		self.assertEqual({r.customer for r in rows}, {NORTH})
+		self.assertTrue(frappe.has_permission("Revenue Plan Detail", doc=rows[0].name))
+		other = frappe.db.get_value("Revenue Plan Detail", {"customer": CUSTOMERS[1]})
+		self.assertFalse(frappe.has_permission("Revenue Plan Detail", doc=other))
+
 	def test_whoever_may_sees_the_same_figures(self):
 		"""No limit, a limit to this company, one for documents that have no part in these figures, and the own
 		employee record, which ERPNext gives to the user of every employee."""
