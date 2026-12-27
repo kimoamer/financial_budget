@@ -1,7 +1,10 @@
 """Shares of an administration cost between the items of the revenue plan. For analysis only.
 
 The cost itself is one assumption of the plan, with a key. A file gives its share of each item in a month, and
-they must add up to it. They are kept as details of the layer ADMIN_ANALYTIC, which never reach a Budget."""
+they must add up to it. They are kept as details of the layer ADMIN_ANALYTIC, which never reach a Budget.
+
+What is shared is the amount of an account and a cost center in a month, and it is shared once, whatever number of
+assumptions name that account and cost center."""
 
 import csv
 import io
@@ -31,6 +34,51 @@ def root_key(source_key, start):
 	return f"FB|{source_key}|{cstr(start)}"
 
 
+def rows_of(content, columns, optional, error):
+	"""(line, row) of a file whose first row names these columns. What cannot be read is told to `error`."""
+	reader = csv.DictReader(io.StringIO(cstr(content).lstrip("\ufeff")))
+	names = [cstr(n).strip() for n in reader.fieldnames or []]
+	if set(columns) - set(names) or set(names) - {*columns, *optional} or len(names) != len(set(names)):
+		return error(
+			0,
+			_("The first row must have these columns: {0}. Optional: {1}").format(
+				", ".join(columns), ", ".join(optional)
+			),
+		)
+	reader.fieldnames = names
+	for raw in reader:
+		if None in raw or None in raw.values():
+			error(reader.line_num, _("it does not have the columns of the first row"))
+			continue
+		row = frappe._dict({k: v.strip() for k, v in raw.items()})
+		row.sales_channel = revenue_plan.channel(row.sales_channel)
+		if any(row.values()):
+			yield reader.line_num, row
+
+
+def sales_of(rows, row):
+	"""The rows of a month's sales, and of their cost, that a line of a file speaks of."""
+	return [
+		r
+		for r in rows
+		if r.item_code == row.item_code
+		and all(not row.get(f) or r[f] == row[f] for f in ("customer", "sales_channel", "sales_row_id"))
+	]
+
+
+def identity(rows, row):
+	"""(the sale of the customer or empty, a row that says what the item is, whether it is that one sale).
+
+	The customer comes from the file, or from the sale it names; one item with one customer proves nothing."""
+	mine = []
+	if row.item_code and (row.customer or row.sales_row_id):
+		mine = [r for r in sales_of(rows, row) if r.event == "SALES_GROSS"]
+	# what the item is comes from its sales: the cost of goods sold does not say its product center
+	own = sorted((r for r in rows if r.item_code == row.item_code), key=lambda r: r.event != "SALES_GROSS")
+	empty = frappe._dict()
+	return next(iter(mine), empty), next(iter(mine or own), empty), len(mine) == 1
+
+
 class File:
 	"""The rows of a file, checked against the plan. Nothing is written."""
 
@@ -41,32 +89,17 @@ class File:
 		self.sales = {}
 		for r in revenue_plan.details(self.doc.name, layer=POSTING, event=("in", ["SALES_GROSS", "COGS"])):
 			self.sales.setdefault(cstr(r.period_start), []).append(r)
+		self.replaced = []  # (key, month) of shares whose place the file takes, beside its own
 		self.read(content)
+		self.check_once()
 		self.check_totals()
 
 	def error(self, line, text):
 		self.errors.append(_("Line {0}: {1}").format(line, text) if line else text)
 
 	def read(self, content):
-		reader = csv.DictReader(io.StringIO(cstr(content).lstrip("\ufeff")))
-		names = [cstr(n).strip() for n in reader.fieldnames or []]
-		if set(COLUMNS) - set(names) or set(names) - {*COLUMNS, *OPTIONAL} or len(names) != len(set(names)):
-			return self.error(
-				0,
-				_("The first row must have these columns: {0}. Optional: {1}").format(
-					", ".join(COLUMNS), ", ".join(OPTIONAL)
-				),
-			)
-		reader.fieldnames, seen = names, set()
-		for raw in reader:
-			line = reader.line_num
-			if None in raw or None in raw.values():
-				self.error(line, _("it does not have the columns of the first row"))
-				continue
-			row = frappe._dict({k: v.strip() for k, v in raw.items()})
-			row.sales_channel = revenue_plan.channel(row.sales_channel)
-			if not any(row.values()):
-				continue
+		seen = set()
+		for line, row in rows_of(content, COLUMNS, OPTIONAL, self.error):
 			before = len(self.errors)
 			amount = self.check_row(line, row)
 			if (row.admin_source_key, row.share_id) in seen or not row.share_id:
@@ -107,15 +140,7 @@ class File:
 				line, _("it was prepared for {0}, and the plan has {1}").format(row.rb_revision, wanted)
 			)
 		if row.item_code:
-			known = [
-				r
-				for r in self.sales[month]
-				if r.item_code == row.item_code
-				and (not row.customer or r.customer == row.customer)
-				and (not row.sales_channel or r.sales_channel == row.sales_channel)
-				and (not row.sales_row_id or r.sales_row_id == row.sales_row_id)
-			]
-			if not known:
+			if not sales_of(self.sales[month], row):
 				self.error(
 					line,
 					_("the revenue plan of the month has no {0}").format(
@@ -152,30 +177,7 @@ class File:
 		asset = self.assets[row.admin_source_key]
 		key = root_key(row.admin_source_key, row.period_start)
 		self.roots.setdefault((row.admin_source_key, row.period_start), []).append(amount)
-		sold = (
-			[
-				r
-				for r in self.sales[row.period_start]
-				if r.item_code == row.item_code
-				and r.event == "SALES_GROSS"
-				and (not row.sales_channel or r.sales_channel == row.sales_channel)
-				and (not row.sales_row_id or r.sales_row_id == row.sales_row_id)
-			]
-			if row.item_code
-			else []
-		)
-		# the customer comes from the file, or from the sale it names; one item with one customer proves nothing
-		mine = (
-			[r for r in sold if r.customer == row.customer]
-			if row.customer
-			else sold
-			if row.sales_row_id
-			else []
-		)
-		# what the item is comes from its sales: the cost of goods sold does not say its product center
-		own = [r for r in self.sales[row.period_start] if r.item_code == row.item_code]
-		item = next(iter(mine or sorted(own, key=lambda r: r.event != "SALES_GROSS")), frappe._dict())
-		who = mine[0] if mine else frappe._dict()
+		who, item, proven = identity(self.sales[row.period_start], row)
 		out = dict.fromkeys(FIELDS)
 		out.update(
 			source_key=f"{key}|{row.share_id}",
@@ -201,12 +203,37 @@ class File:
 			customer=row.customer or who.customer,
 			customer_group=who.customer_group,
 			territory=who.territory,
-			sales_channel=row.sales_channel or (who.sales_channel if len(mine) == 1 else None),
-			sales_row_id=who.sales_row_id if len(mine) == 1 else None,
+			sales_channel=row.sales_channel or (who.sales_channel if proven else None),
+			sales_row_id=who.sales_row_id if proven else None,
 			reason=row.reason,
-			coverage="NOT_ATTRIBUTED" if not row.item_code else "COMPLETE" if mine else "NO_CUSTOMER",
+			coverage="NOT_ATTRIBUTED" if not row.item_code else "COMPLETE" if who else "NO_CUSTOMER",
 		)
 		self.rows.append(out)
+
+	def check_once(self):
+		"""One cost is one account, cost center and month. Shares of it under another key are refused, in the file or in
+		the plan, unless the amount of the month is the file's to share: its own assumption, or nobody's any more."""
+		if self.errors:
+			return
+		kept, places = {}, {}
+		for key, month in stored(self.doc.name):
+			asset = self.assets.get(key)
+			if asset:
+				kept.setdefault((asset.account, asset.cost_center, month), set()).add(key)
+			else:
+				kept.setdefault((*stored_place(self.doc.name, key, month), month), set()).add(key)
+		for key, month in self.roots:
+			asset = self.assets[key]
+			places.setdefault((asset.account, asset.cost_center, month), []).append(key)
+		for (account, center, month), keys in sorted(places.items()):
+			mine = owner(self.plan, account, center, month)
+			others = kept.get((account, center, month), set()) - set(keys)
+			if len(keys) == 1:
+				given_up = {k for k in others if mine == keys[0] or k not in self.assets}
+				self.replaced += [(k, month) for k in sorted(given_up)]
+				others -= given_up
+			if len(keys) > 1 or others:
+				self.error(0, twice(account, center, month, {*keys, *others}))
 
 	def check_totals(self):
 		if self.errors:
@@ -231,6 +258,30 @@ class File:
 				for (key, month), amounts in sorted(self.roots.items())
 			],
 		}
+
+
+def stored(plan_version):
+	"""[(key, month)] of the shares the plan has."""
+	rows = revenue_plan.details(plan_version, layer=ADMIN)
+	return sorted({(r.allocation_ref, cstr(r.period_start)) for r in rows})
+
+
+def stored_place(plan_version, key, month):
+	(row, *_others) = revenue_plan.details(plan_version, layer=ADMIN, allocation_ref=key, period_start=month)
+	return row.account, row.original_cost_center
+
+
+def owner(plan, account, center, month):
+	"""The key of the assumption that says the amount of the month, if one with a key does."""
+	i = next((i for i, (start, _end) in enumerate(plan.months) if cstr(start) == cstr(month)), None)
+	row = None if i is None else plan.rule_for(account, center, i)
+	return row.source_key if row and row.origin != ORIGIN else None
+
+
+def twice(account, center, month, keys):
+	return _("{0}, {1}, {2}: one cost is shared once, and here it is under {3}").format(
+		account, center, formatdate(month, "MMM YYYY"), ", ".join(sorted(keys))
+	)
 
 
 def cost_version(doc, month):
@@ -264,7 +315,7 @@ def import_shares(plan_version, content, request_id=None):
 	found = File(planning.Plan(doc).run(), content)
 	if found.errors:
 		frappe.throw("<br>".join(found.errors[:SHOWN]), title=_("Nothing was imported"))
-	for source_key, month in found.roots:
+	for source_key, month in [*found.roots, *found.replaced]:
 		frappe.db.delete(
 			DETAIL,
 			{"plan_version": doc.name, "layer": ADMIN, "allocation_ref": source_key, "period_start": month},
@@ -279,7 +330,8 @@ def import_shares(plan_version, content, request_id=None):
 
 @frappe.whitelist()
 def shares_by_net_sales(plan_version, source_key):
-	"""A file to review: the cost of each applied month over its sales rows, by net sales."""
+	"""A file to review: the cost of each applied month over its sales rows, by net sales. A month whose amount is
+	that of another assumption with a key is left to the file of that one."""
 	doc = open_draft(plan_version)
 	plan = planning.Plan(doc).run()
 	asset = next((r for r in doc.rules if r.source_key == source_key and r.origin != ORIGIN), None)
@@ -292,6 +344,8 @@ def shares_by_net_sales(plan_version, source_key):
 	for month in sorted(revenue_plan.applied(doc)):
 		cell = plan.cells.get((asset.account, asset.cost_center, starts[month]))
 		if not cell or not cell["amount"]:
+			continue
+		if owner(plan, asset.account, asset.cost_center, month) not in (None, source_key):
 			continue
 		net, who = {}, {}
 		for r in revenue_plan.details(
@@ -327,20 +381,25 @@ def check(plan):
 	doc = plan.doc
 	assets = {r.source_key: r for r in doc.rules if r.source_key and r.origin != ORIGIN}
 	starts = {start: i for i, (start, _end) in enumerate(plan.months)}
-	rows = frappe.get_all(
-		DETAIL,
-		filters={"plan_version": doc.name, "layer": ADMIN},
-		fields=[
-			"allocation_ref",
-			"period_start",
-			"account",
-			"original_cost_center",
-			"revision",
-			"sum(signed_base_amount) as amount",
-		],
-		group_by="allocation_ref, period_start, account, original_cost_center, revision",
-		limit=0,
-	)
+	names = ("allocation_ref", "period_start", "account", "original_cost_center", "revision")
+	sums = {}
+	for r in revenue_plan.details(doc.name, layer=ADMIN):
+		key = tuple(r[f] for f in names)
+		sums[key] = sums.get(key, 0.0) + flt(r.signed_base_amount)
+	rows = [
+		frappe._dict(zip(names, key, strict=True), amount=amount)
+		for key, amount in sorted(sums.items(), key=str)
+	]
+	places = {}
+	for row in rows:
+		places.setdefault((row.account, row.original_cost_center, row.period_start), set()).add(
+			row.allocation_ref
+		)
+	for (account, center, month), keys in sorted(places.items()):
+		if len(keys) > 1:
+			plan.add_problem(
+				_("{0}. Import the shares of one of them again").format(twice(account, center, month, keys))
+			)
 	for row in rows:
 		asset, month = assets.get(row.allocation_ref), getdate(row.period_start)
 		cell = asset and plan.cells.get((asset.account, asset.cost_center, starts.get(month)))

@@ -15,9 +15,9 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, fmt_money, formatdate, getdate, now, now_datetime
+from frappe.utils import cint, cstr, flt, fmt_money, formatdate, getdate, now, now_datetime
 
-from financial_budget.financial_budget import planning
+from financial_budget.financial_budget import access, planning
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 from financial_budget.financial_budget.advanced_statements.readers import restricted_scope
 from financial_budget.financial_budget.budget_variance import precision
@@ -27,6 +27,7 @@ SCHEMA = "epm.v1"
 ORIGIN = "Revenue Budget"
 DETAIL, REQUEST, RULES = "Revenue Plan Detail", "Revenue Plan Request", "Revenue Budget Mapping"
 POSTING, ADMIN = "POSTING", "ADMIN_ANALYTIC"
+FACTORY = "FACTORY_ANALYTIC"  # what this app says of a factory cost; factory_shares writes it
 EVENTS = {  # postings that come without an account, or with one that finance may replace, as the mapping calls them
 	"SALES_GROSS": "Gross Sales",
 	"LINE_DISCOUNT": "Line Discount",
@@ -36,6 +37,7 @@ EVENTS = {  # postings that come without an account, or with one that finance ma
 	"ABSORPTION": "Factory Cost Absorbed",
 }
 SALES = ("SALES_GROSS", "LINE_DISCOUNT", "SALES_RETURN", "COMMERCIAL_DISCOUNT")
+PRICED = SALES[:3]  # with the currency of their sale; the other amounts are in that of the company
 SUMMARY = {  # the lines of the source's own statement, from its postings alone
 	"gross_sales": ("SALES_GROSS",),
 	"line_discount": ("LINE_DISCOUNT",),
@@ -46,6 +48,7 @@ SUMMARY = {  # the lines of the source's own statement, from its postings alone
 	"factory": ("FACTORY_EXPENSE", "ABSORPTION"),
 	"selling": ("SELLING_EXPENSE",),
 }
+HOME = "LOCAL"  # the channel of the exchange contract whose sales the income account of an item is for
 COMPLETE, PENDING = "COMPLETE", "ACCOUNT_PENDING"
 SETTLED = (COMPLETE, "RETAINED", "UNIDENTIFIED")  # what a row may say about itself in a plan that is applied
 NO_COST, UNSURE_COST = ("NO_COST_PLAN",), ("NO_COST_PLAN", "COST_PLAN_STALE", "ITEM_WITHOUT_COST")
@@ -61,6 +64,7 @@ OWNED = (
 	"revenue_applied_on",
 	"revenue_months",
 	"detail_fingerprint",
+	"factory_fingerprint",
 )
 KEYS = ("source_key", "parent_key", "root_key", "allocation_ref")
 TEXTS = (
@@ -96,6 +100,7 @@ NOTES = (
 	"reason",
 )  # not in the fingerprint: written for a reader, in the language of whoever applied the plan
 FIELDS = ("period_start", *KEYS, *TEXTS, *NUMBERS, *NOTES)
+SHARE_FIELDS = (*FIELDS, "share_percent", "share_basis")
 BATCH = 2000
 ERROR, WARNING = "ERROR", "WARNING"
 
@@ -180,7 +185,8 @@ class Router:
 	"""Sends an amount without an account to the account and cost center of the rule that covers it best.
 
 	Order: the highest priority; the narrowest item (the item, then the deepest group); the narrowest customer;
-	a rule that names the channel. Equal rules with one destination agree; with two destinations they conflict."""
+	a rule that names the channel; one that names the currency of the sale. Equal rules with one destination agree; with
+	two destinations they conflict. A rule for another currency does not cover the sale, and no wider rule takes its place."""
 
 	def __init__(self, company):
 		self.rules = frappe.get_all(
@@ -214,7 +220,13 @@ class Router:
 		)
 		if item is None or customer is None:
 			return None
-		return (-rule.priority, item, customer, 0 if rule.sales_channel else 1)
+		return (
+			-rule.priority,
+			item,
+			customer,
+			0 if rule.sales_channel else 1,
+			0 if rule.source_currency else 1,
+		)
 
 	def narrow(self, one, group, doctype, value, value_group):
 		if one:
@@ -226,17 +238,33 @@ class Router:
 			return (1, outer.rgt - outer.lft)
 
 	def resolve(self, row, start, end):
-		"""{rule, passed_over, conflict}: the rule for the row, the ones that cover it less closely, and the
-		equal ones when they disagree."""
+		"""{rule, passed_over, conflict, currency, unsure}: the rule for the row, the ones that cover it less closely,
+		the equal ones when they disagree, the closer one that is for another currency, and whether equal rules disagree
+		on taking the place of an account that came with the row."""
 		key = (
 			start,
+			end,
 			*(
 				row.get(f)
-				for f in ("event", "sales_channel", "item_code", "item_group", "customer", "customer_group")
+				for f in (
+					"event",
+					"sales_channel",
+					"item_code",
+					"item_group",
+					"customer",
+					"customer_group",
+					"source_currency",
+				)
 			),
 		)
 		if key not in self.known:
 			ranked = [(rank, r) for r in self.rules if (rank := self.rank(r, row, start, end)) is not None]
+			others = [
+				(rank, r)
+				for rank, r in ranked
+				if r.source_currency and r.source_currency != row.get("source_currency")
+			]
+			ranked = [found for found in ranked if found not in others]
 			best = min((rank for rank, _r in ranked), default=None)
 			top = [r for rank, r in ranked if rank == best]
 			agree = len({(r.account, r.center_source, r.cost_center) for r in top}) == 1
@@ -244,8 +272,25 @@ class Router:
 				rule=top[0] if agree else None,
 				conflict=[] if agree or not top else [r.name for r in top],
 				passed_over=[r.name for rank, r in ranked if rank != best],
+				currency=next(
+					(
+						r
+						for rank, r in sorted(others, key=lambda o: (o[0], o[1].name))
+						if best is None or rank[:-1] < best[:-1]
+					),
+					None,
+				),
+				unsure=len({cint(r.replaces_item_account) for r in top}) > 1,
 			)
 		return self.known[key]
+
+	def proves(self, row, account, start, end):
+		"""Whether a rule of the gross sales says that this account is for the channel of the row."""
+		gross = dict(row, event="SALES_GROSS")
+		return any(
+			r.account == account and r.sales_channel and self.rank(r, gross, start, end) is not None
+			for r in self.rules
+		)
 
 
 class Source:
@@ -437,6 +482,20 @@ class Source:
 			for f in ("item_code", "item_group", "customer", "sales_channel", "component")
 			if row.get(f)
 		)
+		if found.currency:
+			return self.refuse(
+				"CURRENCY",
+				start,
+				_(
+					"{0} ({1}) is planned in {2}, and rule {3}, which covers it best, is for {4} only. Correct the sale or its customer, or make a rule for {2}"
+				).format(
+					label,
+					what,
+					row.get("source_currency"),
+					found.currency.name,
+					found.currency.source_currency,
+				),
+			)
 		if found.conflict:
 			return self.refuse(
 				"MAPPING",
@@ -445,10 +504,11 @@ class Source:
 					", ".join(found.conflict), label, what
 				),
 			)
-		if given and (why := self.account_in_doubt(row, given, rule, what)):
+		if given and (why := self.account_in_doubt(row, given, found, what, start)):
 			return self.refuse("ACCOUNT_CONFLICT", start, why)
 		if not rule and not given:
 			return self.refuse("MAPPING", start, _("No rule says where {0} goes ({1})").format(label, what))
+		self.check_currency(row, rule, rule.account if rule else given, start, what)
 		fixed = rule and rule.center_source == "This Rule"
 		return frappe._dict(
 			account=rule.account if rule else given,
@@ -459,8 +519,36 @@ class Source:
 	def refuse(self, code, start, message):
 		self.issue(ERROR, message, code, start)
 
-	def account_in_doubt(self, row, given, rule, what):
+	def check_currency(self, row, rule, account, start, what):
+		"""The amount is in the money of the company already and is not converted again. What can be missing is the rate it
+		was made with, and a rule that says that the account is for sales in this currency."""
+		currency = row.get("source_currency")
+		if row["event"] not in PRICED or not currency or currency == self.envelope.currency:
+			return
+		if flt(row.get("exchange_rate")) <= 0:
+			self.issue(
+				ERROR,
+				_("{0} is planned in {1} without an exchange rate").format(what, currency),
+				"EXCHANGE_RATE",
+				start,
+			)
+		if not (rule and rule.source_currency):
+			self.issue(
+				WARNING,
+				_(
+					"Sales in {0} go to {1}, and no rule says that this account is for {0}. Name the currency in the rule to have it checked"
+				).format(currency, account),
+				"CURRENCY_UNPROVEN",
+				start,
+			)
+
+	def account_in_doubt(self, row, given, found, what, start):
 		"""Why the account that came with a sale may not be used as it is. A rule for its channel settles it."""
+		rule = found.rule
+		if rule and found.unsure and rule.account != given:
+			return _(
+				"The account {0} came with {1}. Of the equal rules that send it to {2}, some replace the account and some do not. Keep one of them"
+			).format(given, what, rule.account)
 		if rule and rule.replaces_item_account:
 			return None
 		if rule and rule.account != given:
@@ -484,6 +572,12 @@ class Source:
 			return _("The account {0} came with {1}, and the rules keep it for {2}").format(
 				given, what, ", ".join(sorted(others))
 			)
+		if row["sales_channel"] not in (None, HOME) and not self.router.proves(
+			row, given, start, self.ends.get(start, start)
+		):
+			return _(
+				"The account {0} came with {1} from the item, whose account is for local sales. Make a rule of Gross Sales for {2}. It may name the same account"
+			).format(given, what, row["sales_channel"])
 
 	def check_place(self, row):
 		"""The destination must be an open account and cost center of this company that can take entries."""
@@ -543,6 +637,11 @@ class Source:
 			left = flt(whole - (shares or 0.0), self.digits)
 			if (parts is not None and flt(whole - parts, self.digits)) or left * whole < 0:
 				self.issue(ERROR, _("The shares of {0} do not agree with it").format(row["source_key"]))
+		from financial_budget.financial_budget import factory_shares  # it reads this module
+
+		for cost in factory_shares.costs([frappe._dict(r) for r in self.rows], digits=self.digits):
+			if cost.row and cost.error:
+				self.issue(ERROR, cost.error, "FACTORY_LEFT", cost.month)
 
 	def month_record(self, start, rows):
 		"""What is kept about an applied month: its documents, the costing policy, and a fingerprint of its rows."""
@@ -809,19 +908,17 @@ def check_whole_access():
 	"""A plan has every item, customer and cost center of the company. A user limited to some of them gets
 	nothing here: a smaller plan would look complete."""
 	frappe.has_permission(DETAIL, "read", throw=True)
-	if limits := restricted_scope(doctypes=(DETAIL, "GL Entry")):
-		frappe.throw(
-			_("The plan covers the whole company, and your access is limited by {0}").format(
-				", ".join(_(d) for d in limits)
-			),
-			frappe.PermissionError,
-		)
+	access.refuse(
+		restricted_scope(doctypes=(DETAIL, "GL Entry")),
+		_("The plan covers the whole company, and your access is limited by {0}"),
+	)
 
 
 def draft(plan_version, lock=False):
 	check_whole_access()
 	if lock:  # one change of a plan at a time; the later one then reads what the earlier one wrote
 		frappe.db.get_value("Plan Version", plan_version, "name", for_update=True)
+		frappe.flags.setdefault("locked_plans", set()).add(plan_version)
 	doc = frappe.get_doc("Plan Version", plan_version, for_update=lock)
 	doc.check_permission("write")
 	return doc
@@ -865,7 +962,11 @@ def apply_approved_plan(plan_version, from_month, to_month, fingerprint, request
 	months = {start for start, _end in found.months}
 	frappe.db.delete(
 		DETAIL,
-		{"plan_version": doc.name, "period_start": ("in", list(months)), "layer": ("!=", ADMIN)},
+		{
+			"plan_version": doc.name,
+			"period_start": ("in", list(months)),
+			"layer": ("not in", [ADMIN, FACTORY]),
+		},
 	)
 	write_details(doc, found.rows)
 	records = {**applied(doc), **found.records}
@@ -926,6 +1027,7 @@ def set_rules(doc, found, months):
 def save(doc):
 	"""Save through the plan's own checks, which refuse these fields and rows from anyone else."""
 	doc.detail_fingerprint = stored_fingerprint(doc)
+	doc.factory_fingerprint = shares_fingerprint(factory_details(doc.name))
 	doc.revenue_rows = frappe.db.count(DETAIL, {"plan_version": doc.name})
 	doc.flags.revenue_plan = True
 	doc.save()
@@ -988,14 +1090,14 @@ def applied(doc):
 	return json.loads(doc.get("revenue_months") or "{}")
 
 
-def write_details(doc, rows):
+def write_details(doc, rows, fields=FIELDS):
 	"""Written in bulk: no person or import tool may write these rows, and the name keeps a source key single."""
 	if not rows:
 		return
 	user, time = frappe.session.user, now()
-	columns = ["name", "owner", "creation", "modified", "modified_by", "plan_version", "company", *FIELDS]
+	columns = ["name", "owner", "creation", "modified", "modified_by", "plan_version", "company", *fields]
 	one = f"({', '.join(['%s'] * len(columns))})"
-	numbers = set(NUMBERS)
+	numbers = {*NUMBERS, "share_percent"}
 	for start in range(0, len(rows), BATCH):
 		part = rows[start : start + BATCH]
 		values = [
@@ -1009,7 +1111,7 @@ def write_details(doc, rows):
 				user,
 				doc.name,
 				doc.company,
-				*(flt(r.get(f)) if f in numbers else r.get(f) or None for f in FIELDS),
+				*(flt(r.get(f)) if f in numbers else r.get(f) or None for f in fields),
 			)
 		]
 		frappe.db.sql(
@@ -1023,22 +1125,54 @@ def detail_name(plan, source_key):
 
 
 def details(plan_version, **filters):
-	return frappe.get_all(
-		DETAIL,
-		filters={"plan_version": plan_version, **filters},
-		fields=list(FIELDS),
-		order_by="name",
-		limit=0,
+	"""The rows of the source, and the shares of administration. Those of a factory cost are read by themselves."""
+	filters.setdefault("layer", ("!=", FACTORY))
+	return stored_rows(plan_version, FIELDS, "name asc", **filters)
+
+
+def factory_details(plan_version):
+	return stored_rows(plan_version, SHARE_FIELDS, "period_start asc, name asc", layer=FACTORY)
+
+
+def stored_rows(plan_version, fields, order_by, **filters):
+	return list(
+		frappe.db.get_values(
+			DETAIL,
+			{"plan_version": plan_version, **filters},
+			list(fields),
+			as_dict=True,
+			order_by=order_by,
+			for_update=is_locked(plan_version),
+		)
 	)
 
 
+def is_locked(plan_version):
+	"""Whether this request holds the plan. It may have waited for another one, and an ordinary read would still show it
+	the rows from before that one wrote."""
+	return plan_version in (frappe.flags.locked_plans or ())
+
+
+def shares_fingerprint(rows):
+	"""What was decided here about the factory's costs, apart from what the source said. None when nothing was."""
+	if not rows:
+		return None
+	notes = sorted(
+		[r.source_key, cstr(r.reason), cstr(r.share_basis), f"{flt(r.share_percent, 6):.6f}"] for r in rows
+	)
+	return planning.digest([rows_fingerprint(rows), notes])
+
+
 def stored_fingerprint(doc):
+	"""Of the source. The shares of a factory cost have their own, so one can change without the other."""
 	return planning.digest([applied(doc), rows_fingerprint(details(doc.name))])
 
 
 def copy_details(source, doc):
-	"""The details of a version made from another one, under their own names."""
+	"""The details of a version made from another one, under their own names. What was decided about the factory's costs
+	was decided for that version, and is not taken along."""
 	write_details(doc, details(source))
+	doc.factory_fingerprint = None
 
 
 def posted(plan_version):
@@ -1048,7 +1182,8 @@ def posted(plan_version):
 		for r in frappe.db.sql(
 			f"""select account, original_cost_center, period_start, sum(signed_base_amount) amount
 			from `tab{DETAIL}` where plan_version = %s and layer = %s
-			group by account, original_cost_center, period_start""",
+			group by account, original_cost_center, period_start
+			{"lock in share mode" if is_locked(plan_version) else ""}""",
 			(plan_version, POSTING),
 			as_dict=True,
 		)
@@ -1163,12 +1298,30 @@ def planned(plan, account, center, i):
 	)
 
 
+def routing_rules(plan_version):
+	"""[rule and its version, event, account, cost center] of the postings that a Revenue Budget Mapping placed."""
+	return sorted(
+		{
+			(r.mapping_rule, r.event, cstr(r.account), cstr(r.original_cost_center))
+			for r in details(plan_version, layer=POSTING)
+			if r.mapping_rule
+		}
+	)
+
+
+def group_renamed(doc, method, old, new, merge=False):
+	"""The group of a customer is kept as text (access.KEPT_AS_TEXT). It follows a new name, as the links beside it do."""
+	frappe.db.set_value(DETAIL, {"customer_group": old}, "customer_group", new, update_modified=False)
+
+
 def check_source(doc):
 	"""What changed in the source, its mapping or the stored details since they were applied. A list of texts;
 	reading fails here as it does in a preview, so a plan whose source cannot be read is not approved."""
 	months = applied(doc)
 	if not months:
 		return []
+	if shares_fingerprint(factory_details(doc.name)) != (doc.factory_fingerprint or None):
+		return [_("The shares of the factory's costs changed after they were written")]
 	if stored_fingerprint(doc) != doc.detail_fingerprint:
 		return [_("The details of the revenue plan changed after they were applied")]
 	ends, changed, reasons, runs = months_ends(doc), [], [], []

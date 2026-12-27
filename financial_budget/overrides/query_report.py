@@ -1,8 +1,9 @@
-"""Scoped overrides of frappe.desk.query_report.get_script and export_query.
+"""Scoped overrides of frappe.desk.query_report.get_script, run and export_query.
 
 Each delegates to the previous implementation (another app's override or Frappe's own, so
 permission checks stay intact). get_script appends the budget filter script for the three
-standard financial reports only; export_query freezes the header row and the Line column of
+standard financial reports only; run and export_query do not give a limited user the prepared result
+that another user has of a report of this app; export_query freezes the header row and the Line column of
 the Advanced Profit and Loss Excel file only. Every other report is returned untouched.
 """
 
@@ -13,11 +14,15 @@ from io import BytesIO
 import frappe
 from frappe import _
 
+from financial_budget.financial_budget import access
+
 METHOD = "frappe.desk.query_report.get_script"
 OURS = "financial_budget.overrides.query_report.get_script"
 TARGETS = ("Profit and Loss Statement", "Balance Sheet", "Cash Flow")
 EXPORT = "frappe.desk.query_report.export_query"
 OURS_EXPORT = "financial_budget.overrides.query_report.export_query"
+RUN = "frappe.desk.query_report.run"
+OURS_RUN = "financial_budget.overrides.query_report.run"
 FROZEN = "Advanced Profit and Loss"  # and the Custom Reports saved from it
 _JS_PATH = os.path.join(os.path.dirname(__file__), "..", "public", "js", "financial_report_budget.js")
 
@@ -67,8 +72,16 @@ def get_script(report_name: str):
 
 
 @frappe.whitelist()
+@frappe.read_only()
+def run(report_name, filters=None, **more):
+	access.check_prepared(report_name, filters)
+	return frappe.call(previous_method(RUN, OURS_RUN), report_name=report_name, filters=filters, **more)
+
+
+@frappe.whitelist()
 def export_query():
 	report = frappe.form_dict.get("report_name")
+	access.check_prepared(report, frappe.form_dict.get("filters"))
 	result = previous_method(EXPORT, OURS_EXPORT)()
 	response = frappe.response
 	if (

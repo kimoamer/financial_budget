@@ -43,6 +43,7 @@ from financial_budget.financial_budget.doctype.financial_statement_template.fina
 	import_lines,
 	new_version,
 )
+from financial_budget.financial_budget.report.advanced_profit_and_loss import advanced_profit_and_loss as apl
 from financial_budget.tests import fixtures as fx
 from financial_budget.tests import test_flexible_scope as fs
 
@@ -551,6 +552,102 @@ class TestConfigurableStatements(FrappeTestCase):
 		cells = [c.value for row in load_workbook(BytesIO(content)).active.iter_rows() for c in row]
 		self.assertIn("Annex (reference, not in Total): Actual", cells)
 		self.assertNotIn("Ω side fees", cells)  # Detail Only: not a summary row of the export
+
+	def test_the_plan_percentage_of_each_activity(self):
+		"""D-15. Half a year of the plan. East sells 15,000 with 3,000 of staff: 80% is left. West sells 3,000 with 900 of
+		rent: 70%. Their parent has 14,100 of 18,000, 78.33% and not the average of 75%. The Hub has a plan of cost and
+		none of revenue, the Lab has no plan."""
+		for account, amount, place in (
+			("Salary", 6000, "East"),
+			("Sales", 6000, "West"),
+			("Office Rent", 1800, "West"),
+			("Sales", 2400, "Annex"),
+			("Salary", 600, "Annex"),
+		):
+			fx.budget([(a(account), amount)], cost_center=a(place), company=ALPHA)
+		self.configure(targets=None)
+		annex = "Annex (reference, not in Total)"
+		r = self.pl(view=rv.DEFAULT, allocation_view=ta.ORIGINAL)
+
+		def shown(label, code, measure="plan_pct"):
+			value = r.lines[code].get(f"g{r.labels.index(label)}_{measure}")
+			return None if value is None else flt(value, 4)
+
+		self.assertEqual(
+			{label: shown(label, "MARGIN") for label in r.labels if "Vault" not in label},
+			{"East side": 80, "West side": 70, annex: 75, "Hub": None, "Lab": None},
+		)
+		self.assertEqual((shown("East side", "STAFF"), shown(annex, "STAFF")), (20, 25))
+		self.assertEqual((shown("East side", "FEES"), shown("Hub", "FEES")), (100, None))
+		# the amounts of the total make its percentage, never the percentages of its columns
+		self.assertAlmostEqual(r.lines["MARGIN"].plan_pct, 12900 / 18000 * 100)
+		self.assertAlmostEqual(shown("East side", "MARGIN", "actual_pct"), flt(7700 / 11000 * 100, 4))
+		self.assertIsNone(shown("Lab", "MARGIN", "actual_pct"))
+		for switches, there in (((1, 1), True), ((1, 0), False), ((0, 1), False)):
+			filters = frappe._dict(zip(("show_plan", "show_ratios"), switches, strict=True))
+			fields = [c["fieldname"] for c in apl.get_columns([("x", "X")], filters)]
+			self.assertEqual("g0_plan_pct" in fields, there)
+		r = self.pl(view=rv.DEFAULT, allocation_view=ta.ORIGINAL, show_plan=0)
+		self.assertIsNone(shown("East side", "MARGIN"))
+		# one column for the parent: its two children and what is on itself
+		self.configure(targets=None, columns=[("C_WING", "Wing", "Wing", 1, 0), *COLUMNS[4:]])
+		r = self.pl(view=rv.DEFAULT, allocation_view=ta.ORIGINAL)
+		self.assertEqual((shown("Wing", "MARGIN"), shown("Wing", "STAFF")), (78.3333, 16.6667))
+		self.assertAlmostEqual(r.lines["MARGIN"].plan_pct, 12900 / 18000 * 100)
+
+	def test_the_plan_percentage_in_both_languages(self):
+		from io import BytesIO
+
+		from frappe.desk.query_report import export_query
+		from openpyxl import load_workbook
+
+		self.configure()
+		filters = dict(company=ALPHA, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_ratios=1,
+			group_by=rv.CONFIGURED, reporting_view=rv.DEFAULT)  # fmt: skip
+		for name in ("lang", "form_dict", "response"):
+			self.addCleanup(setattr, frappe.local, name, getattr(frappe.local, name))
+		for language, words in (("en", "Plan %"), ("ar", "الخطة %")):
+			frappe.local.lang = language
+			frappe.local.response = frappe._dict(docs=[])
+			frappe.local.form_dict = frappe._dict(
+				report_name="Advanced Profit and Loss",
+				file_format_type="Excel",
+				filters=frappe.as_json(filters),
+				visible_idx="[]",
+			)
+			export_query()
+			sheet = load_workbook(BytesIO(frappe.response["filecontent"])).active
+			rows = [[c.value for c in row] for row in sheet.iter_rows()]
+			head = next(row for row in rows if f"East side: {words}" in row)
+			self.assertEqual(sum(1 for c in head if str(c).endswith(f": {words}")), len(COLUMNS))
+			self.assertIn(words, head)  # of the total
+
+	def test_the_message_says_which_sign_policy_was_used(self):
+		"""D-17. The setting of the company is for other reports. What this one used is said with where it came from."""
+		self.configure(targets=None)
+		filters = dict(
+			company=ALPHA, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, group_by="Combined"
+		)
+		filters.update(scope=frappe.as_json([{"company": ALPHA}]))
+
+		def message(**more):
+			return apl.execute({**filters, **more})[2]
+
+		for mode in ("Legacy", "Deterministic"):
+			frappe.db.set_value(MAP, ALPHA, "sign_policy_mode", mode)
+			text = message()
+			self.assertIn(
+				"Signs of the plan: Deterministic, which this report always uses, by Root Type.", text
+			)
+			self.assertIn(f"set to {mode} for this company", text)
+		frappe.db.set_value("Account", a("Marketing Expenses"), "balance_must_be", "Debit")
+		self.assertIn("by Balance Must Be, Root Type.", message())
+		doc = frappe.get_doc(MAP, ALPHA)
+		next(r for r in doc.rules if r.report_line == "FEES").sign_policy = "Natural"
+		doc.save()
+		self.assertIn("by Plan Sign Policy, Balance Must Be.", message())
+		text = message(show_plan=0)
+		self.assertNotIn("Signs of the plan", text)
 
 	# 6. Detail Only
 	def test_detail_only_lines(self):

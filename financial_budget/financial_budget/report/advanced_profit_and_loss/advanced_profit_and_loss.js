@@ -65,6 +65,10 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 			// Frappe turns a URL filter value starting with "[" into an array (a reloaded or bookmarked
 			// scoped report): shown as JSON instead of failing, and read with fb_scope
 			formatter: (v) => (v && typeof v === "object" ? JSON.stringify(v) : v || "") },
+		// the plan of a release on the template, lines and columns it was published with
+		...(frappe.model.can_read("Plan Release") ? [{ fieldname: "plan_release", label: __("As Published by Plan Release"),
+			fieldtype: "Link", options: "Plan Release", get_query: () => ({ filters: {
+				company: frappe.query_report.get_filter_value("company"), docstatus: ["!=", 0] } }) }] : []),
 		// display
 		{ fieldname: "show_plan", label: __("Show Plan"), fieldtype: "Check", default: 1 },
 		{ fieldname: "show_last_year", label: __("Show Last Year"), fieldtype: "Check", default: 1 },

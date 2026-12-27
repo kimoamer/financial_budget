@@ -170,9 +170,25 @@ class Columns:
 		return self.default_members() | self.retained | self.scoped
 
 
+class PublishedColumns(Columns):
+	"""The columns a plan was published with: the cost centers that were in each then, wherever they are now."""
+
+	def __init__(self, doc, tree=None):
+		self.company, self.tree, self.errors = doc.company, tree or scope.CostCenterTree(doc.company), []
+		self.order = [c["code"] for c in doc.published_columns]
+		self.info = {
+			c["code"]: (c["label"], c["arabic_label"], c["default"], c["reference"])
+			for c in doc.published_columns
+		}
+		self.members = {c["code"]: set(c["members"]) & set(self.tree.nodes) for c in doc.published_columns}
+		self.roots = {code: sorted(members) for code, members in self.members.items()}
+		self.owner = {m: code for code, members in self.members.items() for m in members}
+		self.retained, self.scoped = set(), set()  # a plan is published before any temporary allocation
+
+
 def load(doc, tree=None):
 	"""Columns of an enabled mapping; refuses a configuration that is (or has become) invalid."""
-	cols = Columns(doc, tree)
+	cols = (Columns if doc.get("published_columns") is None else PublishedColumns)(doc, tree)
 	if not cols.order and not cols.errors:
 		cols.errors.append(_("Add at least one reporting column."))
 	if not cols.errors and not cols.default_codes() and not doc.include_unassigned:
@@ -288,9 +304,10 @@ class _Shown:
 		return ("retained", self.cols.owner[cc]) if cc in self.retained else self.column(cc)
 
 
-def for_report(slices, dimension, labels, notes):
+def for_report(slices, dimension, labels, notes, doc=None):
 	"""Configured Columns of the report: the columns with members in the scope, in their order
-	(also without amounts). A column only partly in the scope is labelled and noted as partial."""
+	(also without amounts). A column only partly in the scope is labelled and noted as partial.
+	doc: the mapping a plan was published with, instead of the company's."""
 	from financial_budget.financial_budget.advanced_statements.mapping import get_mapping_doc
 
 	if dimension != CONFIGURED:
@@ -303,7 +320,7 @@ def for_report(slices, dimension, labels, notes):
 			title=_("Configured Columns"),
 		)
 	s = slices[0]
-	doc = get_mapping_doc(s.company)
+	doc = doc or get_mapping_doc(s.company)
 	if not enabled(doc):
 		frappe.throw(
 			_("{0} has no Default Reporting View, so it has no configured columns.").format(s.company)
@@ -354,6 +371,7 @@ def for_report(slices, dimension, labels, notes):
 def disclosure_row(ctx):
 	"""First row: the view, its columns, the allocation view and what the Total covers."""
 	parts = [
+		ctx.get("classification_basis"),
 		_("Reporting View: {0}").format(_(ctx.reporting_view)) if ctx.reporting_view else None,
 		_("Columns: {0}").format(", ".join(ctx.column_labels)) if ctx.column_labels else None,
 		_("Scope: {0}").format(ctx.scope),

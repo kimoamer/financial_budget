@@ -131,10 +131,11 @@ class Plan:
 		self.check_closing()
 		self.check_parent()
 		if self.doc.get("revenue_months"):
-			from financial_budget.financial_budget import admin_shares, revenue_plan
+			from financial_budget.financial_budget import admin_shares, factory_shares, revenue_plan
 
 			revenue_plan.check(self)
 			admin_shares.check(self)
+			factory_shares.check(self)
 		self.lines = [
 			cell for _key, cell in sorted(self.cells.items(), key=lambda x: (x[0][0], x[0][1] or "", x[0][2]))
 		]

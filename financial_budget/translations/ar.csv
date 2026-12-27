@@ -187,7 +187,6 @@ Plan %,الخطة %
 Actual %,الفعلي %
 Last Year %,العام السابق %
 Actual vs ERPNext P&L,الفعلي مقابل قائمة الدخل في ERPNext
-"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}; company sign policy for existing reports: {5}. This report always uses the deterministic sign policy and the normalized parent/child budget policy.",الفترة من {0} إلى {1} (السنة المالية {2}، {3})؛ الربط {4}؛ سياسة إشارة الشركة للتقارير الحالية: {5}. هذا التقرير يستخدم دائمًا سياسة الإشارة المحددة وسياسة تداخل الموازنات الموحدة.
 "Actual does not match the standard P&L (native net {0}, detail net {1}); accounts: {2}",الفعلي لا يطابق قائمة الدخل القياسية (الصافي القياسي {0}، صافي التفاصيل {1})؛ الحسابات: {2}
 Unclassified actual {0} / plan {1} (of which conflicting rules {2}): margins above Profit Before Tax are not verified.,فعلي غير مصنف {0} / خطة {1} (منها قواعد متعارضة {2}): الهوامش فوق الربح قبل الضريبة غير متحقق منها.
 Plan coverage: {0},تغطية الخطة: {0}
@@ -1316,3 +1315,125 @@ Revenue Budget says that {0} is {1},موازنة المبيعات تقول إن 
 Factory Expenses,مصروفات المصنع
 No sales this month,لا مبيعات هذا الشهر
 Sales Return,مرتجع مبيعات,Revenue Budget Mapping
+The shares of these administration costs do not lead to their own cost in {0}: {1},حصص مصروفات الإدارة التالية لا تصل إلى مصروفها الأصلي في {0}: {1}
+"{0}, {1}, {2}: one cost is shared once, and here it is under {3}","{0}، {1}، {2}: التكلفة الواحدة تُوزَّع مرة واحدة، وهي هنا تحت {3}"
+{0}. Import the shares of one of them again,{0}. أعد استيراد أنصبة واحدة منها
+the policies of the Financial Statement Mapping,سياسات ربط القوائم المالية
+the reporting columns,أعمدة التقرير
+"{0} was approved before its statement lines were kept (Legacy Unverified): amounts entered by hand are on the lines of today's mapping, which may not be the ones that were published",{0} اعتُمد قبل حفظ بنود القائمة معه (إصدار قديم غير مُثبت): المبالغ المدخلة يدويًا تظهر على بنود الربط الحالي، وقد لا تكون البنود التي نُشرت بها
+Made after the plan was approved,أُنشئ بعد اعتماد الخطة
+"the statement template was {0}, version {1}, and is {2}, version {3}",كان قالب القائمة {0} إصدار {1}، وأصبح {2} إصدار {3}
+the lines of these amounts: {0},بنود هذه المبالغ: {0}
+The statement lines kept with {0} were changed,بنود القائمة المحفوظة مع {0} تغيّرت
+"The financial statement changed after the plan was approved: {0}. Make a new version and review it, or put the mapping back",تغيّرت القائمة المالية بعد اعتماد الخطة: {0}. أنشئ نسخة جديدة وراجعها، أو أعد الربط كما كان
+the rules of these accounts: {0},قواعد هذه الحسابات: {0}
+The plan was sent for review before its statement lines were kept with it. Send it for review again.,أُرسلت الخطة للمراجعة قبل حفظ بنود القائمة معها. أرسلها للمراجعة مرة أخرى.
+The financial statement changed since the plan was sent for review: {0}. Send it for review again.,تغيّرت القائمة المالية منذ إرسال الخطة للمراجعة: {0}. أرسلها للمراجعة مرة أخرى.
+Classification Snapshot,لقطة التصنيف
+Classification Digest,بصمة التصنيف
+Approved Classification Digest,بصمة التصنيف المعتمد
+The statement lines kept with {0} are not the ones it was released with,بنود القائمة المحفوظة مع {0} ليست البنود التي نُشرت بها
+Select a company for the Plan Release.,اختر شركة لإصدار الخطة.
+A plan is published before any temporary allocation. Choose Original Cost Centers.,تُنشر الخطة قبل أي توزيع مؤقت. اختر مراكز التكلفة الأصلية.
+{0} is a release of {1} only,{0} إصدار خاص بالشركة {1} فقط
+As Published by {0},كما نُشر في {0}
+Legacy Unverified: {0} is shown with today's classification,إصدار قديم غير مُثبت: يُعرض {0} بالتصنيف الحالي
+There is no plan to compare with,لا توجد خطة للمقارنة
+"Made after the plan was approved, so unclassified in this view: {0}",أُنشئ بعد اعتماد الخطة، لذلك يظهر غير مصنف في هذا العرض: {0}
+As Published by Plan Release,كما نُشر في إصدار الخطة
+"These figures cover the whole company, and your access is limited by {0}. They are not shown.","هذه الأرقام تغطي الشركة كلها، وصلاحيتك مقيدة بـ {0}، لذلك لا تُعرض."
+"This result was prepared for another access than yours of today, which is limited. Run the report again.","هذه النتيجة أُعدّت بصلاحية مختلفة عن صلاحيتك الحالية المقيدة. شغّل التقرير من جديد."
+Outdated: the access of the user changed. Run it again.,قديم: تغيّرت صلاحيات المستخدم. شغّله من جديد.
+"Budget columns are hidden: they cover the whole company, and your access is limited by {0}.","أعمدة الموازنة مخفية: فهي تغطي الشركة كلها، وصلاحيتك مقيدة بـ {0}."
+Sales Currency,عملة البيع
+"The rule is for sales in this currency only. A sale in another one is not sent by it, and the plan is stopped when no closer rule names its currency. Blank: any currency, with a warning that nothing proves the match.","القاعدة لمبيعات هذه العملة فقط. لا توجّه بيعًا بعملة أخرى، وتتوقف الخطة إذا لم توجد قاعدة أقرب تذكر عملته. فارغ: أي عملة، مع تحذير بأن المطابقة غير مثبتة."
+"{0} ({1}) is planned in {2}, and rule {3}, which covers it best, is for {4} only. Correct the sale or its customer, or make a rule for {2}","{0} ({1}) مخطط بعملة {2}، والقاعدة {3} الأقرب له مخصصة لعملة {4} فقط. صحّح البيع أو عميله، أو أنشئ قاعدة لعملة {2}"
+{0} is planned in {1} without an exchange rate,{0} مخطط بعملة {1} دون سعر تحويل
+"Sales in {0} go to {1}, and no rule says that this account is for {0}. Name the currency in the rule to have it checked","مبيعات بعملة {0} تذهب إلى {1}، ولا توجد قاعدة تثبت أن هذا الحساب لعملة {0}. اذكر العملة في القاعدة لتتم المطابقة"
+"The account {0} came with {1}. Of the equal rules that send it to {2}, some replace the account and some do not. Keep one of them","الحساب {0} جاء مع {1}. بعض القواعد المتساوية التي توجّهه إلى {2} تستبدل الحساب وبعضها لا يستبدله. أبقِ قاعدة واحدة منها"
+"The account {0} came with {1} from the item, whose account is for local sales. Make a rule of Gross Sales for {2}. It may name the same account","الحساب {0} جاء مع {1} من الصنف، وحساب الصنف للمبيعات المحلية. أنشئ قاعدة Gross Sales لقناة {2}، ويمكنها ذكر الحساب نفسه"
+"Controlling already gave part of the cost that these rules share, or retains it on purpose, so two decisions would stand on it:",وزّع تطبيق Controlling من قبل جزءًا من التكلفة التي توزعها هذه القواعد أو يحتفظ به عمدًا، فيصبح عليه قراران:
+"Reverse the run, delete the link or release the retained cost, or leave this cost center, its accounts or these dates out of the temporary allocation.",اعكس التشغيلة أو احذف الربط أو حرر التكلفة المحتفظ بها، أو استبعد مركز التكلفة أو حساباته أو هذه التواريخ من التوزيع المؤقت.
+"{0} {1}: {2} of {3}, {4} to {5}",{0} {1}: {2} من {3}، من {4} إلى {5}
+(you may not read it),(ليست لديك صلاحية قراءته)
+part of the cost,جزء من التكلفة
+Use Original Cost Centers.,استخدم «مراكز التكلفة الأصلية».
+"This version of Controlling does not say which cost its Allocation Runs already gave, so the same cost may be divided in both apps. Compare them, or update Controlling.",هذا الإصدار من Controlling لا يبيّن التكلفة التي وزعتها تشغيلات التوزيع، فقد تُوزع نفس التكلفة في التطبيقين. قارن بينهما أو حدّث Controlling.
+The temporary allocation is not enabled until it can be.,لن يُفعَّل التوزيع المؤقت حتى تمكن قراءتها.
+Which cost Controlling already gave could not be read ({0}).,تعذرت قراءة التكلفة التي وزعها Controlling من قبل ({0}).
+{0} more,{0} أخرى
+Allocation Run,تشغيلة توزيع
+Sales Cost Link,ربط تكلفة ببيع
+Apply the approved revenue plan first: it has the costs of the factory,طبّق خطة الإيراد المعتمدة أولًا: ففيها مصروفات المصنع
+"The source, the shares of this plan or the file changed after the preview. Preview it again.",تغيّر المصدر أو أنصبة هذه الخطة أو الملف بعد المعاينة. أعد المعاينة.
+write either an amount or a percentage,اكتب مبلغًا أو نسبة، لا الاثنين
+a share of zero says nothing. Leave the line out,نصيب بصفر لا يفيد شيئًا. احذف السطر
+Nothing was written,لم يُكتب شيء
+{0}: the source says more than once what is left of it,{0}: يذكر المصدر الباقي منه أكثر من مرة
+"{0}: {1} are left after what was loaded on goods, and the source has no row that says so",{0}: يبقى {1} بعد ما حُمّل على البضاعة، ولا يوجد في المصدر سطر يثبت ذلك
+"{0}: the source says that {1} are left, and its postings leave {2} ({3} less {4} loaded on goods)",{0}: يذكر المصدر أن الباقي {1}، بينما قيوده تُبقي {2} ({3} ناقص {4} محمّل على البضاعة)
+"{0}: this cost is not in the plan any more, and it has shares. Remove them",{0}: لم يعد هذا المصروف في الخطة وله أنصبة. احذفها
+"a part that is kept, and that no item carries, needs a reason",الجزء المحتفَظ به الذي لا يتحمله صنف يحتاج إلى سبب
+a percentage needs its basis: what it was calculated from,النسبة تحتاج إلى أساسها: مم حُسبت
+"A part of these factory costs is neither given to an item nor kept with a reason, so no item has its whole cost: {0}",جزء من مصروفات المصنع هذه لم يُنسب إلى صنف ولم يُحتفظ به بسبب، فلا يحمل أي صنف تكلفته كاملة: {0}
+no factory cost of the plan has something left under the key {0},لا يوجد في الخطة مصروف مصنع له باقٍ بالمفتاح {0}
+"this cost is of the month {0}, and the file says {1}",هذا المصروف لشهر {0}، والملف يذكر {1}
+"it was prepared for the revision {0} of the source, and the plan has {1}. Take a new file",أُعد على مراجعة المصدر {0}، والخطة على {1}. خذ ملفًا جديدًا
+{0} is there twice for one cost,{0} مكرر لمصروف واحد
+the part that is kept,الجزء المحتفَظ به
+this is not a number: {0},هذا ليس رقمًا: {0}
+"the amount must be to the cent, such as 1250.50: {0}",يجب أن يكون المبلغ بخانتين عشريتين على الأكثر، مثل 1250.50: {0}
+"the amount must have the sign of what is left, {0}: {1}",يجب أن يكون للمبلغ إشارة الباقي نفسها، {0}: {1}
+"{0}, {1}: {2} are left of this cost, and the file gives {3}",{0}، {1}: الباقي من هذا المصروف {2}، والملف يوزع {3}
+"The shares of the factory's costs in {0} were not taken to this version. Share them here, or leave these costs without an item",لم تنتقل أنصبة مصروفات المصنع في {0} إلى هذا الإصدار. وزّعها هنا، أو اترك هذه المصروفات بلا صنف
+the percentage must be between 0 and 100: {0},يجب أن تكون النسبة بين 0 و100: {0}
+"{0}, {1}: the source changed after its factory cost was shared. Share it again, or remove the shares",{0}، {1}: تغيّر المصدر بعد توزيع مصروف المصنع. أعد توزيعه أو احذف الأنصبة
+The shares of the factory's costs changed after they were written,تغيّرت أنصبة مصروفات المصنع بعد كتابتها
+the shares of the factory's costs,أنصبة مصروفات المصنع
+The shares of the factory's costs in {0} are not the ones it was released with,أنصبة مصروفات المصنع في {0} ليست التي نُشرت بها الخطة
+"{0}: {1} of this factory cost is neither given to an item nor kept with a reason, so the plan of an item does not have its whole cost",{0}: {1} من مصروف المصنع هذا لم يُنسب إلى صنف ولم يُحتفظ به بسبب، فخطة الصنف لا تحمل تكلفته كاملة
+The source changed after this cost was shared,تغيّر المصدر بعد توزيع هذا المصروف
+Remove the Shares,حذف الأنصبة
+Source and Revision,المصدر والمراجعة
+Factory Cost,مصروف المصنع
+Loaded on Goods,محمّل على البضاعة
+Left of It,الباقي منه
+Given to Items,منسوب إلى أصناف
+Kept on Purpose,محتفَظ به عمدًا
+Not Decided,لم يُحسم
+A part is neither given nor kept with a reason. The profit of the items will show as not available until it is.,جزء لم يُنسب ولم يُحتفظ به بسبب. سيظهر ربح الأصناف «غير متاح» حتى يُحسم.
+What Would Change,ما الذي سيتغير
+Basis or Reason,الأساس أو السبب
+Attribute Factory Period Costs,إسناد مصروفات المصنع للفترة
+The applied revenue plan has no factory cost.,لا يوجد مصروف مصنع في خطة الإيراد المطبّقة.
+"One line for each item: its amount, or a percentage of what is left with its basis. A line without an item is the part that is kept, with its reason.",سطر لكل صنف: مبلغه، أو نسبة من الباقي مع أساسها. السطر الذي بلا صنف هو الجزء المحتفَظ به مع سببه.
+Write the Shares,كتابة الأنصبة
+{0} shares written,كُتب {0} نصيب
+The shares of this cost leave the draft. Continue?,ستُحذف أنصبة هذا المصروف من المسودة. هل تتابع؟
+FACTORY_ANALYTIC,تحليل المصنع
+Percentage of the Cost,النسبة من المصروف
+"Of the factory cost left out of the stock, when the share was given as a percentage",من مصروف المصنع الباقي خارج المخزون، عندما يُعطى النصيب كنسبة
+Basis of the Share,أساس النصيب
+What the percentage was calculated from,ما حُسبت منه النسبة
+Factory Shares Fingerprint,بصمة أنصبة المصنع
+"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}.",الفترة من {0} إلى {1} (السنة المالية {2}، {3})؛ الربط {4}.
+Signs of the plan: the ones approved with {0}. No sign policy and no rule for budgets on parent cost centers is applied to them.,إشارات الخطة: كما اعتُمدت مع {0}. لا تُطبق عليها سياسة إشارة ولا قاعدة للموازنات على مراكز التكلفة الأب.
+"Signs of the plan: {0}, which this report always uses, by {1}. Budgets on parent and child cost centers: {2}.",إشارات الخطة: {0}، ويستخدمها هذا التقرير دائمًا، ومصدرها {1}. الموازنات على مراكز التكلفة الأب والفرع: {2}.
+"The Budget Sign Policy of the Financial Statement Mapping, {0}, counts for the standard Profit and Loss, the Budgeted Balance Sheet and the limits of a Plan Release.",«سياسة إشارة الموازنة» في ربط القوائم المالية، {0}، يسري على قائمة الدخل القياسية والميزانية التقديرية وحدود نشر الخطة.
+set to {0} for this company,وقيمته لهذه الشركة {0}
+set to {0},وقيمته {0}
+no budget,لا توجد موازنة
+Balance Must Be,طبيعة الرصيد
+Conflict,تعارض
+As it was when the plan was applied.,كما كان وقت تطبيق الخطة.
+Highlight,تمييز السطر,Financial Statement Template Line
+Before,قبل,Plan Adjustment
+After,بعد,Plan Adjustment
+Result,النتيجة,Revenue Plan Request
+Result,النتيجة,Plan Version
+Document,المستند,Plan Exclusion
+Amount,المبلغ,Cash Plan Line
+Amount,المبلغ,Plan Line Item
+Amount,المبلغ,Cash Plan Item
+Amount,المبلغ,Plan Rule
+Amount,المبلغ,Revenue Budget Mapping

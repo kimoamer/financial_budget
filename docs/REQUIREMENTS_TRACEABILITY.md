@@ -174,7 +174,7 @@ One `@frappe.whitelist` method was added: `scope.get_scope_tree`, which feeds th
 | Cost Center Allocation not applied twice | Done | U `test_cost_center_allocation_is_counted_once` |
 | Ratios from totals | Done | U (gross margin per BU) |
 | Each company's mapping before aggregation; joined by line code; template check; unclassified shown; no company dropped | Done | U `test_by_company_and_by_period` (different mapping), `test_incompatible_templates_are_refused` |
-| Legacy/new sign policy per company; never activated automatically | Done | The report always uses the deterministic resolver for itself (as before) and shows each company's mode; nothing is written |
+| Legacy/new sign policy per company; never activated automatically | Done | The report always uses the deterministic resolver for itself (as before) and says what decided the signs; the company's mode is shown with the reports it counts for, and a released plan keeps its own signs (0.11.0); nothing is written |
 | Budget: account + CC + company + period, overlap policy, Unallocated / Missing / Partial / explicit zero; no invented allocation; plan incomplete when some companies have none | Done | U `test_parent_budget_and_partial_plans` |
 | Combined, never "Consolidated"; consolidation needs reviewed | Done | Message on every combined run; CONSOLIDATION_ROADMAP.md |
 | Same currency only; fiscal years checked | Done | U `test_currency_and_fiscal_year_blocks` |

@@ -3,6 +3,97 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.11.0 - 2026-12-27
+
+Run `bench migrate`.
+
+### Added
+- **The rules behind an approved plan** (FB-04). The copy of the statement that is kept with a *Plan Version* names the row
+  of the mapping that decided each amount, the *Revenue Budget Mapping* rule and version that placed each sale and cost, and
+  what was decided of the factory's costs: source, line, reason, basis and costing policy. A statement *As Published* shows
+  the rule by the row it had in the mapping. Copies from before are read as they are and need no new release.
+- **The factory's cost that did not go into stock** (FB-03, D-11). *Attribute Factory Period Costs* in a draft Plan Version
+  gives what is left of a factory cost to items, by amounts or percentages prepared elsewhere, and keeps a part on purpose
+  with its reason. Only the view after allocation has the shares, in the place of the source's `RETAINED` row. The plan, its
+  Budgets and the ledgers do not change. New in *Revenue Plan Detail*: the layer `FACTORY_ANALYTIC`, *Percentage of the Cost*
+  and *Basis of the Share*. Plans and releases from before read as they did.
+- *Sales Currency* in *Revenue Budget Mapping*, blank in every rule of today.
+- `financial_budget.api.temporary_allocation_v1.read_rules`, for an app that divides the same ledger: what the Temporary
+  Allocation splits, by account, cost center and date.
+- *Plan %* for each column of the *Advanced Profit and Loss*, when the plan and the ratios are shown (FB-05, D-15). It is
+  the plan of the line over the plan of its base in the same column. Without a plan or with a base of zero it is empty.
+
+### Fixed
+- *New Version* and *Test the Baselines* of an approved *Plan Version* work for who prepared the plan. They were refused to
+  everyone without the right to submit, because Frappe asks that right for the page's copy of an approved document.
+- A new group on a customer's card changed the details of a released plan and its fingerprint, and a plan that was not
+  released yet was refused because "the details changed" (FB-04, INT-02). ERPNext writes the group into every document that
+  links both, so *Revenue Plan Detail* keeps it as text now. It still follows a new name of the group, and a user limited to
+  a group still sees its details only. A rule for one customer is not a new version either when the customer's group changes.
+- An install asked `api.github.com` who owns ERPNext and stopped where that address is closed (INT-03, D-10). It names the
+  owner itself now.
+- The message of the *Advanced Profit and Loss* called every company Deterministic, whatever its setting (FB-05, D-17). It
+  says now which sign policy signed the plan on the page and by what (*Plan Sign Policy*, *Balance Must Be*, *Root Type*),
+  that a released plan keeps the signs it was approved with, and for which reports the company's setting counts. No figure
+  changes.
+- **Two people changing one draft at once.** Applying the revenue plan, importing administration shares and giving factory
+  shares wait for each other, but the one that waited could still read the rows from before the other had written, and keep a
+  fingerprint of them. The plan was then refused at its review. They read the rows under the lock now.
+- **One cost divided in both apps** (INT-01, D-19). The Temporary Allocation could be enabled for actual amounts that an
+  applied Allocation Run of Controlling, or its link of a cost to a sale, had already given. Saving is now refused and
+  names the document, the cost center, the amount and the dates. The rules being saved decide, under a lock both apps
+  take. Rules for the budget alone, another month, another cost center or an account outside the scope are not affected.
+  An overlap from before is told at every save and stops the view *After Temporary Allocation* of its dates; the original
+  view answers as always. Controlling stays optional: without it nothing changes, a version before 0.13.0 gives a warning,
+  and one that cannot be read stops the setting, not the ledger.
+- **Export sales on the local account** (FB-02, D-06). With one channel in a month, a sale of another channel than `LOCAL`
+  took the income account of its item without a word. It now needs a rule for its channel, which may name that same
+  account. A draft that was applied without one is stopped at its review, approval or release. Published releases are not
+  read again and stay as they are.
+- A sale in another currency than the closest rule is meant for went to its account without a word. It is stopped when
+  the rule names a currency, and gets a warning when no rule does.
+- Of two equal rules with one destination, the name decided whether the account of the item was replaced.
+- **Who sees the figures of a whole company** (FB-01, D-05). A user limited to a customer, a customer group, a territory,
+  a sales person, a channel, a brand, an item or a supplier saw the totals of all of them: the figures do not name them, so
+  Frappe had nothing to filter by. One rule, `financial_budget/access.py`, now holds for lists, documents, prints,
+  exports, tables asked for without their document, reports, prepared results, the budget columns of the standard
+  reports and the API. Such a user is refused with the reason, and is not given a zero or a smaller plan.
+  Unchanged: a user without limits, one limited to a company, one limited to a cost center (their part in *Plan
+  Comparison*), a limit that holds for other documents only, and the employee record of the user.
+- A user limited to one company saw what was applied to the plans of the others in *Revenue Plan Request*.
+
+## 0.10.0 - 2026-12-27
+
+Run `bench migrate`: three fields are added, and no document is changed.
+
+### Added
+- A Plan Version keeps the financial statement it was approved with, and a release is read with it: template, lines,
+  rules, signs and the cost centers of each reporting column. See *The statement of a release* in `docs/PLANNING.md`.
+- A plan is not approved when its statement changed since the review, and not released when it changed since the approval.
+- `financial_budget.api.classification_v1.read_classification`, for an app that puts actual amounts beside a release.
+- The filter *As Published by Plan Release* in Advanced Profit and Loss.
+- A release from before this version says *Legacy Unverified*. Its figures and fingerprints are not changed.
+
+### Fixed
+- The mapping of today moved the amounts entered by hand of a plan that was already released, while the amounts of the
+  Revenue Budget stayed on their lines.
+- **Share Administration Costs** stored one cost twice when two assumptions name the same account and cost center, one
+  for January and one for February, say: the file made for each had the months of both. Such a file now has the months
+  of its own assumption. An import that would share the cost of a month under a second key is refused and names both. It
+  takes the place of the other shares only where the month is its own assumption's, or theirs is not in the plan any more.
+- A draft that has such shares already is *Blocked* until one of the two files is imported again. A release made with
+  them stays as it is, and its reading after allocation is the conflict it was.
+
+## 0.9.1 - 2026-12-27
+
+### Fixed
+- `read_released_plan` after allocation gave the shares of the administration costs without their statement line, so a
+  statement by the template showed those costs as unclassified expense and its profit before tax too high. Each share now
+  has the line of its own posting, found by its root key and never by the account alone or by who receives it. Nothing
+  stored changes: a release made before is read correctly without a new one, and the view as posted is the same as it was.
+- A share that does not lead to its own cost in the same month, account and cost center was left out without a word. The
+  plan after allocation is now a conflict that names the cost, and has no rows.
+
 ## 0.9.0 - 2026-12-26
 
 The approved plan of the app Revenue Budget goes into a Plan Version, and a released plan can be read with its

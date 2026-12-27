@@ -288,7 +288,7 @@ Presentation only: no amount, sign, mapping, allocation or template changes. Bef
 
 ### Measure order
 
-- Every group and the Total show: Last Year, Plan, Actual, Variance, Variance %, Growth %, then the existing columns (Actual %; for the Total: Favourable?, Ratio Base, Plan %, Actual %, Last Year %, Plan Status, Control, drill-down columns).
+- Every group and the Total show: Last Year, Plan, Actual, Variance, Variance %, Growth %, then the existing columns (Plan % and Actual %, each from the totals of its own column; for the Total: Favourable?, Ratio Base, Plan %, Actual %, Last Year %, Plan Status, Control, drill-down columns).
 - Show Plan / Show Last Year still remove their columns without disturbing the rest. Fieldnames, labels, calculations, variance signs and indicators are unchanged.
 - The browser, Prepared Reports and Excel use the same `get_columns`.
 

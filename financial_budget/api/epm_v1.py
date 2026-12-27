@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, date_diff, flt, formatdate, getdate
 
-from financial_budget.financial_budget import planning, release, revenue_plan
+from financial_budget.financial_budget import classification, factory_shares, planning, release, revenue_plan
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 
 SCHEMA = "epm.v1"
@@ -50,18 +50,26 @@ def read_released_plan(
 	replaced or reversed; CONFLICT, a limit changed after the release, and no rows; PARTIAL, part of what
 	was asked cannot be given, and `issues` says which.
 
+	The statement line of an amount is the one the plan was approved with. A release from before that was kept says so
+	(CLASSIFICATION_UNVERIFIED): what was entered by hand in it is on the line of today's mapping.
+
 	`manifest` names the plan and, for each month, the documents of Revenue Budget it was applied from. A reader
-	that has other documents in front of it must not put these shares beside them."""
+	that has other documents in front of it must not put these shares beside them.
+
+	What was left of a factory cost comes from Revenue Budget as one RETAINED row, and stays so in ORIGINAL. In AFTER
+	it is replaced by the shares this app was given: the same event with an item, the part that is kept with its reason
+	(coverage RETAINED), and the part nobody decided (coverage UNALLOCATED, with the issue FACTORY_NOT_SHARED)."""
 	if view not in VIEWS:
 		frappe.throw(_("Unknown view {0}").format(view))
 	doc = permitted_release(company, release_id)
 	plan = frappe.get_doc("Plan Version", doc.plan_version)
 	reader = Released(doc, plan, getdate(period_start), getdate(period_end))
 	reader.check_book(finance_book, include_default_book_entries)
+	reader.check_classification()
 	reader.check_limits()
 	if not reader.conflict:
 		reader.read()
-	rows = reader.rows if view == "ORIGINAL" else after(reader.rows, reader.digits)
+	rows = reader.rows if view == "ORIGINAL" else after(reader.divided(), reader.digits)
 	envelope = dict.fromkeys(ENVELOPE)
 	envelope.update(
 		schema_version=SCHEMA,
@@ -83,7 +91,15 @@ def read_released_plan(
 		issues=reader.issues,
 	)
 	envelope["fingerprint"] = planning.digest(
-		[doc.name, doc.limits_fingerprint, doc.detail_fingerprint, view, revenue_plan.rows_fingerprint(rows)]
+		[
+			doc.name,
+			doc.limits_fingerprint,
+			doc.detail_fingerprint,
+			view,
+			revenue_plan.rows_fingerprint(rows),
+			# in the answer it changes, and only when there is one: the others keep the fingerprint they had
+			*([doc.factory_fingerprint] if doc.factory_fingerprint and view == "AFTER" else []),
+		]
 	)
 	return envelope
 
@@ -91,11 +107,11 @@ def read_released_plan(
 def permitted_release(company, release_id):
 	"""The release, for a user who may see the whole plan of the company, with its items and customers."""
 	frappe.has_permission("Company", "read", company, throw=True)
+	revenue_plan.check_whole_access()  # first, for its words say what limits the user
 	doc = frappe.get_doc("Plan Release", release_id)
 	doc.check_permission("read")
 	if doc.company != company or doc.docstatus == 0:
 		frappe.throw(_("{0} is not a release of {1}").format(release_id, company))
-	revenue_plan.check_whole_access()
 	return doc
 
 
@@ -103,7 +119,9 @@ class Released:
 	def __init__(self, doc, plan, start, end):
 		self.doc, self.plan, self.start, self.end = doc, plan, start, end
 		self.limits = release.Limits(plan, doc.monthly_limits == "Every Month")
-		self.digits, self.mapping = self.limits.digits, Mapping(doc.company)
+		self.digits = self.limits.digits
+		self.kept = classification.published(plan) if classification.is_whole(plan, doc) else None
+		self.mapping = self.kept or Mapping(doc.company)
 		self.rows, self.issues, self.conflict = [], [], False
 		year = self.limits.year
 		if start > end or start < getdate(year.year_start_date) or end > getdate(year.year_end_date):
@@ -130,6 +148,7 @@ class Released:
 			"plan_revision": self.plan.revision,
 			"months": [months[m]["manifest"] for m in sorted(months)],
 			"fingerprint": self.doc.detail_fingerprint,
+			**({"factory": self.doc.factory_fingerprint} if self.doc.factory_fingerprint else {}),
 		}
 
 	def policy(self):
@@ -157,6 +176,19 @@ class Released:
 					"The plan is for the entries of the default finance book, so it cannot be compared with this one"
 				),
 			)
+
+	def check_classification(self):
+		if not classification.is_whole(self.plan, self.doc):
+			self.conflict = True
+			self.issue(
+				"CLASSIFICATION_CHANGED",
+				"ERROR",
+				_("The statement lines kept with {0} are not the ones it was released with").format(
+					self.plan.name
+				),
+			)
+		elif not self.kept:
+			self.issue("CLASSIFICATION_UNVERIFIED", "WARNING", classification.unverified(self.doc.name))
 
 	def check_limits(self):
 		"""The Budgets in force must still be the ones that were read back when they were written."""
@@ -224,7 +256,7 @@ class Released:
 		for row in details:
 			self.rows.append(self.detail(row))
 		self.check_details(lines, posted)
-		self.check_mapping(details)
+		self.check_mapping()
 		if posted and not shared:
 			self.issue(
 				"ADMIN_NOT_SHARED", "WARNING", _("No administration cost was shared between the items")
@@ -298,6 +330,71 @@ class Released:
 			out["signed_base_amount"] = None
 		return out
 
+	def divided(self):
+		"""The rows for the view after allocation, with the shares this app was given of the factory's costs."""
+		rows = self.shares_on_lines()
+		if self.conflict or not self.whole:
+			return rows
+		rows, changed, unfinished = factory_shares.divided(
+			rows, self.plan.name, self.doc.factory_fingerprint, self.digits
+		)
+		if changed:
+			self.conflict = True
+			self.issue(
+				"FACTORY_SHARES_CHANGED",
+				"ERROR",
+				_("The shares of the factory's costs in {0} are not the ones it was released with").format(
+					self.plan.name
+				),
+			)
+		for one in unfinished:
+			self.issue(
+				"FACTORY_NOT_SHARED",
+				"WARNING",
+				_(
+					"{0}: {1} of this factory cost is neither given to an item nor kept with a reason, so the plan of an item does not have its whole cost"
+				).format(one["source_key"], frappe.utils.fmt_money(one["open"], self.digits)),
+				one["month"],
+			)
+		return rows
+
+	def shares_on_lines(self):
+		"""The rows, with each share of an administration cost on the statement line of its own posting.
+
+		Such a share is kept with its cost and without a line: the plan says the line of the cost only when it is read.
+		Whoever receives a share has no say in it. A share is joined to its posting by its root key, and a key that
+		does not lead to the one posting of the same month, account and cost center is a conflict: such a share would
+		go to another line, or be left out, and the figures would still look whole."""
+		postings, out, lost = {}, [], set()
+		for row in self.rows:
+			if row["layer"] == revenue_plan.POSTING:
+				postings.setdefault(row["source_key"], []).append(row)
+		for row in self.rows:
+			if row["layer"] == "ATTRIBUTION" and row["event"] == "ADMINISTRATION":
+				found = postings.get(row["root_key"], [])
+				line = found[0]["statement_line"] if len(found) == 1 else None
+				if (
+					len(found) != 1
+					or any(row[f] != found[0][f] for f in ("period_start", "account", "original_cost_center"))
+					or row["statement_line"] not in (None, "", line)
+				):
+					lost.add((row["account"], row["original_cost_center"], row["period_start"]))
+				row = dict(row, statement_line=row["statement_line"] or line)
+			out.append(row)
+		if not lost:
+			return out
+		self.conflict, self.rows = True, []
+		names = [f"{a}, {c}, {formatdate(m, 'MMM YYYY')}" for a, c, m in sorted(lost, key=str)]
+		self.issue(
+			"SHARES_DETACHED",
+			"ERROR",
+			_("The shares of these administration costs do not lead to their own cost in {0}: {1}").format(
+				self.plan.name,
+				"; ".join(names[: release.SHOWN]) + (" …" if len(names) > release.SHOWN else ""),
+			),
+		)
+		return []
+
 	def check_details(self, lines, posted):
 		"""The details and the plan lines are written together; a difference means one was changed behind them."""
 		planned = {(line.account, line.cost_center, getdate(line.from_date)): line.amount for line in lines}
@@ -313,12 +410,13 @@ class Released:
 				_("The details of {0} are not the plan any more").format(self.plan.name),
 			)
 
-	def check_mapping(self, details):
+	def check_mapping(self):
+		today = Mapping(self.doc.company) if self.kept else self.mapping
 		moved = {
-			row.account
-			for row in details
-			if row.layer == revenue_plan.POSTING
-			and self.mapping.resolve(row.account, row.original_cost_center).code != row.statement_line
+			row["account"]
+			for row in self.rows
+			if row["layer"] == revenue_plan.POSTING
+			and today.resolve(row["account"], row["original_cost_center"]).code != row["statement_line"]
 		}
 		if moved:
 			self.issue(

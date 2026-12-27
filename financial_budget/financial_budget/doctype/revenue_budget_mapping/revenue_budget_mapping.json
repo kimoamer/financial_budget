@@ -15,6 +15,7 @@
   "sb_what",
   "event",
   "sales_channel",
+  "source_currency",
   "cb_what",
   "match_item_group",
   "item_code",
@@ -100,6 +101,14 @@
    "label": "Sales Channel"
   },
   {
+   "depends_on": "eval:['Gross Sales', 'Line Discount', 'Sales Return'].includes(doc.event)",
+   "description": "The rule is for sales in this currency only. A sale in another one is not sent by it, and the plan is stopped when no closer rule names its currency. Blank: any currency, with a warning that nothing proves the match.",
+   "fieldname": "source_currency",
+   "fieldtype": "Link",
+   "label": "Sales Currency",
+   "options": "Currency"
+  },
+  {
    "fieldname": "cb_what",
    "fieldtype": "Column Break"
   },
@@ -177,7 +186,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-26 21:00:00.000000",
+ "modified": "2026-12-27 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Revenue Budget Mapping",

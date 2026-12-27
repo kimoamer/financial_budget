@@ -11,7 +11,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
 from financial_budget.api.epm_v1 import read_released_plan
-from financial_budget.financial_budget import admin_shares, revenue_plan
+from financial_budget.financial_budget import admin_shares, factory_shares, revenue_plan
 from financial_budget.tests.revenue_source import accept, approve, limits
 
 try:
@@ -171,6 +171,37 @@ class TestPreview(IntegrationCase):
 		found = self.preview(doc)
 		self.assertEqual((found["pending"], found["blocked"], found["summary"]), ([], False, [month]))
 		self.assertEqual(self.written(), before)
+
+	def test_a_discount_and_a_return_in_another_currency(self):
+		"""Ten units at 10 less 1 each, and two come back: 72 of the customer's currency is 3,600 at 50. The actual's
+		same figures are in Controlling's test_epm_v1 (INT-02)."""
+		rb.make_budget(
+			self.data,
+			currency="USD",
+			exchange_rate=50,
+			items=[
+				dict(
+					sales_row_id="ABROAD-01",
+					item_code="RB-ITEM-A",
+					planned_qty=10,
+					planned_rate=10,
+					discount_mode="Unit Amount",
+					discount_unit_amount=1,
+					planned_return_quantity=2,
+				)
+			],
+		)
+		found = self.preview(self.plan())
+		(month,) = found["summary"]
+		self.assertEqual(
+			(month["net_sales"], month["gross_sales"], month["line_discount"], month["qty"]),
+			(3600, 5000, -500, 8),
+		)
+		source = revenue_plan.source_reader()(company=self.company, period_start=START, period_end=END)
+		sold = [r for r in source["rows"] if r["sales_row_id"] == "ABROAD-01" and r["layer"] == "POSTING"]
+		self.assertEqual(total(sold), 3600)
+		self.assertEqual(total(sold, "source_amount"), 72)
+		self.assertEqual({(r["source_currency"], r["exchange_rate"]) for r in sold}, {("USD", 50)})
 
 	def test_sales_without_costs(self):
 		rb.make_sample_sales(self.data)
@@ -374,6 +405,51 @@ class TestRelease(IntegrationCase):
 		self.assertEqual(total(final, receiving_cost_center=self.data.factory), -500)
 		self.assertEqual([r["signed_base_amount"] for r in final if r["event"] == "RETAINED"], [-500])
 		self.assertNotIn("UNALLOCATED", {r["coverage"] for r in final})
+
+	def test_that_cost_given_to_items(self):
+		"""The same 500, as the source really sends it: 300 and 125 to the items, 75 kept. The 51,500 do not move."""
+		rb.make_sample_sales(self.data)
+		rb.make_cost_plan(self.data, totals=rb.idle_power())
+		self.rules()
+		doc = self.plan()
+		self.apply(doc)
+		admin_shares.import_shares(doc.name, admin_shares.shares_by_net_sales(doc.name, "ADM01"))
+		found = factory_shares.costs_of(doc.name)
+		self.assertEqual([c["error"] for c in found["costs"] if c["error"]], [])
+		(one,) = [c for c in found["costs"] if c["left"]]
+		self.assertEqual((one["left"], one["whole"] - one["loaded"]), (500, 500))
+		head, line = found["content"].splitlines()
+		start = line.split(",")[:4]
+		content = "\n".join(
+			[
+				head,
+				",".join([*start, "RB-ITEM-A", "300", "", "", "", "", "", ""]),
+				",".join([*start, "RB-ITEM-B", "", "25", "Machine hours", self.data.safa, "", "", ""]),
+				",".join([*start, "", "75", "", "", "", "", "", "Strike week"]),
+			]
+		)
+		seen = factory_shares.preview_attribution(doc.name, content)
+		self.assertEqual(seen["errors"], [])
+		factory_shares.attribute_costs(doc.name, content, seen["fingerprint"])
+		doc.reload()
+		approve(doc)
+		new = limits(doc)
+		new.submit()
+		self.assertEqual(doc.profit, 51500)
+		original = read_released_plan(self.company, START, END, new.name)["rows"]
+		self.assertEqual([r["signed_base_amount"] for r in original if r["event"] == "RETAINED"], [-500])
+		final = read_released_plan(self.company, START, END, new.name, view="AFTER")["rows"]
+		self.assertEqual(total(final), 51500)
+		self.assertEqual(
+			{
+				(r["item_code"], r["customer"]): r["signed_base_amount"]
+				for r in final
+				if r["event"] == "RETAINED"
+			},
+			{("RB-ITEM-A", None): -300, ("RB-ITEM-B", self.data.safa): -125, (None, None): -75},
+		)
+		self.assertEqual(total(final, receiving_cost_center=self.data.factory), -75)
+		self.assertEqual(total(final, receiving_cost_center=self.data.product_line), 51575)
 
 	def test_a_new_version_of_the_sales(self):
 		"""1,500 units at 1 more. The release keeps its figures; the next version must be applied again."""

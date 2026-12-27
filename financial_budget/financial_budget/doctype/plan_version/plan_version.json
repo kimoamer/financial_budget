@@ -36,6 +36,7 @@
   "revenue_applied_on",
   "revenue_months",
   "detail_fingerprint",
+  "factory_fingerprint",
   "sb_result",
   "total_income",
   "total_expense",
@@ -53,6 +54,8 @@
   "approved_on",
   "versions",
   "fingerprint",
+  "classification_snapshot",
+  "classification_digest",
   "gaps_key",
   "amended_from"
  ],
@@ -266,6 +269,14 @@
    "hidden": 1
   },
   {
+   "fieldname": "factory_fingerprint",
+   "fieldtype": "Data",
+   "label": "Factory Shares Fingerprint",
+   "read_only": 1,
+   "no_copy": 1,
+   "hidden": 1
+  },
+  {
    "fieldname": "sb_result",
    "fieldtype": "Section Break",
    "label": "Result"
@@ -386,6 +397,25 @@
    "read_only": 1
   },
   {
+   "fieldname": "classification_snapshot",
+   "fieldtype": "Long Text",
+   "label": "Classification Snapshot",
+   "hidden": 1,
+   "no_copy": 1,
+   "permlevel": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "report_hide": 1
+  },
+  {
+   "fieldname": "classification_digest",
+   "fieldtype": "Data",
+   "label": "Classification Digest",
+   "hidden": 1,
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "gaps_key",
    "fieldtype": "Data",
    "label": "Points Fingerprint",
@@ -424,7 +454,7 @@
    "link_fieldname": "plan_version"
   }
  ],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-27 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Financial Budget",
  "name": "Plan Version",

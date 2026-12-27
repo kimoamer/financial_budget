@@ -83,18 +83,37 @@ app_license = "mit"
 # ------------
 
 # before_install = "financial_budget.install.before_install"
-# # a plan shows the figures of the whole company
+# figures of the whole company: a user limited to a customer, an item or another part of the ledger gets none of them
+_ACCESS = "financial_budget.financial_budget.access."
+_MATCHING = "financial_budget.financial_budget.doctype.intercompany_matching.intercompany_matching."
+_WHOLE_COMPANY = (
+	"Plan Version",
+	"Plan Release",
+	"Plan Line Item",
+	"Revenue Plan Detail",
+	"Revenue Plan Request",
+	"Cash Plan",
+	"Budgeted Balance Sheet",
+)
+_TABLES = (
+	"Plan Exclusion",
+	"Plan Rule",
+	"Plan Adjustment",
+	"Plan Release Target",
+	"Cash Plan Item",
+	"Cash Plan Month",
+	"Cash Plan Line",
+	"Budgeted Balance Sheet Account",
+	"Budgeted Balance Sheet Period",
+)
 has_permission = {
-	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
-	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
-	"Cash Plan": "financial_budget.financial_budget.doctype.plan_version.plan_version.has_permission",
-	"Intercompany Matching": "financial_budget.financial_budget.doctype.intercompany_matching.intercompany_matching.has_permission",
+	**dict.fromkeys(_WHOLE_COMPANY, _ACCESS + "has_permission"),
+	"Prepared Report": _ACCESS + "prepared_report_permission",
+	"Intercompany Matching": _MATCHING + "has_permission",
 }
 permission_query_conditions = {
-	"Plan Version": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
-	"Plan Release": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
-	"Cash Plan": "financial_budget.financial_budget.doctype.plan_version.plan_version.get_permission_query_conditions",
-	"Intercompany Matching": "financial_budget.financial_budget.doctype.intercompany_matching.intercompany_matching.get_permission_query_conditions",
+	**dict.fromkeys(_WHOLE_COMPANY + _TABLES, _ACCESS + "query_conditions"),
+	"Intercompany Matching": _MATCHING + "get_permission_query_conditions",
 }
 
 after_install = "financial_budget.install.after_install"
@@ -162,6 +181,9 @@ doc_events = {
 	"Prepared Report": {
 		"validate": "financial_budget.financial_budget.advanced_statements.statement_template.guard_prepared_report"
 	},
+	# a result prepared under the access of before is not shown again
+	"User Permission": dict.fromkeys(("after_insert", "on_update", "on_trash"), _ACCESS + "limits_changed"),
+	"Customer Group": {"after_rename": "financial_budget.financial_budget.revenue_plan.group_renamed"},
 	# configured reporting columns expand on the cost center tree
 	"Cost Center": {
 		event: "financial_budget.financial_budget.advanced_statements.reporting_view.cost_center_changed"
@@ -285,7 +307,8 @@ scheduler_events = {
 	"daily": ["financial_budget.financial_budget.doctype.planning_schedule.planning_schedule.run_daily"]
 }
 
-required_apps = ["frappe", "erpnext"]
+# with its owner: for a name alone Frappe asks api.github.com whose it is, and an install without that address stops
+required_apps = ["frappe/erpnext"]
 
 # Python wrappers around the three standard ERPNext financial reports.
 # The wrapper itself re-checks per call that this app is installed on the
@@ -298,6 +321,7 @@ before_job = ["financial_budget.patches.financial_reports.apply"]
 override_whitelisted_methods = {
 	"frappe.desk.query_report.get_script": "financial_budget.overrides.query_report.get_script",
 	"frappe.desk.query_report.export_query": "financial_budget.overrides.query_report.export_query",
+	"frappe.desk.query_report.run": "financial_budget.overrides.query_report.run",
 }
 
 after_install = "financial_budget.install.after_install"

@@ -758,7 +758,9 @@ class TestReportingView(FrappeTestCase):
 		from financial_budget.overrides import query_report as qr
 
 		self.configure()
-		self.assertEqual(frappe.override_whitelisted_method(qr.EXPORT), qr.OURS_EXPORT)
+		# another app may be registered after this one: whichever answers the page has to come through ours
+		self.assertIn(qr.OURS_EXPORT, frappe.get_hooks("override_whitelisted_methods")[qr.EXPORT])
+		answers = frappe.get_attr(frappe.override_whitelisted_method(qr.EXPORT))
 		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_last_year=1,
 			group_by=rv.CONFIGURED, reporting_view=rv.DEFAULT, in_thousands=1)  # fmt: skip
 
@@ -767,7 +769,7 @@ class TestReportingView(FrappeTestCase):
 				filters=frappe.as_json(filters), visible_idx="[]", include_indentation=0,
 				include_filters=include_filters)  # fmt: skip
 			frappe.response.clear()
-			qr.export_query()
+			answers()
 			return load_workbook(BytesIO(frappe.response["filecontent"])).active
 
 		plain = _export_query(frappe._dict(report_name="Advanced Profit and Loss", file_format_type="Excel",

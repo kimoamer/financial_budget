@@ -62,6 +62,7 @@ def enhance(report_name, filters, result, original):
 	"""Add the budget layer to the original result. On any failure the original result
 	is returned untouched (the budget layer is computed before anything is written)."""
 	from financial_budget.financial_budget import balance_sheet, cash_flow, profit_and_loss
+	from financial_budget.financial_budget.advanced_statements import readers
 
 	builder = {
 		"Profit and Loss Statement": profit_and_loss.build,
@@ -74,6 +75,15 @@ def enhance(report_name, filters, result, original):
 		return with_message(
 			result,
 			_("Budget columns are hidden: you need read permission on {0}.").format(", ".join(_(d) for d in missing)),
+		)
+
+	# ERPNext applies the user permissions to the ledger; a budget of the company cannot follow all of them
+	if limited := readers.restricted_scope(doctypes=("GL Entry", *REQUIRED_READ[report_name])):
+		return with_message(
+			result,
+			_("Budget columns are hidden: they cover the whole company, and your access is limited by {0}.").format(
+				", ".join(_(d) for d in limited)
+			),
 		)
 
 	opts = options(report_name, filters)  # invalid user input is reported, not swallowed

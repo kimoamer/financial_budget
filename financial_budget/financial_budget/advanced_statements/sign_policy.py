@@ -14,6 +14,8 @@ The actual never decides.
 from frappe.utils import flt
 
 LEGACY, DETERMINISTIC = "Legacy", "Deterministic"
+EXPLICIT, BALANCE, ROOT, CONFLICT = "Plan Sign Policy", "Balance Must Be", "Root Type", "Conflict"
+SOURCES = (EXPLICIT, BALANCE, ROOT, CONFLICT)  # what decided a sign, the strongest first
 
 
 def natural_side(root_type):
@@ -29,10 +31,10 @@ def legacy_contra(account, actual):
 def deterministic_contra(account, explicit=None):
 	"""(is_contra, source)."""
 	if explicit in ("Natural", "Contra"):
-		return explicit == "Contra", "Plan Sign Policy"
+		return explicit == "Contra", EXPLICIT
 	if account.balance_must_be:
-		return account.balance_must_be != natural_side(account.root_type), "Balance Must Be"
-	return False, "Root Type"
+		return account.balance_must_be != natural_side(account.root_type), BALANCE
+	return False, ROOT
 
 
 def company_modes(company):
@@ -81,11 +83,11 @@ class Resolver:
 		policy, conflict = self.mapping.explicit_sign(account.name)
 		new, source = deterministic_contra(account, policy)
 		old = legacy_contra(account, actual)
-		review = conflict or (old != new and source == "Root Type")
+		review = conflict or (old != new and source == ROOT)
 		return {
 			"legacy": old,
 			"deterministic": new,
-			"source": "Conflict" if conflict else source,
+			"source": CONFLICT if conflict else source,
 			"needs_review": review,
 		}
 

@@ -20,7 +20,7 @@ from itertools import combinations
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, date_diff, flt, fmt_money, getdate
+from frappe.utils import add_days, date_diff, flt, fmt_money, formatdate, getdate
 
 from financial_budget.financial_budget.advanced_statements import readers, statement_template
 from financial_budget.financial_budget.budget_periods import allocate
@@ -29,6 +29,7 @@ ORIGINAL, ALLOCATED = "Original Cost Centers", "After Temporary Allocation"
 FIELDS = ("actual", "plan", "ly")
 ALL, EXPENSES, INCOME = "All P&L Accounts", "Expenses Only", "Income Only"
 LINES = "Specific Report Lines"  # one rule row per line
+SHOWN = 10  # overlaps a message names
 ROOTS = {ALL: ("Income", "Expense"), EXPENSES: ("Expense",), INCOME: ("Income",)}
 
 
@@ -67,6 +68,7 @@ def validate(doc):
 		errors = [_conflict_message(c) for c in standard_conflicts(doc)]
 	if errors:
 		frappe.throw("<br>".join(errors), title=_("Temporary Cost Center Allocation"))
+	refuse_given_twice(doc)
 
 
 def problems(doc):
@@ -201,12 +203,148 @@ def _conflict_message(c):
 	).format(c.name, c.main_cost_center, c.valid_from)
 
 
-def prepare(s, view, notes, mapping):
+def lock(doc):
+	"""One decision at a time about the cost of a company: an Allocation Run of Controlling is approved under the same
+	lock, then reads this mapping. It is taken before the row of the mapping, so neither waits for the other for ever."""
+	if enabled(doc) and doc.allocate_actual:
+		frappe.db.get_value("Company", doc.company, "name", for_update=True)
+
+
+class NotReadable(Exception):
+	"""What another app gave of the same cost is not known. `old`: that version of it cannot say."""
+
+	def __init__(self, message, old=False):
+		super().__init__(message)
+		self.old = old
+
+
+def given_by_analysis(doc, from_date=None, to_date=None, mapping=None, locked=False):
+	"""The cost these rules share that Controlling gave to somebody already: rows of controlling.allocated.v1.
+
+	It is decided here entry by entry, by the rules as they are in `doc`, saved or not. [] without Controlling, and for
+	rules of the plan alone. Raises NotReadable. locked: read what others committed since this transaction began."""
+	if not enabled(doc) or not doc.allocate_actual or "controlling" not in frappe.get_installed_apps():
+		return []
+	start = max(getdate(doc.allocation_from_date), getdate(from_date or doc.allocation_from_date))
+	end = min(getdate(doc.allocation_to_date), getdate(to_date or doc.allocation_to_date))
+	if start > end:
+		return []
+	try:
+		from controlling.api.allocated_v1 import read_allocated
+
+		rows = read_allocated(
+			doc.company, start, end, sorted({r.source_cost_center for r in doc.allocation_rules}), lock=locked
+		)
+	except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+		raise
+	except Exception as e:
+		missing = isinstance(e, ImportError) and e.name in ("controlling.api", "controlling.api.allocated_v1")
+		if missing:  # installed, and from before it could say (0.13.0)
+			raise NotReadable(
+				_(
+					"This version of Controlling does not say which cost its Allocation Runs already gave, so the same cost may be divided in both apps. Compare them, or update Controlling."
+				),
+				old=True,
+			) from e
+		frappe.log_error(title="financial_budget: Allocation Runs of Controlling not readable")
+		raise NotReadable(
+			_("Which cost Controlling already gave could not be read ({0}).").format(type(e).__name__)
+		) from e
+	if not rows:
+		return []
+	state = state_of(doc, mapping)
+	return [row for row in rows if targets_of(state, row["account"], row["cost_center"])]
+
+
+def refuse_given_twice(doc):
+	"""The rules may not start to share a cost that a run of Controlling, or its link to a sale, already gave.
+
+	What overlapped before this check existed does not keep the accountant from correcting other rules: it is said."""
+	lock(doc)
+	try:
+		rows = given_by_analysis(doc, locked=True)
+	except NotReadable as e:
+		if e.old:
+			frappe.msgprint(str(e), title=_("Double allocation"), indicator="orange")
+			return
+		frappe.throw(
+			str(e) + " " + _("The temporary allocation is not enabled until it can be."),
+			title=_("Double allocation"),
+		)
+	if not rows:
+		return
+	before = doc.get_doc_before_save()
+	known = set()
+	if enabled(before) and before.allocate_actual:
+		known = {_identity(row) for row in given_by_analysis(before, locked=True)}
+	new = [row for row in rows if _identity(row) not in known]
+	message = given_message(new or rows)
+	if new:
+		frappe.throw(message, title=_("Double allocation"))
+	frappe.msgprint(message, title=_("Double allocation"), indicator="orange")
+
+
+def _identity(row):
+	return row["kind"], row["reference"], row["account"], row["cost_center"], str(row["posting_date"])
+
+
+def given_message(rows):
+	"""Which documents gave the cost, from where, when and how much. A document the user may not read has no name."""
+	found = {}
+	for row in rows:
+		key = row["kind"], row["document"] or "", row["cost_center"]
+		one = found.setdefault(
+			key, frappe._dict(first=row["posting_date"], last=row["posting_date"], amount=0)
+		)
+		one.first, one.last = min(one.first, row["posting_date"]), max(one.last, row["posting_date"])
+		one.amount += flt(row["amount"])
+		one.told = row["amount"] is not None
+	currency = frappe.get_cached_value("Company", rows[0]["company"], "default_currency")
+	lines = [
+		_("{0} {1}: {2} of {3}, {4} to {5}").format(
+			_(kind),
+			document or _("(you may not read it)"),
+			fmt_money(one.amount, currency=currency) if one.told else _("part of the cost"),
+			center,
+			formatdate(one.first),
+			formatdate(one.last),
+		)
+		for (kind, document, center), one in sorted(found.items())
+	]
+	if len(lines) > SHOWN:
+		lines[SHOWN:] = [_("{0} more").format(len(lines) - SHOWN)]
+	return "<br>".join(
+		[
+			_(
+				"Controlling already gave part of the cost that these rules share, or retains it on purpose, so two decisions would stand on it:"
+			),
+			*lines,
+			_(
+				"Reverse the run, delete the link or release the retained cost, or leave this cost center, its accounts or these dates out of the temporary allocation."
+			),
+		]
+	)
+
+
+def state_of(doc, mapping=None):
+	"""What targets_of needs: the rules by source and scope, and the mapping that knows the line of an account."""
+	from financial_budget.financial_budget.advanced_statements.mapping import Mapping
+
+	rules = {}
+	for r in sorted(doc.allocation_rules, key=lambda r: r.idx or 0):
+		rules.setdefault(r.source_cost_center, {}).setdefault(scope_of(r), []).append(
+			(r.target_cost_center, flt(r.allocation_percentage))
+		)
+	return frappe._dict(rules=rules, mapping=mapping or Mapping(doc.company, doc=doc))
+
+
+def prepare(s, view, notes, mapping, periods=()):
 	"""The allocation of slice `s` for this report, or None for the original cost centers. `mapping`
 	tells which accounts of a source its rules share (root type, report line).
 
 	Refused (the original view still works) when standard allocation overlaps it, or when the user
-	may not read a source cost center: its share cannot be computed without reading all of it."""
+	may not read a source cost center: its share cannot be computed without reading all of it. Refused as well when
+	Controlling gave some of that cost already, in one of the `periods` [(from, to)] the report reads."""
 	from financial_budget.financial_budget.advanced_statements.mapping import get_mapping_doc
 
 	doc = get_mapping_doc(s.company)
@@ -233,11 +371,18 @@ def prepare(s, view, notes, mapping):
 	conflicts = standard_conflicts(doc)
 	if conflicts:
 		frappe.throw("<br>".join(_conflict_message(c) for c in conflicts), title=_("Double allocation"))
-	rules = {}
-	for r in sorted(doc.allocation_rules, key=lambda r: r.idx):
-		rules.setdefault(r.source_cost_center, {}).setdefault(scope_of(r), []).append(
-			(r.target_cost_center, flt(r.allocation_percentage))
+	try:
+		given = [row for start, end in periods for row in given_by_analysis(doc, start, end, mapping)]
+	except NotReadable as e:
+		if not e.old:
+			frappe.throw(str(e) + " " + _("Use Original Cost Centers."), title=_("Double allocation"))
+		notes.append(str(e))
+		given = []
+	if given:
+		frappe.throw(
+			given_message(given) + "<br>" + _("Use Original Cost Centers."), title=_("Double allocation")
 		)
+	rules = state_of(doc, mapping).rules
 	allowed = readers.restricted_cost_centers(s.company)
 	hidden = sorted(set(rules) - allowed) if allowed is not None else []
 	if hidden:

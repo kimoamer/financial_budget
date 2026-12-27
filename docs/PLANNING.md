@@ -41,14 +41,48 @@ statement line.
   sold and the credit for cost loaded on stock. Selling and production expenses bring their own account and cost center.
 - The cost of goods sold comes as one amount for each item. A rule for a channel or a customer divides it by the cost
   of the sales themselves. An income account that does not fit the channel of its sale waits for a rule.
+- The income account of an item is the one of its local sales (`LOCAL`). A sale of another channel takes it only when a
+  rule of *Gross Sales* names that channel and that account; a rule for every channel does so when it replaces the account
+  of the item (0.11.0). Without one the preview stops, and so do Apply, the approval and the release.
+- *Sales Currency* in a rule is a condition: the sale of a customer whose closest rule is for another currency stops the
+  preview, and no wider rule takes its place. Without it a sale in a foreign currency gets a warning, not an error. The
+  amount of the company comes from the source and is not converted again; a missing exchange rate stops the preview.
 - The preview shows what the source plans first, then the amounts that have no place yet, then what would be written.
 - Whole open months only. The source owns its accounts and cost centers in these months: an assumption on the same
   amount is refused. A sales account that is not in the source is written as a confirmed zero.
-- The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER` and
-  `ADMIN_ANALYTIC` explain it and are never added to it.
+- The rows are stored in *Revenue Plan Detail*. `POSTING` rows are the budget; `ATTRIBUTION`, `COMPONENT`, `DRIVER`,
+  `ADMIN_ANALYTIC` and `FACTORY_ANALYTIC` explain it and are never added to it.
 - The source and the mapping are read again when the plan is sent for review, approved and released. A draft budget in
   one of the months holds the approval.
 - *Share Administration Costs* names the sales row of each share, and the share goes to the product center of that sale.
+  A cost is one account and cost center in one month, and is shared once, whatever number of assumptions name it
+  (0.10.0): the file made for an assumption has the months whose amount that assumption says, and shares of a month under
+  a second key are refused.
+
+### The factory's cost that did not go into stock
+
+Revenue Budget posts a factory cost whole (`FACTORY_EXPENSE`, 400), meets what was loaded on goods with a credit
+(`ABSORPTION`, 240) and says what is left (`RETAINED`, 160). What is left belongs to the period and to no item, so no item
+has its whole planned profit. *Attribute Factory Period Costs*, in a draft after the revenue plan was applied, takes the
+shares that were prepared for it (0.11.0):
+
+- It lists each factory cost with its source and revision, month, account, cost center, statement line, the whole cost,
+  what was loaded, what is left, what was given and what is kept. A selling cost with a `RETAINED` row is not listed.
+- The file has one line for each item: an amount, or a percentage of what is left with its basis. A line without an item
+  is the part kept on purpose and needs a reason. An item must be sold or made in the plan of that month. A customer is
+  optional, and is accepted only with a sale of that item to them in the month.
+- The preview writes nothing and shows each share now, after, and the change. Writing replaces the shares of the costs
+  in the file and of no others. The same request twice is answered once, and a preview from before another change is
+  refused.
+- The shares never pass what is left: 200 of a cost of 400 with 240 loaded is refused. When the source's own rows do not
+  agree on what is left, nothing is worked out in their place: the line is named, and the plan is not applied with it.
+- What is neither given nor kept is a point to confirm before the plan is approved, and stays apart in the answer.
+- The rows of the source stay as they came. `read_released_plan` gives them as they are in the view `ORIGINAL`; in `AFTER`
+  the shares, the kept part (`RETAINED`) and the undecided part (`UNALLOCATED`, with the issue `FACTORY_NOT_SHARED`) take
+  the place of the `RETAINED` row. No posting, Budget, Monthly Distribution or administration cost is made, and the limits
+  of a release are the same with shares and without.
+- The shares have a fingerprint of their own beside that of the source, on the plan and on its release. Applying a changed
+  source blocks the plan until they are given again or removed, and a new version starts without them and says so.
 
 ## Release
 
@@ -63,13 +97,36 @@ ERPNext checks a limit.
 - Cost of goods sold, valuation, stock adjustment and rounding accounts get a Budget of their own whose action is
   *Ignore*, whatever the release says: sales and production post them, so a limit would refuse a delivery.
 - ERPNext Budgets are positive. A deduction is entered positive when the company's sign policy reads it as one.
-- The release stops when: the plan is not approved or a newer version is; the closed months changed since the
-  approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
+- The release stops when: the plan is not approved or a newer version is; the closed months or the financial statement
+  changed since the approval; another Budget limits the same account and cost center; or the user lacks the right to write Budgets.
 - The saved Budgets are read back and compared with the plan month by month before anything takes effect.
 - A plan with the Revenue Budget is compared to the cent, and any difference stops the release. A Budget with yearly
   limits only, or on a cost center above, stops it too.
 - There is one active release for each company and year. Its Budgets cannot be cancelled on their own.
 - Over 200 Budgets are written by a background job.
+
+### The statement of a release
+
+Since 0.10.0 a Plan Version keeps the financial statement it was approved with (`classification.py`): the template with
+its lines, the policies, the rules and signs of the P&L accounts, the line of each account and cost center of the plan,
+and every cost center in each reporting column. It has no amounts and no customers; the plan and its details are named by
+their fingerprints.
+
+- It is taken on the server at every save, and again at the approval. When the template, a policy, a rule, a line or a
+  column changed since the plan was sent for review, the approval is refused; since the approval, the release is
+  *Blocked*, and it names what changed. A new account or cost center, and a rule for one, change nothing.
+- *Classification Snapshot* is of permission level 1, which no role has: it is in no form, list, export or history.
+  *Classification Digest* proves it. A copy that is not the one that was released is a conflict, and nothing is read.
+- `read_released_plan` puts every amount on the line it was approved with. The fields of epm.v1 are the same.
+- `financial_budget.api.classification_v1.read_classification` (epm.classification.v1) gives another app the lines of
+  its actual amounts on the same day's rules. An account or a cost center made later has no line in them.
+- *Advanced Profit and Loss* has the filter *As Published by Plan Release*: plan, actual, last year and columns, all as
+  the release was published, also for one that was replaced. Without it the report is on today's mapping and the
+  Budgets in force, as before.
+- A release from before 0.10.0 has no copy. It is never made up afterwards: the release says *Legacy Unverified*, its
+  fingerprints and figures stay, and amounts entered by hand are on the lines of today's mapping, as they were read
+  until now. A plan approved before the update can be released after someone accepts this with a reason.
+- An account that is renamed after the approval is another account to the copy.
 
 ## Planning Schedule
 
