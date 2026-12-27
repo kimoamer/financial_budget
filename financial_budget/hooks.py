@@ -306,7 +306,8 @@ scheduler_events = {
 	"daily": ["financial_budget.financial_budget.doctype.planning_schedule.planning_schedule.run_daily"]
 }
 
-required_apps = ["frappe", "erpnext"]
+# with its owner: for a name alone Frappe asks api.github.com whose it is, and an install without that address stops
+required_apps = ["frappe/erpnext"]
 
 # Python wrappers around the three standard ERPNext financial reports.
 # The wrapper itself re-checks per call that this app is installed on the

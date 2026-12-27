@@ -3,7 +3,7 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
-## 0.11.0 - unreleased
+## 0.11.0 - 2026-12-27
 
 Run `bench migrate`.
 
@@ -24,6 +24,8 @@ Run `bench migrate`.
   the plan of the line over the plan of its base in the same column. Without a plan or with a base of zero it is empty.
 
 ### Fixed
+- An install asked `api.github.com` who owns ERPNext and stopped where that address is closed (INT-03, D-10). It names the
+  owner itself now.
 - The message of the *Advanced Profit and Loss* called every company Deterministic, whatever its setting (FB-05, D-17). It
   says now which sign policy signed the plan on the page and by what (*Plan Sign Policy*, *Balance Must Be*, *Root Type*),
   that a released plan keeps the signs it was approved with, and for which reports the company's setting counts. No figure
