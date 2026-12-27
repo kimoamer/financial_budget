@@ -61,7 +61,7 @@ def read_released_plan(
 	reader.check_limits()
 	if not reader.conflict:
 		reader.read()
-	rows = reader.rows if view == "ORIGINAL" else after(reader.rows, reader.digits)
+	rows = reader.rows if view == "ORIGINAL" else after(reader.shares_on_lines(), reader.digits)
 	envelope = dict.fromkeys(ENVELOPE)
 	envelope.update(
 		schema_version=SCHEMA,
@@ -297,6 +297,43 @@ class Released:
 		if row.layer == "DRIVER":  # a quantity or a value of stock, never added to money
 			out["signed_base_amount"] = None
 		return out
+
+	def shares_on_lines(self):
+		"""The rows, with each share of an administration cost on the statement line of its own posting.
+
+		Such a share is kept with its cost and without a line: the plan says the line of the cost only when it is read.
+		Whoever receives a share has no say in it. A share is joined to its posting by its root key, and a key that
+		does not lead to the one posting of the same month, account and cost center is a conflict: such a share would
+		go to another line, or be left out, and the figures would still look whole."""
+		postings, out, lost = {}, [], set()
+		for row in self.rows:
+			if row["layer"] == revenue_plan.POSTING:
+				postings.setdefault(row["source_key"], []).append(row)
+		for row in self.rows:
+			if row["layer"] == "ATTRIBUTION" and row["event"] == "ADMINISTRATION":
+				found = postings.get(row["root_key"], [])
+				line = found[0]["statement_line"] if len(found) == 1 else None
+				if (
+					len(found) != 1
+					or any(row[f] != found[0][f] for f in ("period_start", "account", "original_cost_center"))
+					or row["statement_line"] not in (None, "", line)
+				):
+					lost.add((row["account"], row["original_cost_center"], row["period_start"]))
+				row = dict(row, statement_line=row["statement_line"] or line)
+			out.append(row)
+		if not lost:
+			return out
+		self.conflict, self.rows = True, []
+		names = [f"{a}, {c}, {formatdate(m, 'MMM YYYY')}" for a, c, m in sorted(lost, key=str)]
+		self.issue(
+			"SHARES_DETACHED",
+			"ERROR",
+			_("The shares of these administration costs do not lead to their own cost in {0}: {1}").format(
+				self.plan.name,
+				"; ".join(names[: release.SHOWN]) + (" …" if len(names) > release.SHOWN else ""),
+			),
+		)
+		return []
 
 	def check_details(self, lines, posted):
 		"""The details and the plan lines are written together; a difference means one was changed behind them."""

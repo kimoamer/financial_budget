@@ -1054,3 +1054,238 @@ class TestReleasedPlan(RevenueCase):
 		frappe.set_user(user("fsp-other@example.com", "Sales User"))
 		self.assertRaises(frappe.PermissionError, self.read)
 		self.assertRaises(frappe.PermissionError, frappe.get_list, revenue_plan.DETAIL)
+
+
+class TestLinesOfShares(RevenueCase):
+	"""After allocation a share of an administration cost is on the statement line of its own posting, which is known by
+	the account and the cost center of the cost and never by who receives it."""
+
+	# S02 has no rule
+	LINES = {"A01": "OPEX_ADMIN", "P01": "COGS_MFG", "S02": "UNCL_EXPENSE"}  # noqa: RUF012
+	COSTS = {"A01": 1000, "P01": 400, "S02": 70}  # noqa: RUF012
+	OTHERS = {  # noqa: RUF012
+		"4101": "REV_LOCAL",
+		"4102": "REV_DISCOUNT",
+		"5101": "COGS_RAW",
+		"5201": "OPEX_SELL",
+		"5202": "OPEX_SELL",
+		**dict.fromkeys(("5111", "5112", "5113", "5199"), "COGS_MFG"),
+	}
+
+	def setUp(self):
+		super().setUp()
+		frappe.get_doc(
+			doctype="Financial Statement Mapping",
+			company=COMPANY,
+			rules=[
+				*({"account": acc(number), "report_line": line} for number, line in self.OTHERS.items()),
+				*(
+					{"account": acc("5301"), "cost_center": center(place), "report_line": line}
+					# S01 receives every share, and its own rule for the account says another line
+					for place, line in (("A01", "OPEX_ADMIN"), ("P01", "COGS_MFG"), ("S01", "OPEX_SELL"))
+				),
+			],
+		).insert()
+		self.plan = plan(
+			rules=[
+				{
+					"account": acc("5301"),
+					"cost_center": center(place),
+					"method": "Monthly Amount",
+					"amount": amount,
+					"source": "Contract",
+					"source_key": f"ADM-{place}",
+					"from_date": JAN,
+					"to_date": rs.month_end(FEB),
+				}
+				for place, amount in self.COSTS.items()
+			]
+		)
+		apply(self.plan)
+		for place in self.COSTS:
+			self.share(f"ADM-{place}")
+		self.plan.reload()
+		approve(self.plan)
+		self.release = limits(self.plan)
+		self.release.submit()
+
+	def share(self, key):
+		admin_shares.import_shares(self.plan.name, admin_shares.shares_by_net_sales(self.plan.name, key))
+
+	def read(self, view="AFTER", end="2027-02-28"):
+		return read_released_plan(COMPANY, JAN, end, self.release.name, view=view)
+
+	def shares(self, envelope):
+		return [r for r in envelope["rows"] if r["layer"] == "ATTRIBUTION" and r["event"] == "ADMINISTRATION"]
+
+	def stored(self, **values):
+		"""One share of the cost of A01 in January as it is kept, changed behind the release."""
+		name = frappe.db.get_value(
+			revenue_plan.DETAIL,
+			{
+				"plan_version": self.plan.name,
+				"layer": revenue_plan.ADMIN,
+				"original_cost_center": center("A01"),
+				"period_start": JAN,
+			},
+		)
+		frappe.db.set_value(revenue_plan.DETAIL, name, values)
+		return name
+
+	def assertConflict(self, *said):
+		found = self.read()
+		self.assertEqual((found["status"], found["rows"]), ("CONFLICT", []))
+		(message,) = [i["message"] for i in found["issues"] if i["code"] == "SHARES_DETACHED"]
+		for text in said:
+			self.assertIn(text, message)
+		self.assertEqual(self.read("ORIGINAL")["status"], "COMPLETE")
+
+	def test_a_share_is_on_the_line_of_its_own_posting(self):
+		original, divided = self.read("ORIGINAL"), self.read()
+		postings = {r["source_key"]: r for r in original["rows"] if r["layer"] == "POSTING"}
+		found = {}
+		for share in self.shares(divided):
+			source = postings[share["root_key"]]
+			for field in ("account", "original_cost_center", "period_start", "statement_line"):
+				self.assertEqual(share[field], source[field], (field, share["source_key"]))
+			self.assertEqual(share["receiving_cost_center"], center("S01"))
+			key = (
+				share["original_cost_center"].split(" ")[0],
+				share["period_start"],
+				share["statement_line"],
+			)
+			found[key] = flt(found.get(key, 0) + share["signed_base_amount"], 2)
+		self.assertEqual(
+			found,
+			{
+				(place, month, line): -self.COSTS[place]
+				for place, line in self.LINES.items()
+				for month in (JAN, FEB)
+			},
+		)
+
+	def test_each_line_of_the_company_is_the_same_after_the_allocation(self):
+		sums = []
+		for view in ("ORIGINAL", "AFTER"):
+			lines = {}
+			for r in self.read(view)["rows"]:
+				if r["account"] == acc("5301") and (view == "AFTER" or r["layer"] == "POSTING"):
+					lines[r["statement_line"]] = flt(
+						lines.get(r["statement_line"], 0) + r["signed_base_amount"], 2
+					)
+			sums.append(lines)
+		self.assertEqual(sums[0], {"OPEX_ADMIN": -2000, "COGS_MFG": -800, "UNCL_EXPENSE": -140})
+		self.assertEqual(sums[1], sums[0])
+
+	def test_only_the_line_is_added_and_nothing_is_stored(self):
+		"""A release made before this needs no new release: its documents and its fingerprints stay."""
+
+		def kept():
+			doc = frappe.get_doc("Plan Release", self.release.name)
+			rows = revenue_plan.details(self.plan.name)
+			return (
+				doc.modified,
+				doc.detail_fingerprint,
+				doc.limits_fingerprint,
+				revenue_plan.rows_fingerprint(rows),
+				[(r.source_key, r.statement_line) for r in rows if r.layer == revenue_plan.ADMIN],
+			)
+
+		before, original = kept(), self.read("ORIGINAL")
+		first, second = self.read(), self.read()
+		self.assertEqual((first["fingerprint"], first["rows"]), (second["fingerprint"], second["rows"]))
+		self.assertEqual(kept(), before)
+		self.assertEqual({line for _key, line in before[-1]}, {None})
+		again = self.read("ORIGINAL")
+		self.assertEqual((again["rows"], again["fingerprint"]), (original["rows"], original["fingerprint"]))
+		self.assertEqual({r["statement_line"] for r in self.shares(original)}, {None})
+		shares = {r["source_key"]: r for r in self.shares(original)}
+		self.assertEqual(len(shares), len(self.shares(first)))
+		for share in self.shares(first):
+			self.assertEqual({**share, "statement_line": None}, shares[share["source_key"]])
+
+	def test_a_share_that_has_its_line(self):
+		name = self.stored(statement_line="OPEX_ADMIN")
+		key = frappe.db.get_value(revenue_plan.DETAIL, name, "source_key")
+		found = self.read()
+		self.assertEqual(found["status"], "COMPLETE")
+		(share,) = [r for r in self.shares(found) if r["source_key"] == key]
+		self.assertEqual(share["statement_line"], "OPEX_ADMIN")
+		self.stored(statement_line="OPEX_SELL")
+		self.assertConflict("5301", "A01", "Jan 2027")
+
+	def test_a_share_without_its_posting(self):
+		"""It names another cost of the same account, or none: it was left out of the answer without a word."""
+		self.stored(root_key="FB|ADM-GONE|2027-01-01")
+		self.assertConflict("5301", "A01", "Jan 2027")
+
+	def test_a_share_of_another_month_or_cost_center(self):
+		(other,) = {
+			r["root_key"]
+			for r in self.shares(self.read())
+			if r["original_cost_center"] == center("P01") and r["period_start"] == FEB
+		}
+		self.stored(root_key=other)
+		self.assertConflict("5301", "A01", "Jan 2027")
+
+	def test_two_postings_with_the_key_of_one_share(self):
+		(root,) = {
+			r["root_key"]
+			for r in self.shares(self.read())
+			if r["original_cost_center"] == center("A01") and r["period_start"] == JAN
+		}
+		for name in frappe.get_all(
+			revenue_plan.DETAIL,
+			{
+				"plan_version": self.plan.name,
+				"layer": revenue_plan.ADMIN,
+				"original_cost_center": center("P01"),
+				"period_start": JAN,
+			},
+			pluck="name",
+		):
+			frappe.db.set_value(revenue_plan.DETAIL, name, "root_key", root)
+		self.assertConflict("5301", "A01")
+
+	def test_a_cost_that_was_shared_twice(self):
+		"""Two assumptions of one account and cost center, each with a file of its own for the whole amount: only one of
+		the two sets can be the shares of the cost."""
+		doc = plan(
+			scenario="Twice",
+			rules=[
+				{
+					"account": acc("5301"),
+					"cost_center": center("A01"),
+					"method": "Monthly Amount",
+					"amount": 1000,
+					"source": "Contract",
+					"source_key": key,
+					"from_date": month,
+					"to_date": rs.month_end(month),
+				}
+				for key, month in (("ADM-JAN", JAN), ("ADM-FEB", FEB))
+			],
+		)
+		apply(doc)
+		for key in ("ADM-JAN", "ADM-FEB"):
+			admin_shares.import_shares(doc.name, admin_shares.shares_by_net_sales(doc.name, key))
+		doc.reload()
+		approve(doc)
+		self.release = limits(doc)
+		self.release.submit()
+		self.assertEqual(total(self.read("ORIGINAL"), event="ADMINISTRATION"), -2000)
+		self.assertEqual(total(self.read("ORIGINAL"), "ATTRIBUTION", event="ADMINISTRATION"), -4000)
+		self.assertConflict("5301", "A01", "Jan 2027", "Feb 2027")
+
+	def test_other_shares_do_not_take_a_line(self):
+		"""The rows of the source came with theirs, or without: that is for whoever reads them to see."""
+		freight = {
+			"plan_version": self.plan.name,
+			"layer": "ATTRIBUTION",
+			"event": "SELLING_SHARE",
+		}
+		name = frappe.db.get_value(revenue_plan.DETAIL, freight)
+		frappe.db.set_value(revenue_plan.DETAIL, name, "statement_line", None)
+		key = frappe.db.get_value(revenue_plan.DETAIL, name, "source_key")
+		(share,) = [r for r in self.read()["rows"] if r["source_key"] == key]
+		self.assertIsNone(share["statement_line"])

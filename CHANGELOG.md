@@ -3,6 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.9.1 - 2026-12-27
+
+### Fixed
+- `read_released_plan` after allocation gave the shares of the administration costs without their statement line, so a
+  statement by the template showed those costs as unclassified expense and its profit before tax too high. Each share now
+  has the line of its own posting, found by its root key and never by the account alone or by who receives it. Nothing
+  stored changes: a release made before is read correctly without a new one, and the view as posted is the same as it was.
+- A share that does not lead to its own cost in the same month, account and cost center was left out without a word. The
+  plan after allocation is now a conflict that names the cost, and has no rows.
+
 ## 0.9.0 - 2026-12-26
 
 The approved plan of the app Revenue Budget goes into a Plan Version, and a released plan can be read with its
