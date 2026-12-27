@@ -1,7 +1,10 @@
 """Shares of an administration cost between the items of the revenue plan. For analysis only.
 
 The cost itself is one assumption of the plan, with a key. A file gives its share of each item in a month, and
-they must add up to it. They are kept as details of the layer ADMIN_ANALYTIC, which never reach a Budget."""
+they must add up to it. They are kept as details of the layer ADMIN_ANALYTIC, which never reach a Budget.
+
+What is shared is the amount of an account and a cost center in a month, and it is shared once, whatever number of
+assumptions name that account and cost center."""
 
 import csv
 import io
@@ -41,7 +44,9 @@ class File:
 		self.sales = {}
 		for r in revenue_plan.details(self.doc.name, layer=POSTING, event=("in", ["SALES_GROSS", "COGS"])):
 			self.sales.setdefault(cstr(r.period_start), []).append(r)
+		self.replaced = []  # (key, month) of shares whose place the file takes, beside its own
 		self.read(content)
+		self.check_once()
 		self.check_totals()
 
 	def error(self, line, text):
@@ -208,6 +213,31 @@ class File:
 		)
 		self.rows.append(out)
 
+	def check_once(self):
+		"""One cost is one account, cost center and month. Shares of it under another key are refused, in the file or in
+		the plan, unless the amount of the month is the file's to share: its own assumption, or nobody's any more."""
+		if self.errors:
+			return
+		kept, places = {}, {}
+		for key, month in stored(self.doc.name):
+			asset = self.assets.get(key)
+			if asset:
+				kept.setdefault((asset.account, asset.cost_center, month), set()).add(key)
+			else:
+				kept.setdefault((*stored_place(self.doc.name, key, month), month), set()).add(key)
+		for key, month in self.roots:
+			asset = self.assets[key]
+			places.setdefault((asset.account, asset.cost_center, month), []).append(key)
+		for (account, center, month), keys in sorted(places.items()):
+			mine = owner(self.plan, account, center, month)
+			others = kept.get((account, center, month), set()) - set(keys)
+			if len(keys) == 1:
+				given_up = {k for k in others if mine == keys[0] or k not in self.assets}
+				self.replaced += [(k, month) for k in sorted(given_up)]
+				others -= given_up
+			if len(keys) > 1 or others:
+				self.error(0, twice(account, center, month, {*keys, *others}))
+
 	def check_totals(self):
 		if self.errors:
 			return
@@ -231,6 +261,39 @@ class File:
 				for (key, month), amounts in sorted(self.roots.items())
 			],
 		}
+
+
+def stored(plan_version):
+	"""[(key, month)] of the shares the plan has."""
+	rows = frappe.get_all(
+		DETAIL,
+		filters={"plan_version": plan_version, "layer": ADMIN},
+		fields=["allocation_ref", "period_start"],
+		group_by="allocation_ref, period_start",
+		limit=0,
+	)
+	return [(r.allocation_ref, cstr(r.period_start)) for r in rows]
+
+
+def stored_place(plan_version, key, month):
+	return frappe.db.get_value(
+		DETAIL,
+		{"plan_version": plan_version, "layer": ADMIN, "allocation_ref": key, "period_start": month},
+		["account", "original_cost_center"],
+	)
+
+
+def owner(plan, account, center, month):
+	"""The key of the assumption that says the amount of the month, if one with a key does."""
+	i = next((i for i, (start, _end) in enumerate(plan.months) if cstr(start) == cstr(month)), None)
+	row = None if i is None else plan.rule_for(account, center, i)
+	return row.source_key if row and row.origin != ORIGIN else None
+
+
+def twice(account, center, month, keys):
+	return _("{0}, {1}, {2}: one cost is shared once, and here it is under {3}").format(
+		account, center, formatdate(month, "MMM YYYY"), ", ".join(sorted(keys))
+	)
 
 
 def cost_version(doc, month):
@@ -264,7 +327,7 @@ def import_shares(plan_version, content, request_id=None):
 	found = File(planning.Plan(doc).run(), content)
 	if found.errors:
 		frappe.throw("<br>".join(found.errors[:SHOWN]), title=_("Nothing was imported"))
-	for source_key, month in found.roots:
+	for source_key, month in [*found.roots, *found.replaced]:
 		frappe.db.delete(
 			DETAIL,
 			{"plan_version": doc.name, "layer": ADMIN, "allocation_ref": source_key, "period_start": month},
@@ -279,7 +342,8 @@ def import_shares(plan_version, content, request_id=None):
 
 @frappe.whitelist()
 def shares_by_net_sales(plan_version, source_key):
-	"""A file to review: the cost of each applied month over its sales rows, by net sales."""
+	"""A file to review: the cost of each applied month over its sales rows, by net sales. A month whose amount is
+	that of another assumption with a key is left to the file of that one."""
 	doc = open_draft(plan_version)
 	plan = planning.Plan(doc).run()
 	asset = next((r for r in doc.rules if r.source_key == source_key and r.origin != ORIGIN), None)
@@ -292,6 +356,8 @@ def shares_by_net_sales(plan_version, source_key):
 	for month in sorted(revenue_plan.applied(doc)):
 		cell = plan.cells.get((asset.account, asset.cost_center, starts[month]))
 		if not cell or not cell["amount"]:
+			continue
+		if owner(plan, asset.account, asset.cost_center, month) not in (None, source_key):
 			continue
 		net, who = {}, {}
 		for r in revenue_plan.details(
@@ -341,6 +407,16 @@ def check(plan):
 		group_by="allocation_ref, period_start, account, original_cost_center, revision",
 		limit=0,
 	)
+	places = {}
+	for row in rows:
+		places.setdefault((row.account, row.original_cost_center, row.period_start), set()).add(
+			row.allocation_ref
+		)
+	for (account, center, month), keys in sorted(places.items()):
+		if len(keys) > 1:
+			plan.add_problem(
+				_("{0}. Import the shares of one of them again").format(twice(account, center, month, keys))
+			)
 	for row in rows:
 		asset, month = assets.get(row.allocation_ref), getdate(row.period_start)
 		cell = asset and plan.cells.get((asset.account, asset.cost_center, starts.get(month)))

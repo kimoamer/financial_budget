@@ -591,6 +591,110 @@ class TestAdministration(RevenueCase):
 		apply(doc)
 		self.assertIn("were prepared for ICP-R1", doc.problems)
 
+	def two_months(self, *keys, scenario="Halves"):
+		"""One account and cost center planned by an assumption for January and another for February."""
+		doc = plan(
+			scenario=scenario,
+			rules=[
+				{
+					"account": acc("5301"),
+					"cost_center": center("A01"),
+					"method": "Monthly Amount",
+					"amount": 1000,
+					"source": "Contract",
+					"source_key": key,
+					"from_date": month,
+					"to_date": rs.month_end(month),
+				}
+				for key, month in zip(keys, (JAN, FEB), strict=True)
+			],
+		)
+		apply(doc)
+		rs.other_months(doc)
+		return doc
+
+	def kept(self, doc):
+		"""{(key, month): amount} of the shares of the plan."""
+		out = {}
+		for r in revenue_plan.details(doc.name, layer=revenue_plan.ADMIN):
+			place = r.allocation_ref, str(r.period_start)
+			out[place] = flt(out.get(place, 0) - r.signed_base_amount, 2)
+		return out
+
+	def test_two_assumptions_of_one_cost(self):
+		"""Each has its own month in the file made for it, so the cost of 2,000 is shared once and not as 4,000."""
+		doc = self.two_months("ADM-JAN", "ADM-FEB")
+		for key in ("ADM-JAN", "ADM-FEB"):
+			admin_shares.import_shares(doc.name, admin_shares.shares_by_net_sales(doc.name, key))
+		self.assertEqual(self.kept(doc), {("ADM-JAN", JAN): 1000, ("ADM-FEB", FEB): 1000})
+		doc.reload()
+		self.assertEqual(doc.status, "Calculated", doc.problems)
+
+	def test_one_cost_twice_in_a_file(self):
+		doc = self.two_months("ADM-JAN", "ADM-FEB")
+		rows = self.file(doc, ("FSP-A", 600), ("FSP-B", 400), admin_source_key="ADM-JAN")
+		again = self.file(doc, ("FSP-A", 600), ("FSP-B", 400), admin_source_key="ADM-FEB")
+		content = "\n".join([rows, *again.split("\n")[1:]])
+		errors = admin_shares.preview_shares(doc.name, content)["errors"]
+		self.assertEqual(len(errors), 1, errors)
+		for text in ("5301", "A01", "Jan 2027", "ADM-JAN", "ADM-FEB"):
+			self.assertIn(text, errors[0])
+		self.assertRaisesRegex(
+			frappe.ValidationError, "ADM-FEB", admin_shares.import_shares, doc.name, content
+		)
+		self.assertEqual(self.kept(doc), {})
+
+	def test_one_cost_in_two_files(self):
+		doc = self.two_months("ADM-JAN", "ADM-FEB")
+		shares = ("FSP-A", 600), ("FSP-B", 400)
+		by = {key: self.file(doc, *shares, admin_source_key=key) for key in ("ADM-JAN", "ADM-FEB")}
+		# January is the first one's cost: the shares of the other are replaced by its own, and not the other way
+		admin_shares.import_shares(doc.name, by["ADM-FEB"])
+		self.assertEqual(self.kept(doc), {("ADM-FEB", JAN): 1000})
+		admin_shares.import_shares(doc.name, by["ADM-JAN"])
+		self.assertEqual(self.kept(doc), {("ADM-JAN", JAN): 1000})
+		for call in (admin_shares.preview_shares, admin_shares.import_shares):
+			if call is admin_shares.preview_shares:
+				self.assertIn("ADM-JAN", str(call(doc.name, by["ADM-FEB"])["errors"]))
+			else:
+				self.assertRaisesRegex(frappe.ValidationError, "ADM-JAN", call, doc.name, by["ADM-FEB"])
+		self.assertEqual(self.kept(doc), {("ADM-JAN", JAN): 1000})
+		# the same file again replaces itself, as before
+		admin_shares.import_shares(doc.name, by["ADM-JAN"])
+		self.assertEqual(self.kept(doc), {("ADM-JAN", JAN): 1000})
+
+	def test_shares_whose_assumption_is_gone_do_not_stand_in_the_way(self):
+		doc = self.two_months("ADM-JAN", "ADM-FEB")
+		shares = ("FSP-A", 600), ("FSP-B", 400)
+		admin_shares.import_shares(doc.name, self.file(doc, *shares, admin_source_key="ADM-JAN"))
+		doc.reload()
+		doc.rules[0].source_key = "ADM-NEW"
+		doc.save()
+		admin_shares.import_shares(doc.name, self.file(doc, *shares, admin_source_key="ADM-NEW"))
+		self.assertEqual(self.kept(doc), {("ADM-NEW", JAN): 1000})
+		doc.reload()
+		self.assertEqual(doc.status, "Calculated", doc.problems)
+
+	def test_a_draft_that_has_a_cost_twice_already(self):
+		"""Imported by a version that took both: the plan cannot be approved until one set is imported again."""
+		doc = self.two_months("ADM-JAN", "ADM-FEB")
+		shares = ("FSP-A", 600), ("FSP-B", 400)
+		with patch.object(admin_shares.File, "check_once"), patch.object(admin_shares, "check"):
+			for key in ("ADM-JAN", "ADM-FEB"):
+				admin_shares.import_shares(doc.name, self.file(doc, *shares, admin_source_key=key))
+		self.assertEqual(len(self.kept(doc)), 2)
+		doc.reload()
+		doc.save()
+		self.assertEqual(doc.status, "Blocked")
+		for text in ("5301", "Jan 2027", "ADM-JAN", "ADM-FEB"):
+			self.assertIn(text, doc.problems)
+		self.assertRaises(frappe.ValidationError, approve, doc)
+		doc.reload()
+		admin_shares.import_shares(doc.name, self.file(doc, *shares, admin_source_key="ADM-JAN"))
+		self.assertEqual(self.kept(doc), {("ADM-JAN", JAN): 1000})
+		doc.reload()
+		self.assertEqual(doc.status, "Calculated", doc.problems)
+
 	def test_shares_by_net_sales(self):
 		doc = self.draft()
 		content = admin_shares.shares_by_net_sales(doc.name, "ADM01")
@@ -1267,10 +1371,16 @@ class TestLinesOfShares(RevenueCase):
 			],
 		)
 		apply(doc)
-		for key in ("ADM-JAN", "ADM-FEB"):
-			admin_shares.import_shares(doc.name, admin_shares.shares_by_net_sales(doc.name, key))
-		doc.reload()
-		approve(doc)
+		# since 0.10.0 the import refuses it: this release was made by a version that did not
+		with (
+			patch.object(admin_shares, "owner", return_value=None),
+			patch.object(admin_shares.File, "check_once"),
+			patch.object(admin_shares, "check"),
+		):
+			for key in ("ADM-JAN", "ADM-FEB"):
+				admin_shares.import_shares(doc.name, admin_shares.shares_by_net_sales(doc.name, key))
+			doc.reload()
+			approve(doc)
 		self.release = limits(doc)
 		self.release.submit()
 		self.assertEqual(total(self.read("ORIGINAL"), event="ADMINISTRATION"), -2000)

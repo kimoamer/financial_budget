@@ -1317,3 +1317,5 @@ Factory Expenses,مصروفات المصنع
 No sales this month,لا مبيعات هذا الشهر
 Sales Return,مرتجع مبيعات,Revenue Budget Mapping
 The shares of these administration costs do not lead to their own cost in {0}: {1},حصص مصروفات الإدارة التالية لا تصل إلى مصروفها الأصلي في {0}: {1}
+"{0}, {1}, {2}: one cost is shared once, and here it is under {3}","{0}، {1}، {2}: التكلفة الواحدة تُوزَّع مرة واحدة، وهي هنا تحت {3}"
+{0}. Import the shares of one of them again,{0}. أعد استيراد أنصبة واحدة منها

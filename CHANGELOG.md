@@ -3,6 +3,16 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.10.0 - 2026-12-27
+
+### Fixed
+- **Share Administration Costs** stored one cost twice when two assumptions name the same account and cost center, one
+  for January and one for February, say: the file made for each had the months of both. Such a file now has the months
+  of its own assumption. An import that would share the cost of a month under a second key is refused and names both. It
+  takes the place of the other shares only where the month is its own assumption's, or theirs is not in the plan any more.
+- A draft that has such shares already is *Blocked* until one of the two files is imported again. A release made with
+  them stays as it is, and its reading after allocation is the conflict it was.
+
 ## 0.9.1 - 2026-12-27
 
 ### Fixed

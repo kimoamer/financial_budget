@@ -49,6 +49,9 @@ statement line.
 - The source and the mapping are read again when the plan is sent for review, approved and released. A draft budget in
   one of the months holds the approval.
 - *Share Administration Costs* names the sales row of each share, and the share goes to the product center of that sale.
+  A cost is one account and cost center in one month, and is shared once, whatever number of assumptions name it
+  (0.10.0): the file made for an assumption has the months whose amount that assumption says, and shares of a month under
+  a second key are refused.
 
 ## Release
 
