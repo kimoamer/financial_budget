@@ -1127,11 +1127,11 @@ def detail_name(plan, source_key):
 def details(plan_version, **filters):
 	"""The rows of the source, and the shares of administration. Those of a factory cost are read by themselves."""
 	filters.setdefault("layer", ("!=", FACTORY))
-	return stored_rows(plan_version, FIELDS, "name", **filters)
+	return stored_rows(plan_version, FIELDS, "name asc", **filters)
 
 
 def factory_details(plan_version):
-	return stored_rows(plan_version, SHARE_FIELDS, "period_start, name", layer=FACTORY)
+	return stored_rows(plan_version, SHARE_FIELDS, "period_start asc, name asc", layer=FACTORY)
 
 
 def stored_rows(plan_version, fields, order_by, **filters):

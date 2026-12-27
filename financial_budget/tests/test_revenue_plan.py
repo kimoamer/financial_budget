@@ -1104,6 +1104,20 @@ class TestReleasedPlan(RevenueCase):
 		self.assertEqual(self.read()["fingerprint"], found["fingerprint"])
 		self.assertEqual(self.source.calls, calls)
 
+	def test_the_rows_keep_their_order(self):
+		"""An app that reads epm.v1 may show the rows as they come. Frappe reads an order without a direction as descending."""
+		kept = frappe.get_all(
+			revenue_plan.DETAIL,
+			{"plan_version": self.plan.name, "layer": ("!=", revenue_plan.FACTORY)},
+			pluck="source_key",
+			order_by="name asc",
+		)
+		self.assertEqual([r.source_key for r in revenue_plan.details(self.plan.name)], kept)
+		order = {key: at for at, key in enumerate(kept)}
+		found = [order[r["source_key"]] for r in self.read()["rows"] if r["source_key"] in order]
+		self.assertTrue(found)
+		self.assertEqual(found, sorted(found))
+
 	def test_part_of_a_month(self):
 		"""FB-T07: 15 of 31 days of 30,000 are 14,516.13, and the limit of the month does not change."""
 		found = self.read(end="2027-01-15")
@@ -1135,7 +1149,9 @@ class TestReleasedPlan(RevenueCase):
 		buyer = frappe.get_doc("Customer", NORTH)
 		groups = [
 			frappe.get_doc(
-				doctype="Customer Group", customer_group_name=name, parent_customer_group="All Customer Groups"
+				doctype="Customer Group",
+				customer_group_name=name,
+				parent_customer_group="All Customer Groups",
 			)
 			.insert()
 			.name
