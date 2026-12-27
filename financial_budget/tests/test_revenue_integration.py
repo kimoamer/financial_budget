@@ -172,6 +172,37 @@ class TestPreview(IntegrationCase):
 		self.assertEqual((found["pending"], found["blocked"], found["summary"]), ([], False, [month]))
 		self.assertEqual(self.written(), before)
 
+	def test_a_discount_and_a_return_in_another_currency(self):
+		"""Ten units at 10 less 1 each, and two come back: 72 of the customer's currency is 3,600 at 50. The actual's
+		same figures are in Controlling's test_epm_v1 (INT-02)."""
+		rb.make_budget(
+			self.data,
+			currency="USD",
+			exchange_rate=50,
+			items=[
+				dict(
+					sales_row_id="ABROAD-01",
+					item_code="RB-ITEM-A",
+					planned_qty=10,
+					planned_rate=10,
+					discount_mode="Unit Amount",
+					discount_unit_amount=1,
+					planned_return_quantity=2,
+				)
+			],
+		)
+		found = self.preview(self.plan())
+		(month,) = found["summary"]
+		self.assertEqual(
+			(month["net_sales"], month["gross_sales"], month["line_discount"], month["qty"]),
+			(3600, 5000, -500, 8),
+		)
+		source = revenue_plan.source_reader()(company=self.company, period_start=START, period_end=END)
+		sold = [r for r in source["rows"] if r["sales_row_id"] == "ABROAD-01" and r["layer"] == "POSTING"]
+		self.assertEqual(total(sold), 3600)
+		self.assertEqual(total(sold, "source_amount"), 72)
+		self.assertEqual({(r["source_currency"], r["exchange_rate"]) for r in sold}, {("USD", 50)})
+
 	def test_sales_without_costs(self):
 		rb.make_sample_sales(self.data)
 		self.rules()
