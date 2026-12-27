@@ -10,9 +10,18 @@ frappe.ui.form.on("Revenue Budget Mapping", {
 		frm.set_query("cost_center", () => ({ filters: { company: open.company(), is_group: 0, disabled: 0 } }));
 	},
 	event(frm) {
+		// as UNKNOWN on the server
 		const unknown = {
-			"Commercial Discount": ["match_item_group", "item_code", "sales_channel"],
-			"Cost of Goods Sold": ["match_customer_group", "customer", "sales_channel"],
+			"Commercial Discount": ["source_currency"],
+			"Cost of Goods Sold": ["source_currency"],
+			"Factory Cost Absorbed": [
+				"match_item_group",
+				"item_code",
+				"match_customer_group",
+				"customer",
+				"sales_channel",
+				"source_currency",
+			],
 		};
 		for (const field of unknown[frm.doc.event] || []) frm.set_value(field, null);
 	},

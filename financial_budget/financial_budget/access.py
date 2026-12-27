@@ -25,7 +25,16 @@ SALES = (
 	"Brand",
 )
 # where a limit on one of them hides a part of the figures; one that holds for other documents only hides nothing here
-SOURCES = {"GL Entry", "Customer Revenue Budget", "Sales Invoice", "Delivery Note", PLAN, RELEASE, LINE, DETAIL}
+SOURCES = {
+	"GL Entry",
+	"Customer Revenue Budget",
+	"Sales Invoice",
+	"Delivery Note",
+	PLAN,
+	RELEASE,
+	LINE,
+	DETAIL,
+}
 # documents and tables with figures of the whole ledger. A table can be asked for without its document
 WHOLE_LEDGER = {
 	PLAN,
@@ -72,7 +81,9 @@ def refuse(found, message=None):
 		frappe.throw(
 			(
 				message
-				or _("These figures cover the whole company, and your access is limited by {0}. They are not shown.")
+				or _(
+					"These figures cover the whole company, and your access is limited by {0}. They are not shown."
+				)
 			).format(", ".join(_(d) for d in found)),
 			frappe.PermissionError,
 		)
@@ -85,7 +96,9 @@ def query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
 	if doctype in WHOLE_LEDGER:
 		return "1=0" if limits(user) else ""
-	if doctype == REQUEST:  # what was applied to a plan, with its amounts; it names the plan and not its company
+	if (
+		doctype == REQUEST
+	):  # what was applied to a plan, with its amounts; it names the plan and not its company
 		if limits(user) or not frappe.has_permission(PLAN, "read", user=user):
 			return "1=0"
 		own = DatabaseQuery(PLAN, user=user).build_match_conditions()
@@ -106,7 +119,8 @@ def has_permission(doc, ptype=None, user=None):
 	if condition == "1=0":
 		return False
 	if condition and frappe.db.sql(
-		f"select `name` from `tab{doc.doctype}` where `name` = %s and not ({condition.replace('%', '%%')})", doc.name
+		f"select `name` from `tab{doc.doctype}` where `name` = %s and not ({condition.replace('%', '%%')})",
+		doc.name,
 	):
 		return False
 
@@ -147,7 +161,9 @@ def check_prepared(report, filters):
 	prepared = frappe.db.get_value("Prepared Report", name, ["owner", "report_name", "status"], as_dict=True)
 	if prepared and is_ours(prepared.report_name) and not may_open(prepared):
 		frappe.throw(
-			_("This result was prepared for another access than yours of today, which is limited. Run the report again."),
+			_(
+				"This result was prepared for another access than yours of today, which is limited. Run the report again."
+			),
 			frappe.PermissionError,
 		)
 

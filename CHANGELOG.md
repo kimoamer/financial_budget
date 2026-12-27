@@ -7,7 +7,17 @@ one, and a change that breaks stored data or the exchange contract the first.
 
 Run `bench migrate`.
 
+### Added
+- *Sales Currency* in *Revenue Budget Mapping*, blank in every rule of today.
+
 ### Fixed
+- **Export sales on the local account** (FB-02, D-06). With one channel in a month, a sale of another channel than `LOCAL`
+  took the income account of its item without a word. It now needs a rule for its channel, which may name that same
+  account. A draft that was applied without one is stopped at its review, approval or release. Published releases are not
+  read again and stay as they are.
+- A sale in another currency than the closest rule is meant for went to its account without a word. It is stopped when
+  the rule names a currency, and gets a warning when no rule does.
+- Of two equal rules with one destination, the name decided whether the account of the item was replaced.
 - **Who sees the figures of a whole company** (FB-01, D-05). A user limited to a customer, a customer group, a territory,
   a sales person, a channel, a brand, an item or a supplier saw the totals of all of them: the figures do not name them, so
   Frappe had nothing to filter by. One rule, `financial_budget/access.py`, now holds for lists, documents, prints,

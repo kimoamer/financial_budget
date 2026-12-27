@@ -172,7 +172,9 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 					},
 				)
 				for doctype in DOCUMENTS:
-					self.assertIn(self.names(doctype), frappe.get_list(doctype, pluck="name", limit_page_length=0))
+					self.assertIn(
+						self.names(doctype), frappe.get_list(doctype, pluck="name", limit_page_length=0)
+					)
 			frappe.set_user("Administrator")
 
 	def test_a_user_of_another_company(self):
@@ -183,13 +185,19 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 			self.assertFalse(frappe.has_permission(doctype, doc=self.names(doctype)))
 		self.assertRaises(frappe.PermissionError, self.read)
 		self.assertRaises(frappe.PermissionError, self.comparison)
-		self.assertTrue(self.report("Advanced Profit and Loss", **{**STATEMENT, "company": "FB Test Co", "from_date": "2026-07-01", "to_date": "2026-07-31"})["result"])
+		self.assertTrue(
+			self.report(
+				"Advanced Profit and Loss",
+				**{**STATEMENT, "company": "FB Test Co", "from_date": "2026-07-01", "to_date": "2026-07-31"},
+			)["result"]
+		)
 
 	def test_a_limit_to_a_cost_center_stays_as_it_was(self):
 		frappe.set_user(self.limited(Cost_Center=center("S01")))
 		self.assertEqual(frappe.get_list("Plan Version"), [])
 		self.assertEqual(
-			{r.cost_center for r in frappe.get_list("Plan Line Item", fields=["cost_center"])}, {center("S01")}
+			{r.cost_center for r in frappe.get_list("Plan Line Item", fields=["cost_center"])},
+			{center("S01")},
 		)
 
 	def test_the_words_say_why(self):
@@ -202,7 +210,9 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 
 	def test_a_supplier_and_a_group_of_companies(self):
 		supplier = frappe.get_doc(
-			doctype="Supplier", supplier_name="FSP Supplier", supplier_group=frappe.db.get_value("Supplier Group", {"is_group": 0})
+			doctype="Supplier",
+			supplier_name="FSP Supplier",
+			supplier_group=frappe.db.get_value("Supplier Group", {"is_group": 0}),
 		).insert()
 		frappe.set_user(self.limited(Supplier=supplier.name))
 		self.assertRaises(frappe.PermissionError, self.statement)
@@ -219,8 +229,12 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 		from financial_budget.financial_budget import report_integration
 
 		result = ([], [], None)
-		with patch("financial_budget.financial_budget.profit_and_loss.build", return_value=([], [], "budget")):
-			ask = lambda: report_integration.enhance("Profit and Loss Statement", frappe._dict(PERIOD), result, None)[2]  # noqa: E731
+		with patch(
+			"financial_budget.financial_budget.profit_and_loss.build", return_value=([], [], "budget")
+		):
+			ask = lambda: report_integration.enhance(
+				"Profit and Loss Statement", frappe._dict(PERIOD), result, None
+			)[2]  # noqa: E731
 			frappe.set_user(self.limited(Customer=NORTH))
 			self.assertIn("limited by Customer", ask())
 			frappe.set_user(self.full)
@@ -258,7 +272,9 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 				self.assertFalse(frappe.has_permission("Prepared Report", doc=prepared))
 				frappe.form_dict.update(report_name=name, filters=json.dumps(ask), file_format_type="Excel")
 				self.assertRaises(frappe.PermissionError, query_report.export_query)
-				attached = frappe.get_doc("File", {"attached_to_doctype": "Prepared Report", "attached_to_name": prepared})
+				attached = frappe.get_doc(
+					"File", {"attached_to_doctype": "Prepared Report", "attached_to_name": prepared}
+				)
 				self.assertFalse(attached.has_permission("read"))
 
 		# the one who had it prepared is limited afterwards
@@ -287,4 +303,6 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 
 # the cases of the base class are in its own file
 for _name in [n for n in dir(base.TestReleasedPlan) if n.startswith("test_")]:
-	setattr(TestWhoSeesTheWholeCompany, _name, None) if _name not in TestWhoSeesTheWholeCompany.__dict__ else None
+	setattr(
+		TestWhoSeesTheWholeCompany, _name, None
+	) if _name not in TestWhoSeesTheWholeCompany.__dict__ else None

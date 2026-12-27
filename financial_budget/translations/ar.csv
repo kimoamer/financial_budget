@@ -1346,3 +1346,10 @@ As Published by Plan Release,كما نُشر في إصدار الخطة
 "This result was prepared for another access than yours of today, which is limited. Run the report again.","هذه النتيجة أُعدّت بصلاحية مختلفة عن صلاحيتك الحالية المقيدة. شغّل التقرير من جديد."
 Outdated: the access of the user changed. Run it again.,قديم: تغيّرت صلاحيات المستخدم. شغّله من جديد.
 "Budget columns are hidden: they cover the whole company, and your access is limited by {0}.","أعمدة الموازنة مخفية: فهي تغطي الشركة كلها، وصلاحيتك مقيدة بـ {0}."
+Sales Currency,عملة البيع
+"The rule is for sales in this currency only. A sale in another one is not sent by it, and the plan is stopped when no closer rule names its currency. Blank: any currency, with a warning that nothing proves the match.","القاعدة لمبيعات هذه العملة فقط. لا توجّه بيعًا بعملة أخرى، وتتوقف الخطة إذا لم توجد قاعدة أقرب تذكر عملته. فارغ: أي عملة، مع تحذير بأن المطابقة غير مثبتة."
+"{0} ({1}) is planned in {2}, and rule {3}, which covers it best, is for {4} only. Correct the sale or its customer, or make a rule for {2}","{0} ({1}) مخطط بعملة {2}، والقاعدة {3} الأقرب له مخصصة لعملة {4} فقط. صحّح البيع أو عميله، أو أنشئ قاعدة لعملة {2}"
+{0} is planned in {1} without an exchange rate,{0} مخطط بعملة {1} دون سعر تحويل
+"Sales in {0} go to {1}, and no rule says that this account is for {0}. Name the currency in the rule to have it checked","مبيعات بعملة {0} تذهب إلى {1}، ولا توجد قاعدة تثبت أن هذا الحساب لعملة {0}. اذكر العملة في القاعدة لتتم المطابقة"
+"The account {0} came with {1}. Of the equal rules that send it to {2}, some replace the account and some do not. Keep one of them","الحساب {0} جاء مع {1}. بعض القواعد المتساوية التي توجّهه إلى {2} تستبدل الحساب وبعضها لا يستبدله. أبقِ قاعدة واحدة منها"
+"The account {0} came with {1} from the item, whose account is for local sales. Make a rule of Gross Sales for {2}. It may name the same account","الحساب {0} جاء مع {1} من الصنف، وحساب الصنف للمبيعات المحلية. أنشئ قاعدة Gross Sales لقناة {2}، ويمكنها ذكر الحساب نفسه"

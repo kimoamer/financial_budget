@@ -13,6 +13,7 @@ MATCH = (
 	"to_date",
 	"event",
 	"sales_channel",
+	"source_currency",
 	"match_item_group",
 	"item_code",
 	"match_customer_group",
@@ -30,7 +31,10 @@ UNKNOWN = {
 		"match_customer_group",
 		"customer",
 		"sales_channel",
+		"source_currency",
 	),
+	"Commercial Discount": ("source_currency",),
+	"Cost of Goods Sold": ("source_currency",),
 }
 
 
@@ -95,6 +99,7 @@ class RevenueBudgetMapping(Document):
 			for f in (
 				"event",
 				"sales_channel",
+				"source_currency",
 				"match_item_group",
 				"item_code",
 				"match_customer_group",
@@ -110,14 +115,25 @@ class RevenueBudgetMapping(Document):
 				"priority": cint(self.priority),
 				"name": ("!=", self.name or ""),
 			},
-			fields=["name", "from_date", "to_date", "account", "center_source", "cost_center"],
+			fields=[
+				"name",
+				"from_date",
+				"to_date",
+				"account",
+				"center_source",
+				"cost_center",
+				"replaces_item_account",
+			],
 		)
 		for other in others:
 			apart = (self.to_date and other.from_date and getdate(self.to_date) < other.from_date) or (
 				other.to_date and self.from_date and other.to_date < getdate(self.from_date)
 			)
-			place = (self.account, self.center_source, self.cost_center or None)
-			if not apart and place != (other.account, other.center_source, other.cost_center or None):
+			place, theirs = (
+				(r.account, r.center_source, r.cost_center or None, cint(r.replaces_item_account))
+				for r in (self, other)
+			)
+			if not apart and place != theirs:
 				frappe.throw(
 					_(
 						"{0} covers the same amounts and sends them elsewhere. Change it, or give one a higher priority"

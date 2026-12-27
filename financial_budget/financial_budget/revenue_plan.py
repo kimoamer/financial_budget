@@ -15,7 +15,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, fmt_money, formatdate, getdate, now, now_datetime
+from frappe.utils import cint, cstr, flt, fmt_money, formatdate, getdate, now, now_datetime
 
 from financial_budget.financial_budget import access, planning
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
@@ -36,6 +36,7 @@ EVENTS = {  # postings that come without an account, or with one that finance ma
 	"ABSORPTION": "Factory Cost Absorbed",
 }
 SALES = ("SALES_GROSS", "LINE_DISCOUNT", "SALES_RETURN", "COMMERCIAL_DISCOUNT")
+PRICED = SALES[:3]  # with the currency of their sale; the other amounts are in that of the company
 SUMMARY = {  # the lines of the source's own statement, from its postings alone
 	"gross_sales": ("SALES_GROSS",),
 	"line_discount": ("LINE_DISCOUNT",),
@@ -46,6 +47,7 @@ SUMMARY = {  # the lines of the source's own statement, from its postings alone
 	"factory": ("FACTORY_EXPENSE", "ABSORPTION"),
 	"selling": ("SELLING_EXPENSE",),
 }
+HOME = "LOCAL"  # the channel of the exchange contract whose sales the income account of an item is for
 COMPLETE, PENDING = "COMPLETE", "ACCOUNT_PENDING"
 SETTLED = (COMPLETE, "RETAINED", "UNIDENTIFIED")  # what a row may say about itself in a plan that is applied
 NO_COST, UNSURE_COST = ("NO_COST_PLAN",), ("NO_COST_PLAN", "COST_PLAN_STALE", "ITEM_WITHOUT_COST")
@@ -180,7 +182,8 @@ class Router:
 	"""Sends an amount without an account to the account and cost center of the rule that covers it best.
 
 	Order: the highest priority; the narrowest item (the item, then the deepest group); the narrowest customer;
-	a rule that names the channel. Equal rules with one destination agree; with two destinations they conflict."""
+	a rule that names the channel; one that names the currency of the sale. Equal rules with one destination agree; with
+	two destinations they conflict. A rule for another currency does not cover the sale, and no wider rule takes its place."""
 
 	def __init__(self, company):
 		self.rules = frappe.get_all(
@@ -214,7 +217,13 @@ class Router:
 		)
 		if item is None or customer is None:
 			return None
-		return (-rule.priority, item, customer, 0 if rule.sales_channel else 1)
+		return (
+			-rule.priority,
+			item,
+			customer,
+			0 if rule.sales_channel else 1,
+			0 if rule.source_currency else 1,
+		)
 
 	def narrow(self, one, group, doctype, value, value_group):
 		if one:
@@ -226,17 +235,33 @@ class Router:
 			return (1, outer.rgt - outer.lft)
 
 	def resolve(self, row, start, end):
-		"""{rule, passed_over, conflict}: the rule for the row, the ones that cover it less closely, and the
-		equal ones when they disagree."""
+		"""{rule, passed_over, conflict, currency, unsure}: the rule for the row, the ones that cover it less closely,
+		the equal ones when they disagree, the closer one that is for another currency, and whether equal rules disagree
+		on taking the place of an account that came with the row."""
 		key = (
 			start,
+			end,
 			*(
 				row.get(f)
-				for f in ("event", "sales_channel", "item_code", "item_group", "customer", "customer_group")
+				for f in (
+					"event",
+					"sales_channel",
+					"item_code",
+					"item_group",
+					"customer",
+					"customer_group",
+					"source_currency",
+				)
 			),
 		)
 		if key not in self.known:
 			ranked = [(rank, r) for r in self.rules if (rank := self.rank(r, row, start, end)) is not None]
+			others = [
+				(rank, r)
+				for rank, r in ranked
+				if r.source_currency and r.source_currency != row.get("source_currency")
+			]
+			ranked = [found for found in ranked if found not in others]
 			best = min((rank for rank, _r in ranked), default=None)
 			top = [r for rank, r in ranked if rank == best]
 			agree = len({(r.account, r.center_source, r.cost_center) for r in top}) == 1
@@ -244,8 +269,25 @@ class Router:
 				rule=top[0] if agree else None,
 				conflict=[] if agree or not top else [r.name for r in top],
 				passed_over=[r.name for rank, r in ranked if rank != best],
+				currency=next(
+					(
+						r
+						for rank, r in sorted(others, key=lambda o: (o[0], o[1].name))
+						if best is None or rank[:-1] < best[:-1]
+					),
+					None,
+				),
+				unsure=len({cint(r.replaces_item_account) for r in top}) > 1,
 			)
 		return self.known[key]
+
+	def proves(self, row, account, start, end):
+		"""Whether a rule of the gross sales says that this account is for the channel of the row."""
+		gross = dict(row, event="SALES_GROSS")
+		return any(
+			r.account == account and r.sales_channel and self.rank(r, gross, start, end) is not None
+			for r in self.rules
+		)
 
 
 class Source:
@@ -437,6 +479,20 @@ class Source:
 			for f in ("item_code", "item_group", "customer", "sales_channel", "component")
 			if row.get(f)
 		)
+		if found.currency:
+			return self.refuse(
+				"CURRENCY",
+				start,
+				_(
+					"{0} ({1}) is planned in {2}, and rule {3}, which covers it best, is for {4} only. Correct the sale or its customer, or make a rule for {2}"
+				).format(
+					label,
+					what,
+					row.get("source_currency"),
+					found.currency.name,
+					found.currency.source_currency,
+				),
+			)
 		if found.conflict:
 			return self.refuse(
 				"MAPPING",
@@ -445,10 +501,11 @@ class Source:
 					", ".join(found.conflict), label, what
 				),
 			)
-		if given and (why := self.account_in_doubt(row, given, rule, what)):
+		if given and (why := self.account_in_doubt(row, given, found, what, start)):
 			return self.refuse("ACCOUNT_CONFLICT", start, why)
 		if not rule and not given:
 			return self.refuse("MAPPING", start, _("No rule says where {0} goes ({1})").format(label, what))
+		self.check_currency(row, rule, rule.account if rule else given, start, what)
 		fixed = rule and rule.center_source == "This Rule"
 		return frappe._dict(
 			account=rule.account if rule else given,
@@ -459,8 +516,36 @@ class Source:
 	def refuse(self, code, start, message):
 		self.issue(ERROR, message, code, start)
 
-	def account_in_doubt(self, row, given, rule, what):
+	def check_currency(self, row, rule, account, start, what):
+		"""The amount is in the money of the company already and is not converted again. What can be missing is the rate it
+		was made with, and a rule that says that the account is for sales in this currency."""
+		currency = row.get("source_currency")
+		if row["event"] not in PRICED or not currency or currency == self.envelope.currency:
+			return
+		if flt(row.get("exchange_rate")) <= 0:
+			self.issue(
+				ERROR,
+				_("{0} is planned in {1} without an exchange rate").format(what, currency),
+				"EXCHANGE_RATE",
+				start,
+			)
+		if not (rule and rule.source_currency):
+			self.issue(
+				WARNING,
+				_(
+					"Sales in {0} go to {1}, and no rule says that this account is for {0}. Name the currency in the rule to have it checked"
+				).format(currency, account),
+				"CURRENCY_UNPROVEN",
+				start,
+			)
+
+	def account_in_doubt(self, row, given, found, what, start):
 		"""Why the account that came with a sale may not be used as it is. A rule for its channel settles it."""
+		rule = found.rule
+		if rule and found.unsure and rule.account != given:
+			return _(
+				"The account {0} came with {1}. Of the equal rules that send it to {2}, some replace the account and some do not. Keep one of them"
+			).format(given, what, rule.account)
 		if rule and rule.replaces_item_account:
 			return None
 		if rule and rule.account != given:
@@ -484,6 +569,12 @@ class Source:
 			return _("The account {0} came with {1}, and the rules keep it for {2}").format(
 				given, what, ", ".join(sorted(others))
 			)
+		if row["sales_channel"] not in (None, HOME) and not self.router.proves(
+			row, given, start, self.ends.get(start, start)
+		):
+			return _(
+				"The account {0} came with {1} from the item, whose account is for local sales. Make a rule of Gross Sales for {2}. It may name the same account"
+			).format(given, what, row["sales_channel"])
 
 	def check_place(self, row):
 		"""The destination must be an open account and cost center of this company that can take entries."""

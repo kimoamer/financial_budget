@@ -41,6 +41,12 @@ statement line.
   sold and the credit for cost loaded on stock. Selling and production expenses bring their own account and cost center.
 - The cost of goods sold comes as one amount for each item. A rule for a channel or a customer divides it by the cost
   of the sales themselves. An income account that does not fit the channel of its sale waits for a rule.
+- The income account of an item is the one of its local sales (`LOCAL`). A sale of another channel takes it only when a
+  rule of *Gross Sales* names that channel and that account; a rule for every channel does so when it replaces the account
+  of the item (0.11.0). Without one the preview stops, and so do Apply, the approval and the release.
+- *Sales Currency* in a rule is a condition: the sale of a customer whose closest rule is for another currency stops the
+  preview, and no wider rule takes its place. Without it a sale in a foreign currency gets a warning, not an error. The
+  amount of the company comes from the source and is not converted again; a missing exchange rate stops the preview.
 - The preview shows what the source plans first, then the amounts that have no place yet, then what would be written.
 - Whole open months only. The source owns its accounts and cost centers in these months: an assumption on the same
   amount is refused. A sales account that is not in the source is written as a confirmed zero.
