@@ -109,6 +109,9 @@ class FactoryCase(RevenueCase):
 	def listed(self, doc):
 		return factory_shares.costs_of(doc.name)
 
+	def listed_of(self, doc):
+		return factory_shares.of_plan(doc.name)[0]
+
 	def file(self, doc, *shares, **changes):
 		"""shares: (item, amount, {column: value}). The rest is what the plan says of its only cost."""
 		found = self.listed(doc)["costs"]
@@ -576,6 +579,31 @@ class TestApproval(FactoryCase):
 		self.assertEqual(second.limits_fingerprint, first.limits_fingerprint)
 		self.assertEqual((second.income, second.expense), (first.income, first.expense))
 
+	def test_a_new_version_with_other_shares_only(self):
+		"""The limits are written again and are the same to the cent. No ledger is touched, and each release keeps its own
+		shares, also after the second one is reversed."""
+		books = ledgers()
+		doc = self.draft()
+		self.usual(doc)
+		first = self.release(doc)
+		new = frappe.get_doc("Plan Version", doc.new_version())
+		self.write(new, self.file(new, ("FSP-B", 160)))
+		second = self.release(new)
+		self.assertEqual(second.limits_fingerprint, first.limits_fingerprint)
+		self.assertNotEqual(second.factory_fingerprint, first.factory_fingerprint)
+		parts = [("", -60, "RETAINED"), ("FSP-A", -75, "NO_CUSTOMER"), ("FSP-B", -25, "NO_CUSTOMER")]
+		self.assertEqual(self.leaves(self.read(second)), [("FSP-B", -160, "NO_CUSTOMER")])
+		self.assertEqual(self.read(first)["status"], "ARCHIVED")
+		self.assertEqual(self.leaves(self.read(first)), parts)
+		second.reload()
+		second.cancel()
+		again = self.read(first)
+		self.assertEqual((again["status"], self.leaves(again)), ("COMPLETE", parts))
+		self.assertEqual(
+			frappe.db.get_value("Plan Release", first.name, "limits_fingerprint"), first.limits_fingerprint
+		)
+		self.assertEqual(ledgers(), books)
+
 	def test_shares_changed_behind_the_plan(self):
 		doc = self.draft()
 		self.usual(doc)
@@ -634,7 +662,12 @@ class TestApproval(FactoryCase):
 			[one["month"], one["left"], one["shared"], one["kept"], one["open"]], [JAN, 160, 100, 60, 0]
 		)
 		self.assertEqual(one["reason"], "Idle capacity")
-		self.assertTrue(one["revision"])
+		(cost,) = self.listed_of(doc)
+		for field in ("source_key", "source_name", "revision", "account", "cost_center", "statement_line"):
+			self.assertEqual(one[field], cost.about()[field])
+			self.assertTrue(one[field], field)
+		self.assertEqual(one["policy"], revenue_plan.applied(doc)[JAN]["policy"])
+		self.assertTrue(one["policy"])
 
 	def test_a_part_of_a_month_has_no_shares(self):
 		doc = self.draft()

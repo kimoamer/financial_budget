@@ -10,8 +10,10 @@ import frappe
 from frappe.utils import flt
 
 from financial_budget.api.epm_v1 import read_released_plan
+from financial_budget.financial_budget import classification, revenue_plan
 from financial_budget.financial_budget.advanced_statements import income_statement
 from financial_budget.financial_budget.advanced_statements import statement_template as st
+from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 from financial_budget.financial_budget.doctype.financial_statement_template.financial_statement_template import (
 	activate,
 	new_version,
@@ -165,6 +167,46 @@ class TestSnapshot(ClassificationCase):
 		text = doc.classification_snapshot
 		for private in (*rs.CUSTOMERS, *rs.ITEMS, "30000", "19600"):
 			self.assertNotIn(private, text)
+
+	def test_which_rules_decided(self):
+		"""The row of the mapping behind each amount entered by hand, and the rule and version that placed the others. A
+		rule of another account that is written above does not shift the rows."""
+		self.mapping.reload()
+		rules = [r.as_dict() for r in self.mapping.rules]
+		cash = frappe.db.get_value("Account", {"company": COMPANY, "root_type": "Asset", "is_group": 0})
+		self.mapping.set(
+			"rules",
+			[
+				{"account": cash, "report_line": "BS_CASH"},
+				*({f: r[f] for f in ("account", "cost_center", "report_line", "sign_policy")} for r in rules),
+			],
+		)
+		self.mapping.save()
+		first = self.released()
+		plan = frappe.get_doc("Plan Version", first.plan_version)
+		kept = json.loads(plan.classification_snapshot)
+		rows = {r.idx: r for r in self.mapping.rules}
+		decided = {(a, c): row for a, c, row in kept["decided_by"]}
+		self.assertEqual(len(decided), len(kept["cells"]))
+		for place, line in PLACES.items():
+			rule = rows[decided[acc("5301"), center(place)]]
+			self.assertEqual((rule.account, rule.report_line), (acc("5301"), line))
+		published, today = classification.published(plan), Mapping(COMPANY)
+		for (account, place), row in decided.items():
+			found = published.resolve(account, place)
+			self.assertEqual((found.rule, found.code), (row, today.resolve(account, place).code))
+		self.assertTrue(kept["routed_by"])
+		for name, event, account, _center in kept["routed_by"]:
+			rule = frappe.get_doc("Revenue Budget Mapping", name.rsplit(" v", 1)[0])
+			self.assertEqual(name, f"{rule.name} v{rule.revision}")
+			self.assertEqual((revenue_plan.EVENTS[event], account), (rule.event, rule.account))
+		# a copy from before the rows were kept is read by the order it has, and compared with today's without a change
+		older = {k: v for k, v in kept.items() if k not in ("rule_rows", "decided_by", "routed_by")}
+		read = classification.Published(older)
+		self.assertEqual([r.idx for r in read.rules], list(range(1, len(older["rules"]) + 1)))
+		self.assertEqual(read.resolve(acc("5301"), center("A01")).code, "OPEX_ADMIN")
+		lines = frappe.get_all("Plan Line Item", {"plan_version": plan.name}, ["account", "cost_center"])
+		self.assertEqual(classification.differences(older, classification.take(plan, lines)), [])
 
 	def test_columns_hold_the_centers_under_a_group(self):
 		top = frappe.db.get_value(

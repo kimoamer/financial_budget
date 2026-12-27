@@ -515,7 +515,10 @@ def decisions(plan_version):
 	fields = ("source_key", "month", "source_name", "revision", "account", "cost_center", "statement_line")
 	amounts = ("whole", "loaded", "left", "shared", "kept", "open", "reason")
 	return [
-		{f: one[f] for f in (*fields, *amounts)}
+		dict(
+			{f: one[f] for f in (*fields, *amounts)},
+			basis=sorted({r.share_basis for r in cost.shares if r.share_basis}),
+		)
 		for cost in of_plan(plan_version)[0]
 		if cost.shares
 		for one in [cost.about()]

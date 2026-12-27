@@ -1298,6 +1298,17 @@ def planned(plan, account, center, i):
 	)
 
 
+def routing_rules(plan_version):
+	"""[rule and its version, event, account, cost center] of the postings that a Revenue Budget Mapping placed."""
+	return sorted(
+		{
+			(r.mapping_rule, r.event, cstr(r.account), cstr(r.original_cost_center))
+			for r in details(plan_version, layer=POSTING)
+			if r.mapping_rule
+		}
+	)
+
+
 def check_source(doc):
 	"""What changed in the source, its mapping or the stored details since they were applied. A list of texts;
 	reading fails here as it does in a preview, so a plan whose source cannot be read is not approved."""

@@ -2,8 +2,8 @@
 
 A mapping is changed over the years, and a plan that was published must not move with it. So a Plan Version keeps
 what the mapping said when it was approved, a release is stopped when that changed in between, and whoever reads
-the release reads it with this copy. It says where amounts go and holds none of them: the plan and the details of the
-Revenue Budget are named by their fingerprints."""
+the release reads it with this copy. It says where amounts go, by which rule, and what was decided of the factory's
+costs that no item had: the lines of the plan and the details of the Revenue Budget are named by their fingerprints."""
 
 import json
 
@@ -45,6 +45,8 @@ def take(plan, lines):
 	cells = sorted(
 		{(line["account"], line["cost_center"]) for line in lines}, key=lambda c: (c[0], c[1] or "")
 	)
+	rules = [r for r in mapping.rules if r.account in accounts]
+	policies = {month: entry.get("policy") for month, entry in revenue_plan.applied(plan).items()}
 	return {
 		"format": FORMAT,
 		"company": plan.company,
@@ -60,21 +62,25 @@ def take(plan, lines):
 			"allocation": temporary_allocation.config(doc),
 			**{field: doc.get(field) if doc else None for field in POLICIES},
 		},
-		"rules": [
-			[r.account, r.cost_center, r.report_line, r.sign_policy]
-			for r in mapping.rules
-			if r.account in accounts
-		],
+		"rules": [[r.account, r.cost_center, r.report_line, r.sign_policy] for r in rules],
+		"rule_rows": [
+			r.idx for r in rules
+		],  # their rows in the mapping, which has rules of other accounts too
 		"accounts": [[a[f] for f in ACCOUNT] for a in in_order(accounts)],
 		"cost_centers": [[c[f] for f in CENTER] for c in in_order(mapping.cost_centers)],
 		"columns": columns(doc),
 		"include_unassigned": cint(doc.include_unassigned) if doc else 0,
 		"cells": [[a, c, found.code, found.status] for a, c in cells for found in [mapping.resolve(a, c)]],
+		"decided_by": [[a, c, mapping.resolve(a, c).rule] for a, c in cells],
+		"routed_by": revenue_plan.routing_rules(plan.name) if policies else [],
 		"details": {"plan": plan.fingerprint, "revenue": plan.detail_fingerprint},
 		# whom the factory's costs that stayed out of the stock were given to, and how the source valued its stock
-		"factory": factory_shares.decisions(plan.name) if plan.get("factory_fingerprint") else [],
+		"factory": [
+			dict(decision, policy=policies.get(decision["month"]))
+			for decision in (factory_shares.decisions(plan.name) if plan.get("factory_fingerprint") else [])
+		],
 		"factory_fingerprint": plan.get("factory_fingerprint") or None,
-		"policies": {month: entry.get("policy") for month, entry in revenue_plan.applied(plan).items()},
+		"policies": policies,
 	}
 
 
@@ -200,9 +206,10 @@ class Published(Mapping):
 		self.cost_centers = {
 			c[0]: frappe._dict(zip(CENTER, c, strict=True)) for c in snapshot["cost_centers"]
 		}
+		rows = snapshot.get("rule_rows") or range(1, len(snapshot["rules"]) + 1)
 		self.rules = [
 			frappe._dict(idx=i, account=account, cost_center=center, report_line=line, sign_policy=sign)
-			for i, (account, center, line, sign) in enumerate(snapshot["rules"], 1)
+			for i, (account, center, line, sign) in zip(rows, snapshot["rules"], strict=True)
 		]
 		self.source_basis = snapshot["mapping"]["allocation_mapping_basis"] == "Source"
 		self.doc = frappe._dict(

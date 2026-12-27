@@ -8,6 +8,10 @@ one, and a change that breaks stored data or the exchange contract the first.
 Run `bench migrate`.
 
 ### Added
+- **The rules behind an approved plan** (FB-04). The copy of the statement that is kept with a *Plan Version* names the row
+  of the mapping that decided each amount, the *Revenue Budget Mapping* rule and version that placed each sale and cost, and
+  what was decided of the factory's costs: source, line, reason, basis and costing policy. A statement *As Published* shows
+  the rule by the row it had in the mapping. Copies from before are read as they are and need no new release.
 - **The factory's cost that did not go into stock** (FB-03, D-11). *Attribute Factory Period Costs* in a draft Plan Version
   gives what is left of a factory cost to items, by amounts or percentages prepared elsewhere, and keeps a part on purpose
   with its reason. Only the view after allocation has the shares, in the place of the source's `RETAINED` row. The plan, its

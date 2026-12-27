@@ -15,6 +15,7 @@ from financial_budget.financial_budget.advanced_statements.sign_policy import Re
 from financial_budget.financial_budget.budget_reader import get_budget_segments
 from financial_budget.financial_budget.doctype.planning_schedule import planning_schedule
 from financial_budget.tests import fixtures
+from financial_budget.tests import revenue_source as rs
 from financial_budget.tests.fixtures import COMPANY, FY, acc
 from financial_budget.tests.test_planning import (
 	RENT,
@@ -36,6 +37,7 @@ class TestRelease(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		rs.setup()  # another company
 		fixtures.setup_company()
 		for i in range(12):
 			day = add_months("2025-07-10", i)
@@ -161,6 +163,72 @@ class TestRelease(FrappeTestCase):
 		again.reload()
 		again.submit()  # the same release again, once
 		self.assertEqual(self.held(), before)
+
+	def test_the_monthly_shares_of_another_company(self):
+		"""ERPNext's Monthly Distribution names no company. One that another company uses is never changed, not even when
+		it was made by a release here, and the limits of that company stay as they are."""
+		# written as it is: the calendar years of the test site already hold that company
+		frappe.get_doc(
+			doctype="Fiscal Year Company",
+			parent=FY,
+			parenttype="Fiscal Year",
+			parentfield="companies",
+			company=rs.COMPANY,
+		).db_insert()
+		frappe.clear_cache()
+		source = self.approved()
+		first = self.release(source)
+		shares = next(t.monthly_distribution for t in first.targets if t.monthly_distribution)
+		theirs = frappe.get_doc(
+			doctype="Budget",
+			budget_against="Cost Center",
+			company=rs.COMPANY,
+			cost_center=rs.center("A01"),
+			fiscal_year=FY,
+			monthly_distribution=shares,
+			accounts=[{"account": rs.acc("5301"), "budget_amount": 1200}],
+		)
+		theirs.insert().submit()
+
+		def seen():
+			doc = frappe.get_doc("Monthly Distribution", shares)
+			return (
+				doc.modified,
+				[(r.month, r.percentage_allocation) for r in doc.percentages],
+				frappe.db.get_value("Budget", theirs.name, ["modified", "docstatus", "monthly_distribution"]),
+			)
+
+		before = seen()
+		new = frappe.get_doc("Plan Version", source.new_version())
+		new.append("adjustments", change("Target Amount", SALES, A, value=99000))
+		new.save()
+		new.send_for_review()
+		new.submit()
+		second = self.release(new)
+		self.assertNotIn(shares, {t.monthly_distribution for t in second.targets})
+		self.assertEqual(seen(), before)
+		second.cancel()
+		self.assertEqual(seen(), before)
+		first.reload()
+		first.cancel()
+		self.assertEqual(seen(), before)
+
+	def test_the_same_request_again(self):
+		"""A release is approved once. The answer that was lost is asked for again and nothing is written twice."""
+		doc = self.release(self.approved(), submit=False)
+		late = frappe.get_doc("Plan Release", doc.name)
+		doc.submit()
+		budgets = frappe.get_all("Budget", {"company": COMPANY, "docstatus": 1}, pluck="name")
+		self.assertRaises(frappe.ValidationError, late.submit)
+		frappe.get_doc("Plan Release", doc.name).submit()  # Frappe takes it for a change of an approved document
+		self.assertEqual(
+			frappe.get_all("Budget", {"company": COMPANY, "docstatus": 1}, pluck="name"), budgets
+		)
+		late = frappe.get_doc("Plan Release", doc.name)
+		doc.reload()
+		doc.cancel()
+		self.assertRaises(frappe.ValidationError, late.cancel)
+		self.assertEqual(frappe.get_all("Budget", {"company": COMPANY, "docstatus": 1}, pluck="name"), [])
 
 	def test_what_stops_a_release(self):
 		source = self.approved()
