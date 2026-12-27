@@ -187,7 +187,6 @@ Plan %,الخطة %
 Actual %,الفعلي %
 Last Year %,العام السابق %
 Actual vs ERPNext P&L,الفعلي مقابل قائمة الدخل في ERPNext
-"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}; company sign policy for existing reports: {5}. This report always uses the deterministic sign policy and the normalized parent/child budget policy.",الفترة من {0} إلى {1} (السنة المالية {2}، {3})؛ الربط {4}؛ سياسة إشارة الشركة للتقارير الحالية: {5}. هذا التقرير يستخدم دائمًا سياسة الإشارة المحددة وسياسة تداخل الموازنات الموحدة.
 "Actual does not match the standard P&L (native net {0}, detail net {1}); accounts: {2}",الفعلي لا يطابق قائمة الدخل القياسية (الصافي القياسي {0}، صافي التفاصيل {1})؛ الحسابات: {2}
 Unclassified actual {0} / plan {1} (of which conflicting rules {2}): margins above Profit Before Tax are not verified.,فعلي غير مصنف {0} / خطة {1} (منها قواعد متعارضة {2}): الهوامش فوق الربح قبل الضريبة غير متحقق منها.
 Plan coverage: {0},تغطية الخطة: {0}
@@ -1417,3 +1416,12 @@ Percentage of the Cost,النسبة من المصروف
 Basis of the Share,أساس النصيب
 What the percentage was calculated from,ما حُسبت منه النسبة
 Factory Shares Fingerprint,بصمة أنصبة المصنع
+"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}.",الفترة من {0} إلى {1} (السنة المالية {2}، {3})؛ الربط {4}.
+Signs of the plan: the ones approved with {0}. No sign policy and no rule for budgets on parent cost centers is applied to them.,إشارات الخطة: كما اعتُمدت مع {0}. لا تُطبق عليها سياسة إشارة ولا قاعدة للموازنات على مراكز التكلفة الأب.
+"Signs of the plan: {0}, which this report always uses, by {1}. Budgets on parent and child cost centers: {2}.",إشارات الخطة: {0}، ويستخدمها هذا التقرير دائمًا، ومصدرها {1}. الموازنات على مراكز التكلفة الأب والفرع: {2}.
+"The Budget Sign Policy of the Financial Statement Mapping, {0}, counts for the standard Profit and Loss, the Budgeted Balance Sheet and the limits of a Plan Release.",«سياسة إشارة الموازنة» في ربط القوائم المالية، {0}، يسري على قائمة الدخل القياسية والميزانية التقديرية وحدود نشر الخطة.
+set to {0} for this company,وقيمته لهذه الشركة {0}
+set to {0},وقيمته {0}
+no budget,لا توجد موازنة
+Balance Must Be,طبيعة الرصيد
+Conflict,تعارض

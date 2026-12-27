@@ -18,6 +18,7 @@ from financial_budget.financial_budget.doctype.financial_statement_template.fina
 	activate,
 	new_version,
 )
+from financial_budget.financial_budget.report.advanced_profit_and_loss import advanced_profit_and_loss as apl
 from financial_budget.tests import revenue_source as rs
 from financial_budget.tests.fixtures import journal
 from financial_budget.tests.revenue_source import COMPANY, JAN, acc, apply, approve, center, limits, plan
@@ -537,6 +538,45 @@ class TestStatementAsPublished(ClassificationCase):
 		self.assertEqual(names, ["Office", "Sales"])
 		self.assertEqual(today["OPEX_ADMIN"], (0, 0))
 		self.assertFalse(ctx.get("classification_basis"))
+
+	def test_the_message_and_the_percentages_of_a_release(self):
+		"""A released plan keeps its own signs, whatever the company's sign policy says today (D-17). Each column has its
+		percentage of the plan: Sales has a base, the factory has none (D-15)."""
+		first = self.released()
+		page = frappe._dict(
+			company=COMPANY, from_date=JAN, to_date="2027-02-28", group_by="Configured Columns", show_plan=1,
+			reporting_view="Default View", allocation_view="Original Cost Centers", show_ratios=1,
+			include_default_book_entries=1,
+		)  # fmt: skip
+		for mode in ("Legacy", "Deterministic"):
+			frappe.db.set_value(MAPPING, self.mapping.name, "sign_policy_mode", mode)
+			columns, rows, message, *_more = apl.execute(frappe._dict(page, plan_release=first.name))
+			self.assertIn(f"Signs of the plan: the ones approved with {first.name}.", message)
+			self.assertNotIn("Deterministic", message)
+			self.assertIn("Deterministic, which this report always uses", apl.execute(page)[2])
+		names = {c["label"]: c["fieldname"] for c in columns}
+		lines = {
+			r.line_code: r for r in rows if r.get("line_code") and r.row_kind not in ("detail", "disclosure")
+		}
+		profit = lines["NET_PROFIT"]
+		sales = lines["REV_NET"][names["Sales: Plan"]]
+		self.assertAlmostEqual(profit[names["Sales: Plan %"]], profit[names["Sales: Plan"]] / sales * 100)
+		self.assertAlmostEqual(profit.plan_pct, profit.plan / lines["REV_NET"].plan * 100)
+		self.assertIsNone(profit.get(names["Factory: Plan %"]))
+		self.assertTrue(profit[names["Factory: Plan"]])
+
+	def test_a_month_planned_at_zero(self):
+		"""No plan, a plan of nothing and a base of nothing are three things. February has a plan of cost and one of
+		zero sales: its percentage is not there, and 0% is shown only for an amount of zero over sales."""
+		pct, measures = income_statement._pct, income_statement._measures
+		self.assertEqual((pct(0, 100), pct(100, 0), pct(0, 0)), (0, None, None))
+		item, base = frappe._dict(actual=0, plan=0.0, ly=0), frappe._dict(actual=0, plan=200.0, ly=0)
+		self.assertEqual(measures(item, 1, True, False, base).plan_pct, 0)
+		self.assertIsNone(measures(frappe._dict(item, plan=None), 1, True, False, base).plan_pct)
+		self.assertIsNone(
+			measures(frappe._dict(item, plan=5.0), 1, True, False, frappe._dict(base, plan=0.0)).plan_pct
+		)
+		self.assertIsNone(measures(item, 1, True, False, frappe._dict(base, plan=None)).plan_pct)
 
 	def test_a_reference_column(self):
 		"""Shown beside the Total and never in it, from the release as the other columns are."""

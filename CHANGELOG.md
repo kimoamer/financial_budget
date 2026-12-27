@@ -20,8 +20,14 @@ Run `bench migrate`.
 - *Sales Currency* in *Revenue Budget Mapping*, blank in every rule of today.
 - `financial_budget.api.temporary_allocation_v1.read_rules`, for an app that divides the same ledger: what the Temporary
   Allocation splits, by account, cost center and date.
+- *Plan %* for each column of the *Advanced Profit and Loss*, when the plan and the ratios are shown (FB-05, D-15). It is
+  the plan of the line over the plan of its base in the same column. Without a plan or with a base of zero it is empty.
 
 ### Fixed
+- The message of the *Advanced Profit and Loss* called every company Deterministic, whatever its setting (FB-05, D-17). It
+  says now which sign policy signed the plan on the page and by what (*Plan Sign Policy*, *Balance Must Be*, *Root Type*),
+  that a released plan keeps the signs it was approved with, and for which reports the company's setting counts. No figure
+  changes.
 - **Two people changing one draft at once.** Applying the revenue plan, importing administration shares and giving factory
   shares wait for each other, but the one that waited could still read the rows from before the other had written, and keep a
   fingerprint of them. The plan was then refused at its review. They read the rows under the lock now.

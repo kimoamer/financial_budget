@@ -41,15 +41,17 @@ def in_thousands(columns, rows, currency):
 		rows[0]["line"] += " | " + _("Amounts in {0} '000").format(currency)
 
 
-# Measure order of every group and of the Total: Last Year, Plan, Actual, Variance, Variance %, Growth %.
+# Measure order of every group and of the Total: Last Year, Plan, Actual, Variance, Variance %, Growth %,
+# then the percentages of the ratio base, with the checkboxes each one needs.
 GROUP_COLUMNS = (
-	("last_year", "Last Year", "Currency", "show_last_year"),
-	("plan", "Plan", "Currency", "show_plan"),
-	("actual", "Actual", "Currency", None),
-	("variance", "Variance", "Currency", "show_plan"),
-	("variance_pct", "Variance %", "Percent", "show_plan"),
-	("growth_pct", "Growth %", "Percent", "show_last_year"),
-	("actual_pct", "Actual %", "Percent", "show_ratios"),
+	("last_year", "Last Year", "Currency", ("show_last_year",)),
+	("plan", "Plan", "Currency", ("show_plan",)),
+	("actual", "Actual", "Currency", ()),
+	("variance", "Variance", "Currency", ("show_plan",)),
+	("variance_pct", "Variance %", "Percent", ("show_plan",)),
+	("growth_pct", "Growth %", "Percent", ("show_last_year",)),
+	("plan_pct", "Plan %", "Percent", ("show_ratios", "show_plan")),
+	("actual_pct", "Actual %", "Percent", ("show_ratios",)),
 )
 
 
@@ -62,8 +64,8 @@ def get_columns(groups=(), filters=None, total_scope=None):
 	# sticky: the DataTable's native frozen column, kept by Frappe across refreshes
 	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320, "sticky": True}]
 	for i, (_key, label) in enumerate(groups):
-		for field, text, fieldtype, switch in GROUP_COLUMNS:
-			if switch and not f.get(switch):
+		for field, text, fieldtype, needs in GROUP_COLUMNS:
+			if not all(f.get(switch) for switch in needs):
 				continue
 			out.append(
 				{
@@ -172,12 +174,48 @@ def _report_summary(s):
 	return out
 
 
+def _signs(s):
+	"""How the plan on this page got its signs, and where the setting of the company counts instead."""
+	if not s.plan_shown:
+		return []
+	if s.plan_release:
+		return [
+			_(
+				"Signs of the plan: the ones approved with {0}. No sign policy and no rule for budgets on parent cost centers is applied to them."
+			).format(s.plan_release)
+		]
+	out = [
+		_(
+			"Signs of the plan: {0}, which this report always uses, by {1}. Budgets on parent and child cost centers: {2}."
+		).format(
+			_("Deterministic"),
+			", ".join(_(source) for source in s.signed_by) or _("no budget"),
+			_("Normalized"),
+		)
+	]
+	modes = {mode for _company, mode in s.sign_mode}
+	setting = (
+		_("set to {0} for this company").format(_(s.sign_mode[0][1]))
+		if len(s.sign_mode) == 1
+		else _("set to {0}").format(
+			_(modes.pop()) if len(modes) == 1 else ", ".join(f"{c}: {_(m)}" for c, m in s.sign_mode)
+		)
+	)
+	out.append(
+		_(
+			"The Budget Sign Policy of the Financial Statement Mapping, {0}, counts for the standard Profit and Loss, the Budgeted Balance Sheet and the limits of a Plan Release."
+		).format(setting)
+	)
+	return out
+
+
 def _message(s, notes, currency=None):
 	parts = [
 		_("Scope: {0}").format(s.scope),
-		_(
-			"Period {0} to {1} (fiscal year {2}, {3}); mapping {4}; company sign policy for existing reports: {5}. This report always uses the deterministic sign policy and the normalized parent/child budget policy."
-		).format(s.from_date, s.to_date, s.fiscal_year, _(s.view), s.mapping_hash, _(s.sign_mode)),
+		_("Period {0} to {1} (fiscal year {2}, {3}); mapping {4}.").format(
+			s.from_date, s.to_date, s.fiscal_year, _(s.view), s.mapping_hash
+		),
+		*_signs(s),
 		_("P&L template {0}.").format(s.template),
 	]
 	if s.get("reporting_view"):

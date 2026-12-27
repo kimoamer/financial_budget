@@ -21,7 +21,12 @@ from financial_budget.financial_budget.advanced_statements.mapping import (
 	Mapping,
 	get_mapping_doc,
 )
-from financial_budget.financial_budget.advanced_statements.sign_policy import Resolver, signed_plan
+from financial_budget.financial_budget.advanced_statements.sign_policy import (
+	SOURCES,
+	Resolver,
+	company_modes,
+	signed_plan,
+)
 from financial_budget.financial_budget.budget_periods import allocate, fiscal_year_months
 from financial_budget.financial_budget.budget_reader import (
 	COVERED_BY_PARENT,
@@ -166,6 +171,7 @@ def build(filters):
 		for b in range(len(buckets)) if timed else (None,):
 			books.book(in_period(key, b) if timed else key)
 	ctx_mapping, ctx_sign, checks, windows = [], [], [], {}
+	signed_by = set()  # what decided the sign of the budgets that were read
 	review_accounts, plan_flags, reference_flags = set(), {}, {}
 	show_plan = f.get("show_plan")
 	if show_plan:  # Budget is read directly: every company of the scope must be fully readable
@@ -180,7 +186,7 @@ def build(filters):
 		mapping = kept or Mapping(s.company, definition=definition)
 		resolver = Resolver(s.company, mode="Deterministic", mapping=mapping)
 		ctx_mapping.append((s.company, mapping.hash or _("no mapping")))
-		ctx_sign.append((s.company, resolver.mode))
+		ctx_sign.append((s.company, company_modes(s.company).sign))
 		base = _grouper(
 			PERIOD if periodic and dimension == "Combined" else dimension,
 			s,
@@ -274,6 +280,10 @@ def build(filters):
 					via=(*share, plan_source[key]) if share else None,
 				)
 			plan_flags.update(flags)
+			if not published:
+				signed_by |= {
+					resolver.describe(mapping.accounts[name])["source"] for name in {k[0] for k in plan}
+				}
 			review_accounts |= {k[0] for k, flag in flags.items() if flag == "Needs Sign Review"}
 		reference = s.get("reference") if columns else None
 		if reference:  # Default View: reference columns from the entries as posted, never in the Total
@@ -382,7 +392,10 @@ def build(filters):
 		group_by=dimension,
 		fiscal_year=fiscal_year,
 		mapping_hash=_per_company(ctx_mapping),
-		sign_mode=_per_company(ctx_sign),
+		sign_mode=ctx_sign,
+		signed_by=[source for source in SOURCES if source in signed_by],
+		plan_shown=bool(show_plan),
+		plan_release=f.plan_release if published else None,
 		allocated=bool(windows),
 		allocation_difference=sum(abs(ta.difference(w, k)) for w in windows.values() for k in ta.FIELDS),
 		template=f"{definition.name} ({_('version')} {definition.version}, {definition.hash})",
@@ -928,7 +941,16 @@ def _variance(actual, plan, display):
 	return diff, pct, favourable
 
 
-GROUP_MEASURES = ("actual", "plan", "variance", "variance_pct", "last_year", "growth_pct", "actual_pct")
+GROUP_MEASURES = (
+	"actual",
+	"plan",
+	"variance",
+	"variance_pct",
+	"last_year",
+	"growth_pct",
+	"plan_pct",
+	"actual_pct",
+)
 
 
 def _measures(item, display, has_plan, has_ly, base=None):
@@ -1001,8 +1023,10 @@ def _ratio_row(r, books, groups, definition, has_plan, has_ly):
 		**values(books[None]),
 	)
 	for i, g in enumerate(groups):
-		if (v := values(books[g]).actual_pct) is not None:
-			row[f"g{i}_actual_pct"] = v
+		own = values(books[g])
+		for measure in ("plan_pct", "actual_pct"):
+			if own[measure] is not None:  # no plan, or a base of zero: no percentage, which is not 0%
+				row[f"g{i}_{measure}"] = own[measure]
 	return row
 
 
