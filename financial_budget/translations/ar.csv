@@ -1425,3 +1425,15 @@ set to {0},وقيمته {0}
 no budget,لا توجد موازنة
 Balance Must Be,طبيعة الرصيد
 Conflict,تعارض
+As it was when the plan was applied.,كما كان وقت تطبيق الخطة.
+Highlight,تمييز السطر,Financial Statement Template Line
+Before,قبل,Plan Adjustment
+After,بعد,Plan Adjustment
+Result,النتيجة,Revenue Plan Request
+Result,النتيجة,Plan Version
+Document,المستند,Plan Exclusion
+Amount,المبلغ,Cash Plan Line
+Amount,المبلغ,Plan Line Item
+Amount,المبلغ,Cash Plan Item
+Amount,المبلغ,Plan Rule
+Amount,المبلغ,Revenue Budget Mapping

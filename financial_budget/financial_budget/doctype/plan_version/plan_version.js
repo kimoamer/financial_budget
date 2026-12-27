@@ -59,7 +59,7 @@ function preview_html(found) {
 		<h5>${__("What the Source Plans")}</h5>${table(["", ...found.summary.map((m) => month(m.month))], summary)}
 		<ul class="text-muted">${sources.join("")}</ul>
 		${pending && `<h5>${__("Amounts Without an Account")}</h5>${table(
-			[__("Amount"), __("Item or Cost"), __("Channel"), __("Account That Came With It"), __("Cost Center"), __("Effect on Profit")], pending)}`}
+			[__("Amount", null, "Plan Line Item"), __("Item or Cost"), __("Channel"), __("Account That Came With It"), __("Cost Center"), __("Effect on Profit")], pending)}`}
 		<h5>${__("What Would Be Written")}</h5><p>${__("Income {0}, expense {1}", [money(found.income), money(found.expense)])}</p>
 		${table([__("Month"), __("Account and Cost Center"), __("Statement Line"), __("Baseline"), __("Plan Now"), __("From the Source"),
 			__("Change"), __("Rows")], cells)}`;
