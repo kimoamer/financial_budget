@@ -26,9 +26,10 @@ TARGET, SOURCE = "Target", "Source"  # Allocation Mapping Basis
 NO_RULE_WIDTH = 10**12  # a rule without cost center ranks after every cost center rule
 
 
-def get_mapping_doc(company):
-	name = frappe.db.get_value("Financial Statement Mapping", {"company": company})
-	return frappe.get_doc("Financial Statement Mapping", name) if name else None
+def get_mapping_doc(company, lock=False):
+	"""lock: as committed now, not as this transaction first saw it, and kept so until it ends."""
+	name = frappe.db.get_value("Financial Statement Mapping", {"company": company}, for_update=lock)
+	return frappe.get_doc("Financial Statement Mapping", name, for_update=lock) if name else None
 
 
 def config_hash(doc):

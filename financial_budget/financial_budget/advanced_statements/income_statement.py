@@ -195,7 +195,8 @@ def build(filters):
 
 		# temporary allocation (reporting only): shares are made before the scope is applied, so a
 		# selected target gets its share of a shared cost center, never all of it
-		a = ta.prepare(s, f.get("allocation_view"), notes, mapping)
+		read = [(from_date, to_date), *([ly_range] if ly_range else [])]
+		a = ta.prepare(s, f.get("allocation_view"), notes, mapping, read)
 		posted = readers.pl_actuals(s.company, from_date, to_date, src_filters, by_date=periodic or bool(a))
 		source = {}
 		if a:

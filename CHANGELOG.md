@@ -9,8 +9,17 @@ Run `bench migrate`.
 
 ### Added
 - *Sales Currency* in *Revenue Budget Mapping*, blank in every rule of today.
+- `financial_budget.api.temporary_allocation_v1.read_rules`, for an app that divides the same ledger: what the Temporary
+  Allocation splits, by account, cost center and date.
 
 ### Fixed
+- **One cost divided in both apps** (INT-01, D-19). The Temporary Allocation could be enabled for actual amounts that an
+  applied Allocation Run of Controlling, or its link of a cost to a sale, had already given. Saving is now refused and
+  names the document, the cost center, the amount and the dates. The rules being saved decide, under a lock both apps
+  take. Rules for the budget alone, another month, another cost center or an account outside the scope are not affected.
+  An overlap from before is told at every save and stops the view *After Temporary Allocation* of its dates; the original
+  view answers as always. Controlling stays optional: without it nothing changes, a version before 0.13.0 gives a warning,
+  and one that cannot be read stops the setting, not the ledger.
 - **Export sales on the local account** (FB-02, D-06). With one channel in a month, a sale of another channel than `LOCAL`
   took the income account of its item without a word. It now needs a rule for its channel, which may name that same
   account. A draft that was applied without one is stopped at its review, approval or release. Published releases are not

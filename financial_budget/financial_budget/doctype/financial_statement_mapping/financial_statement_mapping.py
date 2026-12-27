@@ -20,6 +20,10 @@ from financial_budget.financial_budget.advanced_statements.mapping import (
 
 
 class FinancialStatementMapping(Document):
+	def check_if_latest(self):
+		temporary_allocation.lock(self)  # before Frappe locks the row of this document
+		super().check_if_latest()
+
 	def validate(self):
 		import_guard.protect(self)  # a P&L-only or Balance-Sheet-only Rules import keeps the other kind
 		before = self.get_doc_before_save()

@@ -106,6 +106,7 @@ The summary card of the check against ERPNext is labelled **Posted GL vs ERPNext
 - No target is in a Reference Only column.
 - No target is also a source. This covers both cascading and circular rules.
 - No submitted standard **Cost Center Allocation** that starts on or before To and has a source as its main cost center or as one of its targets (double allocation).
+- No cost of the period that **Controlling** already gave, when that app is installed and **Allocate Actual** is on: what an applied Allocation Run moved, and what a Sales Cost Link ties to a sale. Reverse the run or delete the link first, or leave the cost center, the accounts or the dates out. Decided with the rules being saved, under the lock of the Company, which an approval in Controlling takes too.
 
 A disabled allocation is kept as history and is not validated.
 
@@ -115,6 +116,7 @@ The form offers only leaf, enabled cost centers of the mapping company. Group bu
 
 - **Invalid configuration**, for example a cost center disabled after the rules were saved: the allocated view is refused with the reasons; it does not warn and continue. The original view still works.
 - **Standard allocation overlap** (for example a Cost Center Allocation submitted after the rules were saved): the allocated view is refused with the conflicting document named. The original view still works.
+- **Overlap with Controlling** (from before 0.11.0): the allocated view of those dates is refused with the documents named. The original view and other periods still work.
 - **Permissions**: the GL is read with the existing match conditions, and the scope is intersected with the user's permitted cost centers. A user who may not read every source cost center of the company (on both GL Entry and Budget) cannot use the allocated view, because a share cannot be computed from a partial source. The original view still works. A user who may read the sources and some targets sees only those targets' shares.
 - Companies without an enabled allocation are shown as posted, with a note. Allocations never cross companies.
 - The allocation settings are part of the mapping's configuration hash, but only when enabled. Mappings without an allocation keep their existing hash. Allocation Scope and Applicable Report Line enter it only when a rule uses a scope other than All P&L Accounts, so existing allocations keep theirs too.
