@@ -1342,3 +1342,7 @@ Legacy Unverified: {0} is shown with today's classification,إصدار قديم 
 There is no plan to compare with,لا توجد خطة للمقارنة
 "Made after the plan was approved, so unclassified in this view: {0}",أُنشئ بعد اعتماد الخطة، لذلك يظهر غير مصنف في هذا العرض: {0}
 As Published by Plan Release,كما نُشر في إصدار الخطة
+"These figures cover the whole company, and your access is limited by {0}. They are not shown.","هذه الأرقام تغطي الشركة كلها، وصلاحيتك مقيدة بـ {0}، لذلك لا تُعرض."
+"This result was prepared for another access than yours of today, which is limited. Run the report again.","هذه النتيجة أُعدّت بصلاحية مختلفة عن صلاحيتك الحالية المقيدة. شغّل التقرير من جديد."
+Outdated: the access of the user changed. Run it again.,قديم: تغيّرت صلاحيات المستخدم. شغّله من جديد.
+"Budget columns are hidden: they cover the whole company, and your access is limited by {0}.","أعمدة الموازنة مخفية: فهي تغطي الشركة كلها، وصلاحيتك مقيدة بـ {0}."

@@ -6,8 +6,7 @@ from frappe.model.document import Document
 from frappe.utils import add_days, cint, flt, formatdate, getdate, now_datetime
 
 from financial_budget import __version__
-from financial_budget.financial_budget import classification, planning, revenue_plan
-from financial_budget.financial_budget.advanced_statements import readers
+from financial_budget.financial_budget import access, classification, planning, revenue_plan
 
 LINE = "Plan Line Item"
 BATCH = 5000
@@ -326,8 +325,8 @@ class PlanVersion(Document):
 
 def restricted():
 	"""A plan shows figures of the whole company, so it is closed to a user limited to a part of the ledger.
-	The report Plan Comparison shows them their own part."""
-	return bool(readers.restricted_scope(doctypes=("GL Entry",)))
+	The report Plan Comparison shows them the part of their cost centers."""
+	return bool(access.limits())
 
 
 def check_whole_ledger():
@@ -338,12 +337,3 @@ def check_whole_ledger():
 			),
 			frappe.PermissionError,
 		)
-
-
-def has_permission(doc, ptype=None, user=None):
-	if (user or frappe.session.user) == frappe.session.user and restricted():
-		return False
-
-
-def get_permission_query_conditions(user=None):
-	return "1=0" if restricted() else ""

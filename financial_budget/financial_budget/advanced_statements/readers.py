@@ -13,6 +13,8 @@ from frappe import _
 from frappe.query_builder.functions import Sum
 from frappe.utils import add_days, flt, getdate
 
+from financial_budget.financial_budget import access
+
 
 def pl_actuals(company, from_date, to_date, filters=None, ignore_closing_entries=True, by_date=False):
 	"""{(account, cost_center): profit contribution (credit - debit)} for Income/Expense leaves;
@@ -164,27 +166,26 @@ def source_restriction(doctype, company, handled=()):
 			continue
 		return _("your access to {0} is limited by {1}").format(_(doctype), _(allow))
 	for hook in ("permission_query_conditions", "has_permission"):
-		if frappe.get_hooks(hook, {}).get(doctype):
+		if any(not m.startswith("financial_budget.") for m in frappe.get_hooks(hook, {}).get(doctype) or []):
 			return _("{0} has record-level permission rules").format(_(doctype))
 	return None
 
 
-def restricted_scope(allowed=("Company",), doctypes=("GL Entry", "Budget", "Budget Account")):
-	"""Link doctypes of `doctypes` on which user permissions restrict this user, except `allowed`.
+def restricted_scope(allowed=("Company",), doctypes=("GL Entry", "Budget", "Budget Account"), user=None):
+	"""What user permissions restrict this user on, except `allowed`: the link doctypes of `doctypes`, and what
+	their totals are made of without naming it (access.hidden_limits: a customer, an item, ...).
 
 	A restriction narrows what part of a company the user may see. A report that cannot apply it
 	to every number it shows must refuse instead of showing company totals."""
-	perms = frappe.permissions.get_user_permissions(frappe.session.user)
+	perms = frappe.permissions.get_user_permissions(user or frappe.session.user)
 	if not perms:
 		return []
 	linked = set()
 	for doctype in doctypes:
-		meta = frappe.get_meta(doctype)
-		linked.update(f.options for f in meta.get_link_fields() if f.options)
-		linked.update(f.options for f in meta.get_dynamic_link_fields() if f.options in perms)
-	out = []
+		linked.update(f.options for f in frappe.get_meta(doctype).get_link_fields() if f.options)
+	out = [d for d in access.hidden_limits(user, doctypes) if d not in allowed]
 	for doctype, entries in perms.items():
-		if doctype in allowed or doctype not in linked:
+		if doctype in allowed or doctype not in linked or doctype in out:
 			continue
 		if any(not e.get("applicable_for") or e.get("applicable_for") in doctypes for e in entries):
 			out.append(doctype)

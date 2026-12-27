@@ -95,11 +95,11 @@ def read_released_plan(
 def permitted_release(company, release_id):
 	"""The release, for a user who may see the whole plan of the company, with its items and customers."""
 	frappe.has_permission("Company", "read", company, throw=True)
+	revenue_plan.check_whole_access()  # first, for its words say what limits the user
 	doc = frappe.get_doc("Plan Release", release_id)
 	doc.check_permission("read")
 	if doc.company != company or doc.docstatus == 0:
 		frappe.throw(_("{0} is not a release of {1}").format(release_id, company))
-	revenue_plan.check_whole_access()
 	return doc
 
 

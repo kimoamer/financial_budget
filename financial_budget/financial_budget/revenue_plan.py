@@ -17,7 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, flt, fmt_money, formatdate, getdate, now, now_datetime
 
-from financial_budget.financial_budget import planning
+from financial_budget.financial_budget import access, planning
 from financial_budget.financial_budget.advanced_statements.mapping import Mapping
 from financial_budget.financial_budget.advanced_statements.readers import restricted_scope
 from financial_budget.financial_budget.budget_variance import precision
@@ -809,13 +809,10 @@ def check_whole_access():
 	"""A plan has every item, customer and cost center of the company. A user limited to some of them gets
 	nothing here: a smaller plan would look complete."""
 	frappe.has_permission(DETAIL, "read", throw=True)
-	if limits := restricted_scope(doctypes=(DETAIL, "GL Entry")):
-		frappe.throw(
-			_("The plan covers the whole company, and your access is limited by {0}").format(
-				", ".join(_(d) for d in limits)
-			),
-			frappe.PermissionError,
-		)
+	access.refuse(
+		restricted_scope(doctypes=(DETAIL, "GL Entry")),
+		_("The plan covers the whole company, and your access is limited by {0}"),
+	)
 
 
 def draft(plan_version, lock=False):

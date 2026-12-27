@@ -3,6 +3,20 @@
 Versions follow [Semantic Versioning](https://semver.org): a fix raises the last number, a new function the middle
 one, and a change that breaks stored data or the exchange contract the first.
 
+## 0.11.0 - unreleased
+
+Run `bench migrate`.
+
+### Fixed
+- **Who sees the figures of a whole company** (FB-01, D-05). A user limited to a customer, a customer group, a territory,
+  a sales person, a channel, a brand, an item or a supplier saw the totals of all of them: the figures do not name them, so
+  Frappe had nothing to filter by. One rule, `financial_budget/access.py`, now holds for lists, documents, prints,
+  exports, tables asked for without their document, reports, prepared results, the budget columns of the standard
+  reports and the API. Such a user is refused with the reason, and is not given a zero or a smaller plan.
+  Unchanged: a user without limits, one limited to a company, one limited to a cost center (their part in *Plan
+  Comparison*), a limit that holds for other documents only, and the employee record of the user.
+- A user limited to one company saw what was applied to the plans of the others in *Revenue Plan Request*.
+
 ## 0.10.0 - 2026-12-27
 
 Run `bench migrate`: three fields are added, and no document is changed.

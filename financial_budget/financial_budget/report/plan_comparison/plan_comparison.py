@@ -341,6 +341,8 @@ def get_versions(doctype, txt, searchfield, start, page_len, filters):
 	"""Versions for the filter. A user limited to a part of the ledger cannot open one, but may choose an
 	approved one here: the report then shows them their part."""
 	frappe.has_permission(LINE, "read", throw=True)
+	if readers.restricted_scope(allowed=("Company", "Cost Center"), doctypes=("GL Entry", LINE)):
+		return []  # the report refuses them
 	limited = readers.restricted_scope(doctypes=("GL Entry",))
 	return frappe.db.sql(
 		f"""select name, concat_ws(' · ', company, fiscal_year, scenario, concat('#', revision), status)
