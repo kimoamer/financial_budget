@@ -16,8 +16,21 @@ def execute(filters=None):
 	if filters.get("company") and not filters.get("scope"):
 		frappe.has_permission("Company", "read", doc=filters.company, throw=True)
 	rows, summary, notes, _ctx, groups = income_statement.build(filters)
+	tones = {_("Favourable"): "good", _("Unfavourable"): "bad"}
 	for row in rows:  # detail rows carry their General Ledger drill-down dates from the engine
 		row["currency"] = summary.currency
+		if row.get("row_kind") in ("total", "ratio"):
+			# Smart identifies ERPNext's quoted totals even when a formula has no children.
+			row["statement_aggregate"] = "'Total'"
+		# The sign of a variance alone cannot distinguish expenses from revenues.
+		# The engine assesses the total, never apply that verdict to another group.
+		verdict = row.get("favourable")
+		if filters.get("show_plan") and verdict in tones:
+			row["cell_states"] = {
+				field: {"state": tones[verdict], "reason": verdict}
+				for field in ("variance", "variance_pct")
+				if row.get(field) is not None
+			}
 	# with a Reporting View or Configured Columns the Total says what it covers
 	shown = summary.get("reporting_view") or filters.get("group_by") == "Configured Columns"
 	columns = get_columns(groups, filters, summary.total_scope if shown else None)
@@ -55,15 +68,29 @@ GROUP_COLUMNS = (
 )
 
 
+def _header(key, label):
+	"""Only the engine's nested (group key, bucket) carries a period suffix.
+
+	A company, reporting column or cost center may itself contain a middle dot.
+	"""
+	if isinstance(key, tuple) and len(key) == 2 and isinstance(key[0], tuple) and isinstance(key[1], int):
+		title, separator, period = label.rpartition(" · ")
+		if separator and title and period:
+			return [title, period]
+	return [label]
+
+
 def get_columns(groups=(), filters=None, total_scope=None):
 	"""Line, then for each group of the breakdown its selected measures, then the scope total.
 	total_scope: Selected Scope / Full Company, named in the total columns when given."""
 	f = frappe._dict(filters or {})
-	cur = {"fieldtype": "Currency", "options": "currency", "width": 140}
+	cur = {"fieldtype": "Currency", "options": "currency", "width": 112 if f.get("in_thousands") else 130}
 	pct = {"fieldtype": "Percent", "width": 90}
 	# sticky: the DataTable's native frozen column, kept by Frappe across refreshes
-	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320, "sticky": True}]
-	for i, (_key, label) in enumerate(groups):
+	out = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 248, "sticky": True}]
+	headers = []
+	for i, (key, label) in enumerate(groups):
+		headers.append(_header(key, label))
 		for field, text, fieldtype, needs in GROUP_COLUMNS:
 			if not all(f.get(switch) for switch in needs):
 				continue
@@ -71,10 +98,13 @@ def get_columns(groups=(), filters=None, total_scope=None):
 				{
 					"fieldname": f"g{i}_{field}",
 					"label": f"{label}: {_(text)}",
+					"header_group": headers[i],
+					"statement_leaf": _(text),
 					**(cur if fieldtype == "Currency" else pct),
 				}
 			)
-	total = (f"{_('Total')} ({total_scope}): " if total_scope else _("Total") + ": ") if groups else ""
+	scope = f"{_('Total')} ({total_scope})" if total_scope else _("Total")
+	total = scope + ": " if headers else ""
 	plan, ly, ratios = ("show_plan",), ("show_last_year",), ("show_ratios",)
 	totals = [  # (column, the checkboxes it needs)
 		({"fieldname": "last_year", "label": total + _("Last Year Actual"), **cur}, ly),
@@ -91,7 +121,27 @@ def get_columns(groups=(), filters=None, total_scope=None):
 	# financial measures only: the rows keep account, cost center, company, line code, plan status and
 	# allocation source for drill-down and checks (TECHNICAL_FIELDS), but they are not report columns,
 	# so they are neither shown nor exported nor printed
-	return [*out, *(col for col, needs in totals if all(f.get(n) for n in needs))]
+	# Native Frappe/CSV needs the full original labels. Compact labels apply
+	# only when all levels are actually shown in the optional grid.
+	timed = any(len(path) > 1 for path in headers)
+	for col, needs in totals:
+		if not all(f.get(switch) for switch in needs):
+			continue
+		key = col["fieldname"]
+		is_ratio = key in ("ratio_base", "plan_pct", "actual_pct", "ly_pct")
+		if headers:
+			path = [scope]
+			if timed:
+				path.append(_("Ratio") if is_ratio else _("Total Period"))
+			col["header_group"] = path
+			col["statement_leaf"] = col["label"] if is_ratio else col["label"][len(total):]
+			col["statement_total"] = True
+		elif any(f.get(s) for s in ("show_plan", "show_last_year", "show_ratios")):
+			col["header_group"] = [_("Ratio") if is_ratio else _("Period")]
+		if key == "variance" and col.get("header_group"):
+			col["statement_leaf"] = _("Variance")
+		out.append(col)
+	return out
 
 
 TECHNICAL_FIELDS = (

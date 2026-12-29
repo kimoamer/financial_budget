@@ -20,6 +20,8 @@ def execute(filters=None):
 	currency = frappe.get_cached_value("Company", filters.company, "default_currency")
 	for row in rows:
 		row["currency"] = currency
+		if row.get("row_kind") == "total":
+			row["statement_aggregate"] = "'Total'"
 	return (
 		get_columns(filters, months),
 		rows,
@@ -71,11 +73,22 @@ def add_months(filters, months, rows, notes):
 def get_columns(filters=None, months=()):
 	"""Plan and Last Year columns only when their checkbox is ticked (an unticked box is absent)."""
 	f = filters or {}
-	cur = {"fieldtype": "Currency", "options": "currency", "width": 150}
-	cols = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 320}]
+	cur = {"fieldtype": "Currency", "options": "currency", "width": 130}
+	cols = [{"fieldname": "line", "label": _("Line"), "fieldtype": "Data", "width": 248, "sticky": True}]
 	cols += [
-		{"fieldname": f"m{i}", "label": formatdate(end, "MMM YYYY"), **cur} for i, end in enumerate(months)
+		{
+			"fieldname": f"m{i}",
+			"label": formatdate(end, "MMM YYYY"),
+			"header_group": [f"{_('Month End')} · {getdate(end).year}"],
+			"statement_leaf": formatdate(end, "MMM"),
+			**cur,
+		}
+		for i, end in enumerate(months)
 	]
+	as_of = _("Balance Date")
+	if f.get("date"):
+		as_of += " · " + formatdate(f["date"])
+	measure_start = len(cols)
 	if f.get("show_plan"):
 		cols.append({"fieldname": "plan", "label": _("Plan"), **cur})
 	cols.append({"fieldname": "actual", "label": _("Actual"), **cur})
@@ -83,12 +96,16 @@ def get_columns(filters=None, months=()):
 		cols.append({"fieldname": "variance", "label": _("Variance (Actual - Plan)"), **cur})
 	if f.get("show_last_year"):
 		cols.append({"fieldname": "last_year", "label": _("Last Year (same date)"), **cur})
+	for col in cols[measure_start:]:
+		col["header_group"] = [as_of]
+		if col["fieldname"] == "variance":
+			col["statement_leaf"] = _("Variance")
+	controls_start = len(cols)
 	if f.get("show_plan"):
 		cols.append(
 			{"fieldname": "plan_status", "label": _("Plan Status"), "fieldtype": "Data", "width": 140}
 		)
-	return [
-		*cols,
+	cols += [
 		{"fieldname": "status", "label": _("Control"), "fieldtype": "Data", "width": 180},
 		{
 			"fieldname": "account",
@@ -101,6 +118,10 @@ def get_columns(filters=None, months=()):
 		{"fieldname": "shadowed_rules", "label": _("Shadowed Rules"), "fieldtype": "Data", "width": 120},
 		{"fieldname": "line_code", "label": _("Line Code"), "fieldtype": "Data", "width": 130},
 	]
+	for col in cols[controls_start:]:
+		is_control = col["fieldname"] in ("plan_status", "status")
+		col["header_group"] = [_("Control") if is_control else _("Classification")]
+	return cols
 
 
 def _report_summary(s, currency=None):

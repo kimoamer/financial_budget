@@ -1,0 +1,74 @@
+/* Loaded only by Advanced Profit and Loss and Advanced Balance Sheet. */
+.fb-statement {
+	--fb-head: #203864;
+	--fb-subhead: #e8eff8;
+	--fb-total: #def1eb;
+	--fb-total-text: #145547;
+	--fb-rule: #b8cadb;
+	--fb-text: #203864;
+	--fb-good: #166534;
+	--fb-bad: #991b1b;
+	font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .fb-statement {
+	--fb-head: #29476a;
+	--fb-subhead: #25374b;
+	--fb-total: #173c34;
+	--fb-total-text: #b8f1d8;
+	--fb-rule: #495e72;
+	--fb-text: #e2edf9;
+	--fb-good: #9ce3bd;
+	--fb-bad: #ffc1c1;
+}
+/* Keep virtual scroll offsets and row height in sync. Smart controls its own row height. */
+.fb-statement.fb-native :is(.dt-header,.dt-footer) .dt-row { height: 30px; }
+.fb-statement.fb-native .dt-row:not(.dt-row-filter) .dt-cell__content {
+	padding-block: 1px;
+	line-height: 24px;
+}
+.fb-statement.fb-native .dt-row-filter .dt-cell__content { padding-block: 1px; }
+.fb-statement.fb-native .dt-filter { height: 24px; padding-block: 0; }
+.fb-statement:is(.fb-native,[data-sr-density="compact"]) .dt-cell__content {
+	font-size: 13px;
+	padding-inline: 5px;
+}
+.fb-statement .sr-groups .sr-group:not([data-sr-head]) {
+	background: var(--fb-head);
+	color: white;
+}
+.fb-statement .sr-groups ~ .sr-groups .sr-group:not([data-sr-head]),
+.fb-statement .dt-row-header .fb-actual-head:not([data-sr-head]),
+.fb-statement .dt-cell:not(.sr-fill):has(.fb-heading) {
+	background: var(--fb-subhead);
+	color: var(--fb-text);
+	font-weight: 600;
+}
+.fb-statement .dt-row-header .fb-total-head:not([data-sr-head]),
+.fb-statement .dt-cell:not(.sr-fill):has(.fb-total) {
+	box-shadow: inset 0 1px var(--fb-rule);
+	background: var(--fb-total);
+	color: var(--fb-total-text);
+	font-weight: 600;
+}
+.fb-statement .fb-ratio { font-weight: 600; }
+.fb-statement .fb-disclosure { color: var(--text-muted); }
+.fb-statement.fb-native .fb-good { color: var(--fb-good); }
+.fb-statement.fb-native .fb-bad { color: var(--fb-bad); }
+.fb-statement .dt-cell a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.fb-statement .dt-cell a:hover { color: var(--primary); }
+.fb-statement.fb-native-freeze :is(.dt-cell--col-0,.dt-cell--col-1) {
+	position: sticky;
+	left: auto !important;
+	right: auto !important;
+	inset-inline-start: 0 !important;
+	z-index: 3;
+	background-color: var(--dt-cell-bg, var(--fg-color));
+}
+.fb-statement.fb-native-freeze .dt-cell.dt-cell--col-1 {
+	inset-inline-start: var(--fb-number, 0px) !important;
+	border-inline-end: 1px solid var(--fb-rule);
+}
+.fb-statement.fb-native-freeze :is(.dt-header,.dt-footer) :is(.dt-cell--col-0,.dt-cell--col-1) {
+	transform: translateX(var(--fb-shift, 0px)) !important;
+	z-index: 4;
+}

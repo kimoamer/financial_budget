@@ -123,42 +123,13 @@ frappe.query_reports["Advanced Profit and Loss"] = {
 				cost_center: (data.allocated_from || data.cost_center) ? [data.allocated_from || data.cost_center] : undefined,
 				categorize_by: "Categorize by Voucher (Consolidated)",
 				finance_book: f.finance_book || undefined, include_default_book_entries: f.include_default_book_entries ? 1 : 0 };
-			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
+			const route = JSON.stringify(args).replace(/&/g, "&amp;").replace(/'/g, "&#39;")
+				.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${route}); return false;'>${out}</a>`;
 		}
 		return out;
 	},
-	// the Line column is frozen natively (sticky column from the server); in Arabic it needs fb_rtl_freeze
-	after_datatable_render: (datatable) => {
-		fb_rtl_freeze(datatable);
-		// a Custom Report shows its saved columns, which carry no sticky flag if saved before
-		const line = datatable.datamanager.getColumns().find((c) => c.id === "line");
-		if (line && !line.sticky) datatable.setColumnSticky(line.colIndex, true);
-	},
 };
-
-// DataTable 1.21 places frozen columns with `left` and corrects the frozen header only for positive
-// scrolling, so right to left the Line column covers the row numbers and its header scrolls away.
-// Mirrored on this report's own DataTable instance only (Frappe creates one per report it opens).
-function fb_rtl_freeze(datatable) {
-	if (datatable.options.direction !== "rtl" || datatable._fb_rtl) return;
-	datatable._fb_rtl = true;
-	const style = datatable.style;
-	const sticky = () => datatable.datamanager.getColumns().filter((c) => c.sticky);
-	const set_sticky = style.setStickyColumnStyle.bind(style);
-	style.setStickyColumnStyle = () => {
-		set_sticky();  // computes the offsets (stickyLeft) and writes them as `left`
-		sticky().forEach((c) => style.setStyle(`.dt-cell--col-${c.colIndex}.dt-cell--sticky`,
-			{ left: "auto", right: `${c.stickyLeft || 0}px` }));
-	};
-	// the header row moves with translateX(-scrollLeft); scrollLeft is negative right to left
-	style.updateStickyTopPositions = (scroll_left) => sticky().forEach((c) => {
-		const shift = Math.max(0, -scroll_left - Math.max(0, c.stickyScrollTrigger || 0));
-		$(datatable.wrapper).find(`.dt-cell--col-${c.colIndex}.dt-cell--sticky-top`)
-			.css("transform", shift ? `translateX(${-shift}px)` : "");
-	});
-	style.setStickyColumnStyle();
-	style.updateStickyTopPositions(datatable.bodyScrollable.scrollLeft || 0);
-}
 
 // Amounts and percentages without trailing zeros: 500,000.00 -> 500,000 and 25.000% -> 25%; 49.44 stays.
 function fb_format(value, row, column, data, default_formatter) {
@@ -369,3 +340,6 @@ function financial_budget_scope_dialog(report) {
 		render();
 	});
 }
+
+// {% include "financial_budget/financial_budget/report/statement_grid.js" %}
+frappe.setup_budget_statement?.(frappe.query_reports["Advanced Profit and Loss"]);
