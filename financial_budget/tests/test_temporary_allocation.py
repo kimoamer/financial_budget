@@ -15,7 +15,7 @@ Business 5,790; Physical Therapy 23,680; Organic Agriculture 12,460; IT and Libr
 """
 
 import frappe
-from frappe.desk.query_report import _export_query, generate_report_result, run
+from frappe.desk.query_report import generate_report_result, run
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt, formatdate
 
@@ -24,6 +24,7 @@ from financial_budget.financial_budget.advanced_statements import mapping as map
 from financial_budget.financial_budget.advanced_statements import temporary_allocation as ta
 from financial_budget.tests import fixtures as fx
 from financial_budget.tests import test_flexible_scope as fs
+from financial_budget.tests.export_compat import _export_query
 from financial_budget.tests.test_advanced_statements import mapping
 
 UNI = "FS Uni"

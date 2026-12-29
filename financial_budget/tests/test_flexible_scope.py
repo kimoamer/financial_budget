@@ -536,7 +536,9 @@ class TestFlexibleScope(FrappeTestCase):
 
 	def pl_paths(self, company):
 		"""The Advanced P&L of `company` through the report API, Prepared Report and CSV export."""
-		from frappe.desk.query_report import _export_query, generate_report_result, run
+		from frappe.desk.query_report import generate_report_result, run
+
+		from financial_budget.tests.export_compat import _export_query
 
 		f = dict(company=company, fiscal_year=fx.FY, month=2, view="YTD", show_plan=1, check_native=1)
 		out = [run("Advanced Profit and Loss", filters=frappe.as_json(f), ignore_prepared_report=True)]

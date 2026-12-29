@@ -355,5 +355,6 @@ def fresh_plan():
 
 # the cases of the class it takes its ledger and helpers from are not run a second time
 for name in [n for n in vars(Base) if n.startswith("test_")]:
-	setattr(TestCashPlan, name, None)
+	if name not in vars(TestCashPlan):
+		setattr(TestCashPlan, name, None)
 del Base

@@ -19,7 +19,6 @@ Hand figures, Sep-Oct 2026, Expenses Only over the five faculties (49.44, 8.63, 
 from unittest.mock import patch
 
 import frappe
-from frappe.desk.query_report import _export_query
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
@@ -34,6 +33,7 @@ from financial_budget.financial_budget.doctype.financial_statement_template.fina
 from financial_budget.tests import fixtures as fx
 from financial_budget.tests import test_configurable_statements as tcs
 from financial_budget.tests import test_flexible_scope as fs
+from financial_budget.tests.export_compat import _export_query
 
 UNI = "SA Research Uni"
 FY, LAST_FY = "SA 2026-2027", "SA 2025-2026"

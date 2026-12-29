@@ -116,16 +116,24 @@ class TestMonkeyPatch(fx.BudgetTestCase, FrappeTestCase):
 
 	def test_incompatible_or_missing_api_is_not_patched(self):
 		fr.remove()
-		erpnext_execute, snapshot = pl.execute, pl.execute_snapshot_report
+		erpnext_execute = pl.execute
+		absent = object()
+		snapshot = getattr(pl, "execute_snapshot_report", absent)
 		try:
 			pl.execute = lambda: None  # noqa: E731
-			del pl.execute_snapshot_report
+			if snapshot is not absent:
+				del pl.execute_snapshot_report
 			fr.apply()
 			self.assertFalse(fr.is_wrapped(pl.execute))
 			self.assertIn("incompatible", fr.STATUS[pl.__name__ + ".execute"])
 			self.assertIn("missing", fr.STATUS[pl.__name__ + ".execute_snapshot_report"])
+			self.assertFalse(hasattr(pl, "execute_snapshot_report"))
 		finally:
-			pl.execute, pl.execute_snapshot_report = erpnext_execute, snapshot
+			pl.execute = erpnext_execute
+			if snapshot is not absent:
+				pl.execute_snapshot_report = snapshot
+			elif hasattr(pl, "execute_snapshot_report"):
+				del pl.execute_snapshot_report
 			fr.STATUS.clear()
 
 	def test_permission_hides_budget(self):

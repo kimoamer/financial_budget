@@ -536,8 +536,9 @@ class TestConfigurableStatements(FrappeTestCase):
 	def test_reference_columns_in_export(self):
 		from io import BytesIO
 
-		from frappe.desk.query_report import _export_query
 		from openpyxl import load_workbook
+
+		from financial_budget.tests.export_compat import _export_query
 
 		self.configure()
 		params = frappe._dict(

@@ -10,7 +10,7 @@ from frappe.utils import getdate
 COMPANY = "FB Test Co"
 ABBR = "FBT"
 FY = "2026-2027"  # 2026-07-01 .. 2027-06-30, a July fiscal year
-PREV_FY = "FB 2025-2026"
+PREV_FY = "2025-2026 FB"  # Early v15 compares fiscal year names with BETWEEN.
 
 
 def acc(name):

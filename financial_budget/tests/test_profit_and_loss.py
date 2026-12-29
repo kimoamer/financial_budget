@@ -227,7 +227,9 @@ class TestProfitAndLossBudget(fx.BudgetTestCase, FrappeTestCase):
 		self.assertTrue(all(r.get("fb_budget_jul_2026") is None for r in result[1] if r))
 
 	def test_through_report_api_and_exports(self):
-		from frappe.desk.query_report import _export_query, generate_report_result, run
+		from frappe.desk.query_report import generate_report_result, run
+
+		from financial_budget.tests.export_compat import _export_query
 
 		f = fx.filters(periodicity="Yearly")
 		data = run("Profit and Loss Statement", filters=frappe.as_json(f), ignore_prepared_report=True)

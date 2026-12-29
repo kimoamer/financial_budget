@@ -17,7 +17,6 @@ from io import BytesIO
 from unittest.mock import patch
 
 import frappe
-from frappe.desk.query_report import _export_query
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
@@ -37,6 +36,7 @@ from financial_budget.patches.v15 import seed_statement_templates
 from financial_budget.tests import fixtures as fx
 from financial_budget.tests import test_flexible_scope as fs
 from financial_budget.tests import test_temporary_allocation as tta
+from financial_budget.tests.export_compat import _export_query
 
 UNI, TEX = tta.UNI, fs.TEX
 TPL = "Financial Statement Template"

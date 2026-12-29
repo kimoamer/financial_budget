@@ -591,11 +591,10 @@ class TestAdvancedStatements(fx.BudgetTestCase, FrappeTestCase):
 		self.assertTrue(legacy and all(" · " not in label for _k, label in legacy))
 
 	def test_report_columns_leave_out_technical_fields(self):
-		from frappe.desk.query_report import _export_query
-
 		from financial_budget.financial_budget.report.advanced_profit_and_loss import (
 			advanced_profit_and_loss as apl,
 		)
+		from financial_budget.tests.export_compat import _export_query
 
 		mapping()
 		fx.budget([(acc("FB Sales"), 12000)])

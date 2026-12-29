@@ -21,7 +21,6 @@ Hand figures, Jul-Dec 2026, original cost centers:
 from io import BytesIO
 
 import frappe
-from frappe.desk.query_report import _export_query
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import flt
 
@@ -33,6 +32,7 @@ from financial_budget.financial_budget.advanced_statements.mapping import config
 from financial_budget.tests import fixtures as fx
 from financial_budget.tests import test_flexible_scope as fs
 from financial_budget.tests import test_temporary_allocation as tta
+from financial_budget.tests.export_compat import _export_query
 from financial_budget.tests.test_advanced_statements import mapping
 
 UNI, uni = tta.UNI, tta.uni
@@ -764,10 +764,14 @@ class TestReportingView(FrappeTestCase):
 		f = dict(company=UNI, fiscal_year=fx.FY, month=6, view="YTD", show_plan=1, show_last_year=1,
 			group_by=rv.CONFIGURED, reporting_view=rv.DEFAULT, in_thousands=1)  # fmt: skip
 
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		self.addCleanup(setattr, frappe.local, "response", frappe.local.response)
+		frappe.local.response = frappe._dict(docs=[])
+
 		def export(report, include_filters=0, **filters):
 			frappe.local.form_dict = frappe._dict(report_name=report, file_format_type="Excel",
 				filters=frappe.as_json(filters), visible_idx="[]", include_indentation=0,
-				include_filters=include_filters)  # fmt: skip
+				include_filters=include_filters, applied_filters=frappe.as_json(filters))  # fmt: skip
 			frappe.response.clear()
 			answers()
 			return load_workbook(BytesIO(frappe.response["filecontent"])).active

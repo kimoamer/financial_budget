@@ -132,11 +132,45 @@ def with_empty_sections(filters, result, original, accounts, segments, period_li
 		r for r in full[1] or [] if not r or r.get("account") not in accounts or (r["account"] in keep)
 	]
 	net_label = "'" + _("Profit for the year") + "'"
+	present = {accounts[r["account"]].root_type for r in rows if r and r.get("account") in accounts}
+	still_missing = lacking - present
+	if still_missing:
+		_restore_budget_sections(rows, still_missing, keep, filters, period_list, net_label)
 	if rows and not any(r and r.get("account") == net_label for r in rows):
 		net = {"account": net_label, "account_name": net_label, "warn_if_negative": True, "total": 0.0}
+		if still_missing:
+			net["fb_budget_only"] = 1
 		net["currency"] = next((r.get("currency") for r in rows if r), None)
 		rows.append({**net, **{p.key: 0.0 for p in period_list}})
 	return type(result)([full[0], rows, *full[2:]])
+
+
+def _restore_budget_sections(rows, missing, keep, filters, period_list, net_label):
+	"""Early v15 ignores show_zero_values. Rebuild only wholly absent, budgeted sections."""
+	from erpnext.accounts.report.financial_statements import (
+		add_total_row,
+		filter_accounts,
+		get_accounts,
+		prepare_data,
+	)
+
+	currency = filters.get("presentation_currency") or frappe.get_cached_value(
+		"Company", filters.company, "default_currency"
+	)
+	for root, balance in ROOTS:
+		if root not in missing:
+			continue
+		ordered, _, _children = filter_accounts(get_accounts(filters.company, root))
+		# The account tree has no GL amounts. Never replace an actual row or read extra GL data.
+		planned = [a for a in ordered if a.name in keep]
+		if not planned:
+			continue
+		block = prepare_data(planned, balance, period_list, currency, filters.accumulated_values)
+		add_total_row(block, root, balance, period_list, currency)
+		index = 0 if root == "Income" else next(
+			(i for i, row in enumerate(rows) if row and row.get("account") == net_label), len(rows)
+		)
+		rows[index:index] = [{**row, "fb_budget_only": 1} for row in block if row]
 
 
 def is_contra(account, actual):

@@ -68,6 +68,8 @@ def build(filters, result, original, opts):
 	layer.notes.extend(notes)
 	adjustments = get_cash_flow_adjustments(company, opts.scenario, first, end)
 
+	# Normalize and enrich copies so a failed calculation can return the original ERPNext rows.
+	data = [row.copy() if row else row for row in data]
 	rows = _index_rows(data, sections)
 	values = {}  # (kind, name) -> {key: amount | None}
 	missing = {}  # (kind, name) -> set of component labels
@@ -200,11 +202,16 @@ def _index_rows(data, sections):
 	out = {"lines": {}, "line_idx": {}, "footer_idx": {}, "net_change_idx": None}
 	footer_of = {"'" + s["section_footer"] + "'": s["section_header"] for s in sections}
 	headers = {s["section_header"] for s in sections}
+	operations = {s["section_header"] for s in sections if s["section_name"] == "Operations"}
 	net_change_label = "'" + _("Net Change in Cash") + "'"
 	for idx, row in enumerate(data):
 		if not row:
 			continue
 		section, parent = row.get("section"), row.get("parent_section")
+		# Early ERPNext v15 keeps the operating profit label only in account.
+		if parent in operations and "section" not in row and row.get("account") == net_label:
+			section = net_label
+			row["section"] = section
 		if parent in headers:
 			name = "net" if section == net_label else section
 			out["lines"][(parent, name)] = row
