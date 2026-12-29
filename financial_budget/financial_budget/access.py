@@ -105,6 +105,29 @@ def refuse(found, message=None):
 # hooks permission_query_conditions and has_permission
 
 
+def invoice_item_conditions(user=None, doctype=None):
+	"""Protect direct invoice-row lists on early v15 sites that keep their stock Frappe checkout."""
+	user = user or frappe.session.user
+	if user == "Administrator" or hasattr(DatabaseQuery, "get_parent_row_permission_condition"):
+		return ""
+	if not frappe.has_permission("Sales Invoice", "read", user=user):
+		return "1=0"
+
+	# Ask for the same invoices as the parent's list, including owner rules, explicit
+	# shares and customer permissions scoped to Sales Invoice. Never trust a provided customer.
+	query = DatabaseQuery("Sales Invoice", user=user)
+	query.reference_doctype = "Sales Invoice"
+	match = query.build_match_conditions()
+	# On v15.69 a share-only constraint lives on the query itself.
+	parts = [f"({condition})" for condition in [*query.conditions, match] if condition]
+	where = " where " + " and ".join(parts) if parts else ""
+	return (
+		"(`tabSales Invoice Item`.parenttype = 'Sales Invoice' "
+		"and `tabSales Invoice Item`.parentfield = 'items' "
+		f"and `tabSales Invoice Item`.parent in (select name from `tabSales Invoice`{where}))"
+	)
+
+
 def query_conditions(user=None, doctype=None):
 	user = user or frappe.session.user
 	if doctype in WHOLE_LEDGER:

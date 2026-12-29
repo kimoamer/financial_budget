@@ -113,6 +113,7 @@ has_permission = {
 }
 permission_query_conditions = {
 	**dict.fromkeys(_WHOLE_COMPANY + _TABLES, _ACCESS + "query_conditions"),
+	"Sales Invoice Item": _ACCESS + "invoice_item_conditions",
 	"Intercompany Matching": _MATCHING + "get_permission_query_conditions",
 }
 
