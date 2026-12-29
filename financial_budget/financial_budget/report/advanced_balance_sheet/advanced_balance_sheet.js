@@ -21,8 +21,13 @@ frappe.query_reports["Advanced Balance Sheet"] = {
 			const f = frappe.query_report.get_filter_values();
 			const args = { company: f.company, account: [data.account], to_date: f.date, from_date: f.date,
 				categorize_by: "Categorize by Voucher (Consolidated)" };
-			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${JSON.stringify(args)}); return false;'>${out}</a>`;
+			const route = JSON.stringify(args).replace(/&/g, "&amp;").replace(/'/g, "&#39;")
+				.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+			out = `<a href="#" onclick='frappe.set_route("query-report", "General Ledger", ${route}); return false;'>${out}</a>`;
 		}
 		return out;
 	},
 };
+
+// {% include "financial_budget/financial_budget/report/statement_grid.js" %}
+frappe.setup_budget_statement?.(frappe.query_reports["Advanced Balance Sheet"]);
