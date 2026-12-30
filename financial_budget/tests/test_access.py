@@ -60,6 +60,40 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 		frappe.clear_cache(user=name)
 		return name
 
+	def test_invoice_lines_follow_the_customers_of_the_invoices(self):
+		from frappe.client import get_list, get_value
+
+		# Isolated draft fixtures, no stock movements or ledger postings.
+		invoices, rows = [], []
+		for customer in (NORTH, CUSTOMERS[1]):
+			invoice = frappe.get_doc(doctype="Sales Invoice", company=COMPANY, customer=customer)
+			invoice.name = frappe.generate_hash(length=16)
+			invoice.db_insert()
+			invoices.append(invoice.name)
+			line = invoice.append("items", {"item_code": next(iter(ITEMS)), "qty": 1, "rate": 10})
+			line.db_insert()
+			rows.append(line.name)
+
+		def visible():
+			return {
+				row.name
+				for row in get_list(
+					"Sales Invoice Item", parent="Sales Invoice", fields=["name"],
+					filters={"parent": ["in", invoices]},
+				)
+			}
+
+		frappe.set_user(self.full)
+		self.assertEqual(visible(), set(rows))
+		for scope in (None, "Sales Invoice"):
+			frappe.set_user(self.limited(Customer=NORTH, applicable_for=scope))
+			self.assertEqual(visible(), {rows[0]})
+			self.assertTrue(get_value("Sales Invoice Item", "name", {"name": rows[0]}, parent="Sales Invoice"))
+			self.assertFalse(get_value("Sales Invoice Item", "name", {"name": rows[1]}, parent="Sales Invoice"))
+			self.assertFalse(frappe.has_permission("Sales Invoice Item", doc=rows[1]))
+		frappe.set_user(self.full)
+		self.assertEqual(visible(), set(rows))
+
 	def names(self, doctype):
 		return {
 			"Plan Version": self.plan.name,
