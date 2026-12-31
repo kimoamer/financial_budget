@@ -111,6 +111,10 @@ has_permission = {
 	"Prepared Report": _ACCESS + "prepared_report_permission",
 	"Intercompany Matching": _MATCHING + "has_permission",
 }
+override_doctype_class = {
+	"Sales Invoice Item": "financial_budget.overrides.sales_invoice_item.InvoiceItemWithParentAccess",
+}
+
 permission_query_conditions = {
 	**dict.fromkeys(_WHOLE_COMPANY + _TABLES, _ACCESS + "query_conditions"),
 	"Sales Invoice Item": _ACCESS + "invoice_item_conditions",

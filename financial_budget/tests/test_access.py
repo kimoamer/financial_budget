@@ -61,7 +61,7 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 		return name
 
 	def test_invoice_lines_follow_the_customers_of_the_invoices(self):
-		from frappe.client import get_list, get_value
+		from frappe.client import get, get_list, get_value
 
 		# Isolated draft fixtures, no stock movements or ledger postings.
 		invoices, rows = [], []
@@ -91,8 +91,23 @@ class TestWhoSeesTheWholeCompany(base.TestReleasedPlan):
 			self.assertTrue(get_value("Sales Invoice Item", "name", {"name": rows[0]}, parent="Sales Invoice"))
 			self.assertFalse(get_value("Sales Invoice Item", "name", {"name": rows[1]}, parent="Sales Invoice"))
 			self.assertFalse(frappe.has_permission("Sales Invoice Item", doc=rows[1]))
+			self.assertEqual(get("Sales Invoice Item", rows[0], parent="Sales Invoice")["parent"], invoices[0])
+			hidden = frappe.get_doc("Sales Invoice Item", rows[1])
+			self.assertFalse(frappe.has_permission("Sales Invoice Item", doc=hidden))
+			self.assertFalse(hidden.has_permission("read"))
+			with self.assertRaises(frappe.PermissionError):
+				hidden.check_permission("read")
+			with self.assertRaises(frappe.PermissionError):
+				get("Sales Invoice Item", rows[1], parent="Sales Invoice")
+			hidden.parent = invoices[0]
+			self.assertFalse(hidden.has_permission("read"))
 		frappe.set_user(self.full)
 		self.assertEqual(visible(), set(rows))
+		for row, invoice in zip(rows, invoices, strict=True):
+			self.assertEqual(get("Sales Invoice Item", row, parent="Sales Invoice")["parent"], invoice)
+		self.assertFalse(frappe.get_doc("Sales Invoice Item", rows[1]).has_permission(
+			"read", user="fsp-limited@example.com"
+		))
 
 	def names(self, doctype):
 		return {
